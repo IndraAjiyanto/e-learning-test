@@ -153,7 +153,7 @@
               <span class="font-inter font-semibold text-[10px] sm:text-[11px] leading-[13px] uppercase text-[#64748B] tracking-wider truncate">
                 {{default (t 'test.paidProgram.hero.quickStats.learningSystem') 'Sistem Belajar'}}
               </span>
-              <span class="font-inter font-bold text-sm sm:text-[15px] xl:text-base leading-tight text-[#0B1F3B] truncate" title="{{#if course.method}}{{capitalize course.method}}{{else}}{{default (t 'test.paidProgram.hero.quickStats.onlineOffline') 'Online & Offline'}}{{/if}}">
+              <span class="font-inter font-bold text-sm sm:text-[15px] xl:text-base leading-tight text-[#0B1F3B] truncate capitalize" title="{{#if course.method}}{{capitalize course.method}}{{else}}{{default (t 'test.paidProgram.hero.quickStats.onlineOffline') 'Online & Offline'}}{{/if}}">
                 {{#if course.method}}
                   {{capitalize course.method}}
                 {{else}}

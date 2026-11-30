@@ -75,7 +75,8 @@
       {{> components/ui/card/schedule_item/index
           iconType="format"
           label=(default (t 'test.paidProgram.schedule.formatOption') 'Opsi Format')
-          value=(default course.method '-')
+          value=(ternary course.method (capitalize course.method) '-')
+          valueClass="capitalize"
       }}
 
       {{!-- Item 6: Lokasi --}}
