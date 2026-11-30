@@ -3,12 +3,11 @@
   Lokasi: src/views/partials/components/ui/super_admin/program/registration_tab/index.hbs
   Level: L2 Section (scoped super_admin)
 
-  Panel tab "Registration" di halaman detail program Super Admin (Khusus Free Program) sesuai token Figma:
-  1. Card Wrapper: White (#FFFFFF, border #D9D9D9, radius 12px, p-3 sm:p-5) - Table Detail Week
-  2. Sub-tabs Status: All, Process, Accepted, Rejected (Montserrat 14px, underline #003060) - Frame 2147229582
-  3. Search bar: 44px outline dengan ikon pencarian
-  4. Registration Cards Grid: 2 Kolom kartu detail pendaftaran (Frame 2147229586)
-  5. Detail & Proof Modal: Verifikasi berkas dan persetujuan (Accept / Reject)
+  Panel tab "Registration" di halaman detail program Super Admin (Khusus Free Program / Non-Paid):
+  1. Card Wrapper: White (#FFFFFF, border #D9D9D9, radius 12px, p-3 sm:p-5)
+  2. Search bar: 44px outline dengan ikon pencarian
+  3. Filter Current Status & Referral Source
+  4. Registration Cards Grid: 2 Kolom kartu detail data invoice & registrasi langsung (tanpa modal)
 
   Props:
   - courseId : string (wajib) — ID kursus
@@ -151,93 +150,6 @@
   </div>
 </div>
 
-<!-- Modal Detail Registrasi & Verifikasi Berkas -->
-{{#> components/ui/super_admin/modal/detail/index
-  name='registration-detail'
-  title='Registration Details'
-  maxWidth='max-w-[560px]'
-}}
-  <div class="flex flex-col gap-4 text-left">
-    <!-- Status & Date Header -->
-    <div class="flex items-center justify-between pb-3 border-b border-[#E5E5E5]">
-      <div>
-        <span class="font-inter text-xs text-[#737373]">Registration Date</span>
-        <p class="font-inter text-sm font-medium text-[#171717]" x-text="formatDate(row.createdAt)"></p>
-        <template x-if="row.no || row.payment?.invoice?.invoice_number">
-          <p class="font-inter text-xs font-semibold text-[#003060] mt-0.5" x-text="'Invoice: ' + (row.no || row.payment?.invoice?.invoice_number)"></p>
-        </template>
-      </div>
-      <div>
-        {{> components/ui/super_admin/badge/index
-          dot=true
-          text='(row.process === "acc" || row.process === "approved") ? "Accepted" : (row.process === "proces" || row.process === "process") ? "Process" : "Rejected"'
-          classExpr="(row.process === 'acc' || row.process === 'approved') ? 'bg-[#F0FDF4] text-[#15803D]' : (row.process === 'proces' || row.process === 'process') ? 'bg-[#FEFCE8] text-[#A16207]' : 'bg-[#FEF2F2] text-[#B91C1C]'"
-          dotClassExpr="(row.process === 'acc' || row.process === 'approved') ? 'bg-[#22C55E]' : (row.process === 'proces' || row.process === 'process') ? 'bg-[#EAB308]' : 'bg-[#EF4444]'"
-        }}
-      </div>
-    </div>
-
-    <!-- Data Details -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Full Name</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.user_fullname || row.user?.fullname || row.user?.username || '—'"></span>
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Email</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.user_email || row.user?.email || '—'"></span>
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Phone / WhatsApp</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.user_no || row.user?.no || '—'"></span>
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Current Status</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.current_status || '—'"></span>
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Referral / Keyword</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.referal_source || row.referalSource || row.keyword || '—'"></span>
-      </div>
-      <div class="flex flex-col gap-0.5">
-        <span class="font-inter text-xs text-[#737373]">Attend Program</span>
-        <span class="font-inter text-sm font-medium text-[#171717]" x-text="row.attend_program ? 'Yes' : 'No'"></span>
-      </div>
-    </div>
-
-    <!-- Registration Proof / Attachment -->
-    <template x-if="row.file">
-      <div class="flex flex-col gap-1.5 pt-3 border-t border-[#E5E5E5]">
-        <span class="font-inter text-xs text-[#737373]">Registration Proof / Attachment</span>
-        <a :href="row.file" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-lg border border-[#E5E5E5] hover:opacity-90 transition-opacity">
-          <img :src="row.file" alt="Registration Proof" class="max-h-60 w-full object-contain bg-slate-50" />
-        </a>
-      </div>
-    </template>
-
-    {{!-- Super Admin Actions (Accept / Reject) - Disimpan untuk cadangan bila nanti dibutuhkan:
-    <!-- Super Admin Actions (Accept / Reject) -->
-    <div class="flex items-center gap-3 pt-3 border-t border-[#E5E5E5]">
-      <button
-        type="button"
-        disabled
-        class="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-[#16a34a] bg-[#16a34a] px-[18px] py-2.5 font-inter text-base font-semibold leading-6 text-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] opacity-50 cursor-not-allowed"
-      >
-        Accept
-      </button>
-
-      <button
-        type="button"
-        disabled
-        class="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-[#d4d4d4] bg-white px-[18px] py-2.5 font-inter text-base font-semibold leading-6 text-[#dc2626] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] opacity-50 cursor-not-allowed"
-      >
-        Reject
-      </button>
-    </div>
-    --}}
-  </div>
-{{/components/ui/super_admin/modal/detail/index}}
-
 <script>
   function registrationTab(courseId) {
     const _lsStatusKey   = 'registrationTab_status_' + courseId;
@@ -318,6 +230,7 @@
           // Search query filter
           if (!this.searchQuery || this.searchQuery.trim() === '') return true;
           const q = this.searchQuery.toLowerCase().trim();
+          const invoiceNo = (item.no || item.payment?.invoice?.invoice_number || item.payment?.invoice?.xendit_invoice_id || '').toLowerCase();
           const username = (item.user_fullname || item.user?.fullname || item.user?.username || '').toLowerCase();
           const email = (item.user_email || item.user?.email || '').toLowerCase();
           const phone = (item.user_no || item.user?.no || '').toLowerCase();
@@ -325,6 +238,7 @@
           const keyword = referralSource.toLowerCase();
 
           return (
+            invoiceNo.includes(q) ||
             username.includes(q) ||
             email.includes(q) ||
             phone.includes(q) ||

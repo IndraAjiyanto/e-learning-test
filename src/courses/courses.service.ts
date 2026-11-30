@@ -1766,11 +1766,14 @@ export class CoursesService {
       relations: [
         'user',
         'course',
+        'course.category',
         'payment',
         'payment.invoice',
       ],
       select: {
         id: true,
+        no: true,
+        file: true,
         user_fullname: true,
         user_email: true,
         user_no: true,
@@ -1788,13 +1791,25 @@ export class CoursesService {
         course: {
           id: true,
           name: true,
+          category: {
+            id: true,
+            name: true,
+          },
         },
         payment: {
           id: true,
           process: true,
+          no: true,
+          file: true,
           invoice: {
             id: true,
             invoice_number: true,
+            xendit_invoice_url: true,
+            xendit_invoice_id: true,
+            status: true,
+            price: true,
+            final_total: true,
+            payment_method: true,
           },
         },
       },
