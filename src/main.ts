@@ -102,7 +102,11 @@ async function bootstrap() {
       secret: 'rahasia-super',
       resave: false,
       saveUninitialized: false,
-      cookie: { maxAge: 3600000 },
+      rolling: true,
+      cookie: {
+        maxAge: 7200000, // 2 jam (2 * 60 * 60 * 1000 ms) idle timeout dengan rolling session
+        httpOnly: true,
+      },
     }),
   );
 
@@ -214,6 +218,21 @@ async function bootstrap() {
   app.use(passport.initialize());
   // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
   app.use(passport.session());
+
+  // Dynamic session timeout:
+  // - super_admin & admin: 2 jam (7.200.000 ms) idle timeout dengan rolling session
+  // - user biasa: 1 jam (3.600.000 ms)
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.user && req.session?.cookie) {
+      const isAdmin =
+        req.user.role === 'super_admin' || req.user.role === 'admin';
+      const targetMaxAge = isAdmin ? 7200000 : 3600000;
+      if (req.session.cookie.originalMaxAge !== targetMaxAge) {
+        req.session.cookie.maxAge = targetMaxAge;
+      }
+    }
+    next();
+  });
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.locals.isAuthenticated =

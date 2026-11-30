@@ -243,7 +243,7 @@ export class UserActivityService {
     this.events.emit(EVENT_LEARNING_UPDATED);
   }
 
-  async purgeExpired(maxAgeMinutes = 60) {
+  async purgeExpired(maxAgeMinutes = 120) {
     if (this.touchThrottleMap.size > 2000) {
       this.touchThrottleMap.clear();
     }
@@ -1115,7 +1115,7 @@ export class UserActivityService {
    * - learning/participant/mentor hanya ditulis ulang utk hari ini (real-time snapshot).
    */
   async ensureDailyStats(day: Date = new Date()): Promise<DailyStatistics> {
-    await this.purgeExpired(60).catch(() => undefined);
+    await this.purgeExpired(120).catch(() => undefined);
     const key = format(day, 'yyyy-MM-dd');
     const isToday = format(new Date(), 'yyyy-MM-dd') === key;
 

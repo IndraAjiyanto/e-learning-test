@@ -11,7 +11,7 @@ export class InformationController {
   @Roles('super_admin')
   @Get()
   async index(@Req() req: Request, @Res() res: Response) {
-    await this.userActivityService.purgeExpired(60).catch(() => undefined);
+    await this.userActivityService.purgeExpired(120).catch(() => undefined);
     const WEEKLY_THRESHOLD_MINUTES = 5;
 
     const [summary, weekly, activeUsersList, learningList, topCourses] =

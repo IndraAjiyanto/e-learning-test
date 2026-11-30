@@ -68,6 +68,22 @@
         return 'https://placehold.co/600x400/003060/FFFFFF?text=Kesatria+Portfolio';
       },
 
+      getImages(item) {
+        if (!item) return ['https://placehold.co/600x400/003060/FFFFFF?text=Kesatria+Portfolio'];
+        if (Array.isArray(item.images) && item.images.length > 0) {
+          const filtered = item.images.filter(img => typeof img === 'string' && img.trim() !== '');
+          if (filtered.length > 0) return filtered;
+        }
+        if (Array.isArray(item.image) && item.image.length > 0) {
+          const filtered = item.image.filter(img => typeof img === 'string' && img.trim() !== '');
+          if (filtered.length > 0) return filtered;
+        }
+        if (typeof item.image === 'string' && item.image.trim() !== '') {
+          return [item.image];
+        }
+        return ['https://placehold.co/600x400/003060/FFFFFF?text=Kesatria+Portfolio'];
+      },
+
       getUserInitial(item) {
         if (item && item.user && item.user.username) {
           return item.user.username.charAt(0).toUpperCase();

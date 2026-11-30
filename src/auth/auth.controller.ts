@@ -133,6 +133,11 @@ export class AuthController {
             flashToastError(req, 'Login Failed', 'Login failed');
             return res.redirect('/login');
           }
+          if (req.session?.cookie) {
+            const isAdmin =
+              user!.role === 'super_admin' || user!.role === 'admin';
+            req.session.cookie.maxAge = isAdmin ? 7200000 : 3600000;
+          }
           this.userActivityService
             .markActive(user!.id, req.sessionID)
             .catch(() => undefined);

@@ -235,7 +235,7 @@
     <script>
     const isAuthenticated = {{{json isAuthenticated}}};
     
-  if (!isAuthenticated) {
+    if (!isAuthenticated) {
         const keep = ['activeSection', 'activeDetailTab'];
         
         Object.keys(localStorage).forEach(key => {
@@ -243,8 +243,49 @@
                 localStorage.removeItem(key);
             }
         });
+    } else {
+        // Deteksi aktivitas fisik lokal (gerakan mouse, scroll, ketikan, klik, touch)
+        // agar sesi tetap diperpanjang (rolling session) selagi user berinteraksi di layar.
+        (function() {
+            let hasLocalActivity = false;
+            let lastPingTime = Date.now();
+            const PING_INTERVAL_MS = 10 * 60 * 1000; // Throttle: kirim ping maksimal sekali per 10 menit
+
+            function onUserInteraction() {
+                hasLocalActivity = true;
+                const now = Date.now();
+                if (now - lastPingTime >= PING_INTERVAL_MS) {
+                    pingSession();
+                }
+            }
+
+            function pingSession() {
+                lastPingTime = Date.now();
+                hasLocalActivity = false;
+                fetch('/auth/ping', { credentials: 'same-origin' })
+                    .then(function(res) {
+                        if (res.status === 401) {
+                            // Jika sesi sudah benar-benar kedaluwarsa di server (misal ditinggal > 2 jam)
+                            window.location.href = '/session-expired';
+                        }
+                    })
+                    .catch(function() {});
+            }
+
+            const events = ['mousemove', 'mousedown', 'keydown', 'input', 'scroll', 'touchstart', 'click'];
+            events.forEach(function(evt) {
+                window.addEventListener(evt, onUserInteraction, { passive: true });
+            });
+
+            // Pengecekan berkala: jika ada interaksi yang tertampung, sinkronkan ke server
+            setInterval(function() {
+                if (hasLocalActivity) {
+                    pingSession();
+                }
+            }, PING_INTERVAL_MS);
+        })();
     }
-</script>
+    </script>
 
 
     <script src="/public/js/scroll-animator.js"></script>
