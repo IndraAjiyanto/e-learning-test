@@ -19,7 +19,7 @@
   function courseCatalogFilter_{{default filterId 'main'}}() {
     return {
       search: '',
-      selectedMethod: '',
+      selectedCategory: '',
       selectedCourseType: '',
       searchCourseType: '',
       selectedPayment: '',
@@ -54,7 +54,7 @@
           }
         });
 
-        ['search', 'selectedMethod', 'selectedCourseType', 'selectedPayment'].forEach(function(prop) {
+        ['search', 'selectedCategory', 'selectedCourseType', 'selectedPayment'].forEach(function(prop) {
           self.$watch(prop, function() {
             self.limit = self.initialLimit;
           });
@@ -74,7 +74,8 @@
         {
           id: '{{this.id}}',
           name: {{#if this.name}}{{{json (default (getByLang this.name ../lang) (default this.name ''))}}}{{else}}''{{/if}},
-          method: '{{default this.method 'online'}}'.toLowerCase(),
+          type: '{{default this.courseType.type ''}}'.toLowerCase(),
+          category: '{{default this.courseType.type ''}}'.toLowerCase(),
           courseTypeId: '{{default this.courseType.id ''}}',
           courseTypeName: {{#if this.courseType}}{{{json (default (getByLang this.courseType.nameClassesType ../lang) (default this.courseType.nameClassesType ''))}}}{{else}}''{{/if}},
           isPaid: {{#if (eq this.checkPaid false)}}false{{else}}true{{/if}}
@@ -82,22 +83,22 @@
         {{/each}}
       ],
       get hasActiveFilters() {
-        return Boolean(this.search || this.selectedMethod || this.selectedCourseType || (this.showPayment && this.selectedPayment));
+        return Boolean(this.search || this.selectedCategory || this.selectedCourseType || (this.showPayment && this.selectedPayment));
       },
       resetFilters() {
         this.search = '';
-        this.selectedMethod = '';
+        this.selectedCategory = '';
         this.selectedCourseType = '';
         this.searchCourseType = '';
         this.selectedPayment = '';
         this.activeDropdown = null;
         this.limit = this.initialLimit;
       },
-      getMethodLabel() {
-        if (this.selectedMethod === 'online') return "{{default (t 'test.home.programSection.online') 'Online'}}";
-        if (this.selectedMethod === 'offline') return "{{default (t 'test.home.programSection.offline') 'Offline'}}";
-        if (this.selectedMethod === 'hybird' || this.selectedMethod === 'hybrid') return "{{default (t 'test.home.programSection.hybrid') (default (t 'test.home.programSection.hybird') 'Hybrid')}}";
-        return "{{default (t 'test.home.programSection.allMethod') 'Semua Metode'}}";
+      getCategoryLabel() {
+        if (this.selectedCategory === 'hacker') return "Hacker";
+        if (this.selectedCategory === 'hipster') return "Hipster";
+        if (this.selectedCategory === 'hustler') return "Hustler";
+        return "{{default (t 'test.home.programSection.allCategory') 'Semua Kategori'}}";
       },
       getCourseTypeLabel() {
         if (!this.selectedCourseType) {
@@ -126,12 +127,10 @@
         var self = this;
         return this.items.filter(function(item) {
           if (q && !item.name.toLowerCase().includes(q)) return false;
-          if (self.selectedMethod) {
-            var selM = self.selectedMethod.toLowerCase();
-            var itmM = (item.method || '').toLowerCase();
-            if (selM === 'hybird' || selM === 'hybrid') {
-              if (itmM !== 'hybird' && itmM !== 'hybrid') return false;
-            } else if (itmM !== selM) {
+          if (self.selectedCategory) {
+            var selC = self.selectedCategory.toLowerCase();
+            var itmC = (item.type || item.category || '').toLowerCase();
+            if (itmC !== selC) {
               return false;
             }
           }
@@ -186,66 +185,66 @@
         </div>
       </div>
 
-      {{!-- 2. Method Dropdown --}}
+      {{!-- 2. Category Dropdown --}}
       <div
         class="relative w-full"
-        @click.outside="if (activeDropdown === 'method') activeDropdown = null"
+        @click.outside="if (activeDropdown === 'category') activeDropdown = null"
       >
         <label class="block font-inter font-semibold text-xs text-[#003060] mb-1.5">
-          <i class="fas fa-laptop text-[#6EB6E5] mr-1"></i>
-          {{default (t 'test.home.programSection.method') 'Metode'}}
+          <i class="fas fa-th text-[#6EB6E5] mr-1"></i>
+          {{default (t 'test.home.programSection.category') 'Kategori'}}
         </label>
         <button
           type="button"
-          @click="activeDropdown = activeDropdown === 'method' ? null : 'method'"
+          @click="activeDropdown = activeDropdown === 'category' ? null : 'category'"
           class="w-full h-11 flex items-center justify-between px-3.5 bg-white text-xs sm:text-sm font-medium text-[#0B1F3B] rounded-xl border border-[#E5E7EB] transition-all cursor-pointer outline-none hover:border-[#003060] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]"
-          :class="activeDropdown === 'method' && 'border-[#003060] ring-1 ring-[#003060]'"
+          :class="activeDropdown === 'category' && 'border-[#003060] ring-1 ring-[#003060]'"
         >
-          <span class="truncate text-left" x-text="getMethodLabel()"></span>
-          <i class="fas fa-chevron-down text-xs text-[#9CA3AF] transition-transform duration-200 shrink-0 ml-2" :class="activeDropdown === 'method' && 'rotate-180'"></i>
+          <span class="truncate text-left" x-text="getCategoryLabel()"></span>
+          <i class="fas fa-chevron-down text-xs text-[#9CA3AF] transition-transform duration-200 shrink-0 ml-2" :class="activeDropdown === 'category' && 'rotate-180'"></i>
         </button>
 
         <div
           x-cloak
-          x-show="activeDropdown === 'method'"
+          x-show="activeDropdown === 'category'"
           x-transition.opacity.duration.150ms
           class="absolute left-0 z-50 mt-1.5 w-full min-w-[180px] max-h-60 overflow-y-auto rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-lg space-y-0.5"
         >
           <button
             type="button"
-            @click="selectedMethod = ''; activeDropdown = null"
+            @click="selectedCategory = ''; activeDropdown = null"
             class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs sm:text-sm transition"
-            :class="!selectedMethod ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+            :class="!selectedCategory ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
           >
-            <span>{{default (t 'test.home.programSection.allMethod') 'Semua Metode'}}</span>
-            <i class="fas fa-check text-xs" x-show="!selectedMethod"></i>
+            <span>{{default (t 'test.home.programSection.allCategory') 'Semua Kategori'}}</span>
+            <i class="fas fa-check text-xs" x-show="!selectedCategory"></i>
           </button>
           <button
             type="button"
-            @click="selectedMethod = 'online'; activeDropdown = null"
+            @click="selectedCategory = 'hacker'; activeDropdown = null"
             class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs sm:text-sm transition"
-            :class="selectedMethod === 'online' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+            :class="selectedCategory === 'hacker' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
           >
-            <span>{{default (t 'test.home.programSection.online') 'Online'}}</span>
-            <i class="fas fa-check text-xs" x-show="selectedMethod === 'online'"></i>
+            <span>Hacker</span>
+            <i class="fas fa-check text-xs" x-show="selectedCategory === 'hacker'"></i>
           </button>
           <button
             type="button"
-            @click="selectedMethod = 'offline'; activeDropdown = null"
+            @click="selectedCategory = 'hipster'; activeDropdown = null"
             class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs sm:text-sm transition"
-            :class="selectedMethod === 'offline' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+            :class="selectedCategory === 'hipster' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
           >
-            <span>{{default (t 'test.home.programSection.offline') 'Offline'}}</span>
-            <i class="fas fa-check text-xs" x-show="selectedMethod === 'offline'"></i>
+            <span>Hipster</span>
+            <i class="fas fa-check text-xs" x-show="selectedCategory === 'hipster'"></i>
           </button>
           <button
             type="button"
-            @click="selectedMethod = 'hybird'; activeDropdown = null"
+            @click="selectedCategory = 'hustler'; activeDropdown = null"
             class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs sm:text-sm transition"
-            :class="(selectedMethod === 'hybird' || selectedMethod === 'hybrid') ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+            :class="selectedCategory === 'hustler' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
           >
-            <span>{{default (t 'test.home.programSection.hybrid') (default (t 'test.home.programSection.hybird') 'Hybrid')}}</span>
-            <i class="fas fa-check text-xs" x-show="selectedMethod === 'hybird' || selectedMethod === 'hybrid'"></i>
+            <span>Hustler</span>
+            <i class="fas fa-check text-xs" x-show="selectedCategory === 'hustler'"></i>
           </button>
         </div>
       </div>
