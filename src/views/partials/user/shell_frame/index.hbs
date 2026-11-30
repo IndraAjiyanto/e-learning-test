@@ -91,6 +91,24 @@
           <span class="flex w-5 shrink-0 justify-center"><span class="block size-5 {{#if (eq active 'history-payment')}}bg-[#003060]{{else}}bg-[#718096]{{/if}}" style="-webkit-mask:url('/public/image/user_profile/historyPayment.svg') center/contain no-repeat;mask:url('/public/image/user_profile/historyPayment.svg') center/contain no-repeat;"></span></span>
           <span class="js-user-sidebar-label whitespace-nowrap">Payment History</span>
         </a>
+
+        <!-- Divider & Website Utama Link (Buka tab baru) -->
+        <div class="pt-2 border-t border-[#D9D9D9]">
+          <a
+            href="/dashboard"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="{{default (t 'test.userSidebar.mainWebsite') 'Website Utama'}}"
+            title="{{default (t 'test.userSidebar.mainWebsite') 'Website Utama'}}"
+            class="js-user-sidebar-item rounded-lg flex items-center font-montserrat text-sm font-medium leading-none transition-colors text-[#718096] hover:bg-[#F4F7FC] hover:text-[#003060] group"
+          >
+            <span class="flex w-5 shrink-0 justify-center"><i class="fa-solid fa-house text-sm"></i></span>
+            <span class="js-user-sidebar-label whitespace-nowrap flex items-center justify-between flex-1">
+              <span>{{default (t 'test.userSidebar.mainWebsite') 'Website Utama'}}</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-[#A0AEC0] group-hover:text-[#003060] transition-colors ml-2"></i>
+            </span>
+          </a>
+        </div>
       </nav>
     </div>
 
