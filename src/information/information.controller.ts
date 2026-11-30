@@ -14,18 +14,23 @@ export class InformationController {
     await this.userActivityService.purgeExpired(60).catch(() => undefined);
     const WEEKLY_THRESHOLD_MINUTES = 5;
 
-    const [summary, weekly, activeUsersList, learningList] = await Promise.all([
-      this.userActivityService.getSummaryToday(),
-      this.userActivityService.getWeeklyChart(),
-      this.userActivityService.getActiveParticipants(WEEKLY_THRESHOLD_MINUTES),
-      this.userActivityService.getCurrentlyLearning(WEEKLY_THRESHOLD_MINUTES),
-    ]);
+    const [summary, weekly, activeUsersList, learningList, topCourses] =
+      await Promise.all([
+        this.userActivityService.getSummaryToday(),
+        this.userActivityService.getWeeklyChart(),
+        this.userActivityService.getActiveParticipants(WEEKLY_THRESHOLD_MINUTES),
+        this.userActivityService.getCurrentlyLearning(WEEKLY_THRESHOLD_MINUTES),
+        this.userActivityService.getTopCourses(6),
+      ]);
 
     res.render('super_admin/information/index', {
       user: req.user,
       title: 'Dashboard Overview',
       subtitle: 'Monitor user activity and metrics summary',
       summary,
+      totalRegisteredUsers: summary.totalRegisteredUsers ?? 0,
+      totalEnrolledUsers: summary.totalEnrolledUsers ?? 0,
+      totalPortfolios: summary.totalPortfolios ?? 0,
       totalUserLogin: summary.totalUserLogin ?? summary.onlineNow,
       activeUserLearn: summary.activeUserLearn ?? learningList.length,
       totalMentorLogin: summary.totalMentorLogin ?? summary.activeMentors,
@@ -45,6 +50,8 @@ export class InformationController {
       activeUsersList,
       learningList,
       learningListJson: JSON.stringify(learningList),
+      topCourses,
+      topCoursesJson: JSON.stringify(topCourses),
     });
   }
 

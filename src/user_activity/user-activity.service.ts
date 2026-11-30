@@ -25,6 +25,9 @@ import { Syllabus } from 'src/entities/syllabus.entity';
 import { ActivityLog } from 'src/entities/activity_log.entity';
 import { DailyStatistics } from 'src/entities/daily_statistics.entity';
 import { FinalAssignment } from 'src/entities/final_assignment.entity';
+import { User } from 'src/entities/user.entity';
+import { Portofolios } from 'src/entities/portofolios.entity';
+import { Registration } from 'src/entities/registration.entity';
 import { format, startOfDay, subDays } from 'date-fns';
 import { matchLearningScope, ScopeContext } from './learning-scope';
 
@@ -86,6 +89,15 @@ export interface WeeklyStat {
   max: number;
 }
 
+export interface TopCourseItem {
+  id: string;
+  name: string;
+  categoryName: string;
+  userCount: number;
+  percentage: number;
+  rank: number;
+}
+
 const PALETTE = [
   { bg: '#EAF1FF', text: '#396FE8' },
   { bg: '#E8F8F2', text: '#1D9A6C' },
@@ -130,6 +142,12 @@ export class UserActivityService {
     private readonly dailyStatsRepository: Repository<DailyStatistics>,
     @InjectRepository(FinalAssignment)
     private readonly finalAssignmentRepository: Repository<FinalAssignment>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(Portofolios)
+    private readonly portfolioRepository: Repository<Portofolios>,
+    @InjectRepository(Registration)
+    private readonly registrationRepository: Repository<Registration>,
   ) {
     this.events.setMaxListeners(0);
   }
@@ -723,13 +741,15 @@ export class UserActivityService {
     const THRESHOLD = 5;
 
     const snapshot = async () => {
-      const [summary, chart, activeUsers, learners] = await Promise.all([
-        this.getSummaryToday(),
-        this.getWeeklyChart(),
-        this.getActiveParticipants(THRESHOLD),
-        this.getCurrentlyLearning(THRESHOLD),
-      ]);
-      return { summary, chart, activeUsers, learners };
+      const [summary, chart, activeUsers, learners, topCourses] =
+        await Promise.all([
+          this.getSummaryToday(),
+          this.getWeeklyChart(),
+          this.getActiveParticipants(THRESHOLD),
+          this.getCurrentlyLearning(THRESHOLD),
+          this.getTopCourses(6),
+        ]);
+      return { summary, chart, activeUsers, learners, topCourses };
     };
 
     const initial = from(snapshot());
@@ -880,6 +900,100 @@ export class UserActivityService {
     }));
   }
 
+  /**
+   * Mengambil data akumulasi untuk dashboard super admin:
+   * 1. Jumlah user dengan role 'user' yang terdaftar di LMS
+   * 2. Jumlah user unik yang sudah pernah mendaftar program (baik di user_courses maupun registrations)
+   * 3. Jumlah seluruh portofolio
+   */
+  async getPlatformMetrics() {
+    try {
+      const [totalRegisteredUsers, enrolledRow, totalPortfolios] =
+        await Promise.all([
+          this.userRepository.count({
+            where: { role: 'user' },
+          }),
+          this.userCourseRepository.query(
+            `
+            SELECT COUNT(DISTINCT user_id)::int as count FROM (
+              SELECT "userId" as user_id FROM user_courses WHERE "userId" IS NOT NULL
+              UNION
+              SELECT "userId" as user_id FROM registrations WHERE "userId" IS NOT NULL
+            ) t
+          `,
+          ),
+          this.portfolioRepository.count(),
+        ]);
+
+      const totalEnrolledUsers = Number(enrolledRow?.[0]?.count ?? 0);
+
+      return {
+        totalRegisteredUsers,
+        totalEnrolledUsers,
+        totalPortfolios,
+      };
+    } catch {
+      return {
+        totalRegisteredUsers: 0,
+        totalEnrolledUsers: 0,
+        totalPortfolios: 0,
+      };
+    }
+  }
+
+  /**
+   * Mengambil program/kelas dengan akumulasi peserta terbanyak untuk chart terpisah
+   */
+  async getTopCourses(limit = 6): Promise<TopCourseItem[]> {
+    try {
+      const raw: Array<{
+        id: string;
+        name: string;
+        categoryName: string | null;
+        userCount: string | number;
+      }> = await this.courseRepository.query(
+        `
+        SELECT
+          c.id AS id,
+          c.name AS name,
+          cat.name AS "categoryName",
+          COUNT(DISTINCT enrollments.user_id)::int AS "userCount"
+        FROM course c
+        LEFT JOIN (
+          SELECT "courseId", "userId" AS user_id FROM user_courses WHERE "userId" IS NOT NULL
+          UNION
+          SELECT "courseId", "userId" AS user_id FROM registrations WHERE "userId" IS NOT NULL
+        ) enrollments ON enrollments."courseId" = c.id
+        LEFT JOIN category cat ON cat.id = c."categoryId"
+        GROUP BY c.id, c.name, cat.id, cat.name
+        ORDER BY "userCount" DESC, c.name ASC
+        LIMIT $1
+      `,
+        [limit],
+      );
+
+      const maxCount = Math.max(
+        ...raw.map((r) => Number(r.userCount) || 0),
+        1,
+      );
+
+      return raw.map((r, index) => {
+        const userCount = Number(r.userCount) || 0;
+        const percentage = Math.round((userCount / maxCount) * 100);
+        return {
+          id: r.id,
+          name: r.name,
+          categoryName: r.categoryName || 'Program LMS',
+          userCount,
+          percentage: userCount > 0 ? Math.max(percentage, 6) : 0,
+          rank: index + 1,
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
   async getSummaryToday() {
     const start = startOfDay(new Date());
     const THRESHOLD = 5;
@@ -889,6 +1003,7 @@ export class UserActivityService {
       activeParticipantsCount,
       activeLearnersCount,
       activeMentorCount,
+      platformMetrics,
     ] = await Promise.all([
       // 1. User login hari ini
       this.activityRepository
@@ -907,6 +1022,9 @@ export class UserActivityService {
 
       // 4. Mentor (role 'admin') yang sedang login
       this.countActiveMentors(THRESHOLD),
+
+      // 5. Metrik platform (user terdaftar, user pernah daftar program, total portfolio)
+      this.getPlatformMetrics(),
     ]);
 
     const totalUserLogin = activeParticipantsCount;
@@ -921,6 +1039,9 @@ export class UserActivityService {
       totalUserLogin,
       activeUserLearn,
       totalMentorLogin,
+      totalRegisteredUsers: platformMetrics.totalRegisteredUsers,
+      totalEnrolledUsers: platformMetrics.totalEnrolledUsers,
+      totalPortfolios: platformMetrics.totalPortfolios,
     };
   }
 

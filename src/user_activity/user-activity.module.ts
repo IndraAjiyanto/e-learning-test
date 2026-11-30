@@ -12,6 +12,9 @@ import { Syllabus } from 'src/entities/syllabus.entity';
 import { ActivityLog } from 'src/entities/activity_log.entity';
 import { DailyStatistics } from 'src/entities/daily_statistics.entity';
 import { FinalAssignment } from 'src/entities/final_assignment.entity';
+import { User } from 'src/entities/user.entity';
+import { Portofolios } from 'src/entities/portofolios.entity';
+import { Registration } from 'src/entities/registration.entity';
 import { UserActivityService } from './user-activity.service';
 import { UserActivityMiddleware } from './user-activity.middleware';
 
@@ -30,6 +33,9 @@ import { UserActivityMiddleware } from './user-activity.middleware';
       ActivityLog,
       DailyStatistics,
       FinalAssignment,
+      User,
+      Portofolios,
+      Registration,
     ]),
   ],
   providers: [UserActivityService, UserActivityMiddleware],
