@@ -7,7 +7,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/entities/user.entity';
-import { Not, Repository } from 'typeorm';
+import { Not, Raw, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
@@ -21,6 +21,11 @@ import { EmailService } from 'src/common/email/email.service';
 import * as fs from 'fs/promises';
 import { assertStrongPassword } from 'src/common/utils/password.util';
 import * as path from 'path';
+import {
+  isUsernameUniqueViolation,
+  normalizeUsername,
+  USERNAME_TAKEN_MESSAGE,
+} from 'src/common/utils/username.util';
 
 @Injectable()
 export class UsersService {
@@ -107,7 +112,28 @@ export class UsersService {
     return user;
   }
 
+  async assertUsernameAvailable(
+    username: string,
+    excludeUserId?: string,
+  ): Promise<void> {
+    const existingUser = await this.userRepository.findOne({
+      where: {
+        username: Raw(
+          (columnAlias) => `LOWER(TRIM(${columnAlias})) = LOWER(:username)`,
+          { username },
+        ),
+        ...(excludeUserId ? { id: Not(excludeUserId) } : {}),
+      },
+    });
+
+    if (existingUser) {
+      throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+    }
+  }
+
   async create(createUserDto: CreateUserDto) {
+    createUserDto.username = normalizeUsername(createUserDto.username);
+
     const cekEmail = await this.userRepository.findOne({
       where: { email: createUserDto.email },
     });
@@ -116,6 +142,7 @@ export class UsersService {
         'Email sudah terdaftar. Silakan gunakan alamat email lain.',
       );
     }
+    await this.assertUsernameAvailable(createUserDto.username);
 
     const user = this.userRepository.create({
       ...createUserDto,
@@ -128,6 +155,9 @@ export class UsersService {
       savedUser = await this.userRepository.save(user);
     } catch (error: unknown) {
       const err = error as { code?: string; message?: string };
+      if (isUsernameUniqueViolation(error)) {
+        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+      }
       if (
         err?.code === '23505' ||
         err?.message?.includes('duplicate key') ||
@@ -354,7 +384,15 @@ export class UsersService {
     });
 
     const userCourses = userWithCourses?.userCourses ?? [];
-    const ongoingCourses = userCourses.filter((uc) => !uc.progress);
+    const ongoingCourses = userCourses
+      .filter((uc) => !uc.progress)
+      .map((userCourse, index) => ({ userCourse, index }))
+      .sort((a, b) => {
+        const aEnrolledAt = a.userCourse.enrolledAt?.getTime() ?? -Infinity;
+        const bEnrolledAt = b.userCourse.enrolledAt?.getTime() ?? -Infinity;
+        return bEnrolledAt - aEnrolledAt || a.index - b.index;
+      })
+      .map(({ userCourse }) => userCourse);
     const completedCourses = userCourses.filter((uc) => uc.progress);
 
     const certificatesCount = await this.certificateRepository.count({
@@ -417,12 +455,26 @@ export class UsersService {
   }
 
   async update(userId: string, updateUserDto: UpdateUserDto) {
+    if (updateUserDto.username !== undefined) {
+      updateUserDto.username = normalizeUsername(updateUserDto.username);
+    }
+
     const user = await this.findOne(userId);
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    if (updateUserDto.username !== undefined) {
+      await this.assertUsernameAvailable(updateUserDto.username, userId);
+    }
     Object.assign(user, updateUserDto);
-    return await this.userRepository.save(user);
+    try {
+      return await this.userRepository.save(user);
+    } catch (error: unknown) {
+      if (isUsernameUniqueViolation(error)) {
+        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+      }
+      throw error;
+    }
   }
 
   async updatePassword(id: string, updatePaaswordDto: UpdatePasswordDto) {

@@ -1112,6 +1112,7 @@
     "validation": {
       "usernameRequired": "Nama pengguna wajib diisi.",
       "usernameMin": "Nama pengguna minimal 3 karakter.",
+      "usernameMax": "Nama pengguna maksimal 30 karakter.",
       "emailRequired": "Email wajib diisi.",
       "emailInvalid": "Silakan masukkan alamat email yang valid.",
       "fullNameRequired": "Nama lengkap wajib diisi.",

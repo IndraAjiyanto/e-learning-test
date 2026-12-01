@@ -765,7 +765,7 @@
         <template id="learning-skeleton-source">
           {{> components/ui/learning/skeleton/index }}
         </template>
-        <div x-show="activeSection === 'uiux'" id="start-learning-container" class="max-w-[1334px] mx-auto w-full"{{#unless (eq initialSection 'uiux')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'uiux'" id="start-learning-container" class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"{{#unless (eq initialSection 'uiux')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
@@ -773,7 +773,7 @@
         <div
           x-show="activeSection === 'detail-program'"
           id="detail-program-container"
-          class="max-w-[1334px] mx-auto w-full"
+          class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"
           {{#unless (eq initialSection 'detail-program')}}style="display:none"{{/unless}}
         >
           {{> components/ui/learning/skeleton/index }}
@@ -788,7 +788,7 @@
         <div
           x-show="activeSection === 'course-portfolio'"
           id="course-portfolio-container"
-          class="max-w-[1334px] mx-auto w-full"
+          class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"
           {{#unless (eq initialSection 'course-portfolio')}}style="display:none"{{/unless}}
         >
           {{> components/ui/learning/skeleton/index }}
@@ -798,7 +798,7 @@
         <div
           x-show="activeSection === 'portfolio-guide'"
           id="portfolio-guide-container"
-          class="max-w-[1334px] mx-auto w-full"
+          class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"
           {{#unless (eq initialSection 'portfolio-guide')}}style="display:none"{{/unless}}
         >
           {{> components/ui/learning/skeleton/index }}
@@ -810,37 +810,37 @@
         </div>
 
         <!-- Assignment Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'assignment'" id="assignment-container"{{#unless (eq initialSection 'assignment')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'assignment'" id="assignment-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'assignment')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
         <!-- Logbook Tab Content -->
-        <div x-show="activeSection === 'logbook'"{{#unless (eq initialSection 'logbook')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'logbook'" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'logbook')}} style="display:none"{{/unless}}>
           {{> user/sidebar_user_profile/logbook/index }}
         </div>
 
         <!-- Quiz Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'quiz'" id="quiz-container"{{#unless (eq initialSection 'quiz')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'quiz'" id="quiz-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'quiz')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
         <!-- Quiz Start Tab Content (direct quiz-taking page from /quiz/start/:quizId) -->
-        <div x-show="activeSection === 'quiz-start'"{{#unless (eq initialSection 'quiz-start')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'quiz-start'" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'quiz-start')}} style="display:none"{{/unless}}>
           {{> user/sidebar_user_profile/my_learning/start_learning/quiz/week/start/index }}
         </div>
 
         <!-- Join Group Class Tab Content -->
-        <div x-show="activeSection === 'group-class'" class="max-w-[1334px] mx-auto w-full"{{#unless (eq initialSection 'group-class')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'group-class'" class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"{{#unless (eq initialSection 'group-class')}} style="display:none"{{/unless}}>
           {{> user/sidebar_user_profile/my_learning/start_learning/join_group/index course=activeCourse }}
         </div>
 
         <!-- Presentation Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'presentation'" id="presentation-container"{{#unless (eq initialSection 'presentation')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'presentation'" id="presentation-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'presentation')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
         <!-- Certificate Tab Content -->
-        <div x-show="activeSection === 'certificate'" class="max-w-[1268px] mx-auto w-full my-4 sm:my-6">
+        <div x-show="activeSection === 'certificate'" class="max-w-[1268px] mx-auto w-full my-4 sm:my-6 px-4 sm:px-8">
           <template x-if="!hasActiveCourseCertificate && !hasActiveCoursePortfolio">
             <div class="w-full overflow-hidden rounded-[24px] border border-[#E5E7EB] bg-white shadow-[0px_12px_32px_-12px_rgba(0,48,96,0.18)]">
               <div class="flex flex-col items-center px-5 py-12 text-center sm:px-8 sm:py-16">

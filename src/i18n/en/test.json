@@ -1120,6 +1120,7 @@
     "validation": {
       "usernameRequired": "Username is required.",
       "usernameMin": "Username must be at least 3 characters.",
+      "usernameMax": "Username must be no more than 30 characters.",
       "emailRequired": "Email is required.",
       "emailInvalid": "Please enter a valid email address.",
       "fullNameRequired": "Full name is required.",

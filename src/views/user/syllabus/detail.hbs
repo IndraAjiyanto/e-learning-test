@@ -48,6 +48,7 @@
           <div class="flex flex-col gap-6 min-w-0">
 
             {{!-- Card 1: Video Pembelajaran (Header Selalu Tampil) --}}
+              {{#if hasVideo}}
             <section class="box-border flex flex-col gap-4 p-5 sm:p-6 bg-white border border-[#D9D9D9] rounded-[16px] min-w-0">
               <div class="w-full flex items-center justify-between border-b border-[#F1F5F9] pb-3">
                 <div class="flex items-center gap-2.5">
@@ -58,16 +59,10 @@
                     {{default (t 'test.syllabus.video.title') 'Video Pembelajaran'}}
                   </h2>
                 </div>
-                {{#if hasVideo}}
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBF5FF] text-[#003060] text-xs font-semibold">
                     <i class="fa-solid fa-circle-play text-[11px]"></i>
                     <span>{{default (t 'test.syllabus.video.available') 'Tersedia'}}{{#if videoDurationFormatted}} · {{videoDurationFormatted}}{{/if}}</span>
                   </span>
-                {{else}}
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#64748B] text-xs font-medium">
-                    <span>{{default (t 'test.syllabus.video.unavailable') 'Belum tersedia'}}</span>
-                  </span>
-                {{/if}}
               </div>
 
               {{#if hasVideo}}
@@ -90,23 +85,10 @@
                     ></video>
                   {{/if}}
                 </div>
-              {{else}}
-                {{!-- Empty State Video: Header Tetap Utuh --}}
-                <div class="w-full min-h-[180px] sm:min-h-[220px] bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-[12px] flex flex-col items-center justify-center p-6 text-center gap-2.5">
-                  <span class="grid size-11 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B]">
-                    <i class="fa-solid fa-video-slash text-lg"></i>
-                  </span>
-                  <div class="flex flex-col gap-1">
-                    <p class="font-semibold text-xs sm:text-sm text-[#003060]">
-                      {{default (t 'test.syllabus.video.emptyTitle') 'Video Pembelajaran Belum Tersedia'}}
-                    </p>
-                    <p class="text-[11px] sm:text-xs text-[#64748B] max-w-sm">
-                      {{default (t 'test.syllabus.video.emptyDesc') 'Materi video untuk silabus ini belum diunggah. Kamu tetap dapat mempelajari dasar teori di bawah.'}}
-                    </p>
-                  </div>
-                </div>
               {{/if}}
             </section>
+                {{/if}}
+
 
             {{!-- Card 2: Konten Teori Silabus --}}
             <section
@@ -120,6 +102,7 @@
           <aside class="flex flex-col items-start gap-6">
 
             {{!-- Card: Materi Pembelajaran (PDF / PPT / Video sebagai tombol) --}}
+            {{#if (or pdfMaterials.length pptMaterials.length)}}
             <section class="box-border w-full bg-white border border-[#D9D9D9] rounded-[16px] p-6 flex flex-col items-start gap-4">
               <div class="w-full flex flex-col gap-1 border-b border-[#F1F5F9] pb-3">
                 <div class="flex items-center gap-2">
@@ -134,8 +117,7 @@
                   {{default (t 'test.syllabus.materi.description') 'Lihat atau unduh materi pendukung sebelum mengerjakan quiz.'}}
                 </p>
               </div>
-
-              {{#if (or pdfMaterials.length pptMaterials.length)}}
+              
                 <div class="w-full flex flex-col gap-3">
                   {{#each pdfMaterials}}
                     <div class="w-full p-3.5 bg-[#FFFFFF] border border-[#E2E8F0] rounded-[12px] flex flex-col gap-2.5 hover:border-[#003060] transition-colors shadow-sm">
@@ -207,18 +189,9 @@
                     </div>
                   {{/each}}
                 </div>
-              {{else}}
-                {{!-- Empty State Materi: Header Tetap Utuh --}}
-                <div class="w-full p-4 bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-[12px] flex flex-col items-center justify-center text-center gap-2">
-                  <span class="grid size-9 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B]">
-                    <i class="fa-regular fa-folder-open text-base"></i>
-                  </span>
-                  <p class="font-medium text-xs text-[#64748B]">
-                    {{default (t 'test.syllabus.materi.empty') 'Belum ada modul PDF atau slide materi untuk silabus ini.'}}
-                  </p>
-                </div>
-              {{/if}}
             </section>
+              {{/if}}
+
 
             {{!-- Card: Status & Aksi Quiz --}}
             <section class="box-border w-full bg-white border border-[#D9D9D9] rounded-[16px] p-6 flex flex-col items-center gap-5">
