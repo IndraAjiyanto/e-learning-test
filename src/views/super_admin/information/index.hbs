@@ -15,9 +15,9 @@
     </div>
 
     {{!-- ========================================== --}}
-    {{!-- METRICS (6 STATISTIC CARDS)               --}}
+    {{!-- METRICS (8 STATISTIC CARDS)               --}}
     {{!-- ========================================== --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
       
       {{!-- Metric Card 1: Registered Users (Role User) - Teal --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
@@ -31,19 +31,51 @@
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-registered-users" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalRegisteredUsers}}{{totalRegisteredUsers}}{{else if summary.totalRegisteredUsers}}{{summary.totalRegisteredUsers}}{{else}}0{{/if}}</span>
-          <span class="font-semibold text-[14px] text-[#132238]">Registered LMS Users</span>
+          <span class="font-semibold text-[14px] text-[#132238]">Users Accounts</span>
+        </div>
+      </div>
+
+      {{!-- Metric Card: Admin Accounts --}}
+      <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
+        <div class="flex flex-row justify-between items-center w-full h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#F5F5F4] rounded-[12px]">
+            <svg class="w-5 h-5 text-[#57534E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F4] text-[#57534E]">Role Admin</span>
+        </div>
+        <div class="flex flex-col items-start gap-1 font-inter">
+          <span id="stat-total-admins" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{summary.totalAdmins}}</span>
+          <span class="font-semibold text-[14px] text-[#132238]">Admin Accounts</span>
+        </div>
+      </div>
+
+      {{!-- Metric Card: Super Admin Accounts --}}
+      <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
+        <div class="flex flex-row justify-between items-center w-full h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FEE2E2] rounded-[12px]">
+            <svg class="w-5 h-5 text-[#DC2626]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEE2E2] text-[#DC2626]">Role Super Admin</span>
+        </div>
+        <div class="flex flex-col items-start gap-1 font-inter">
+          <span id="stat-total-super-admins" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{summary.totalSuperAdmins}}</span>
+          <span class="font-semibold text-[14px] text-[#132238]">Super Admin Accounts</span>
         </div>
       </div>
 
       {{!-- Metric Card 2: Enrolled Users - Emerald Green --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
         <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#ECFDF5] rounded-[12px]">
-            <svg class="w-5 h-5 text-[#059669]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#ECFCCB] rounded-[12px]">
+            <svg class="w-5 h-5 text-[#65A30D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669]">Enrolled</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFCCB] text-[#65A30D]">Enrolled</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-enrolled-users" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalEnrolledUsers}}{{totalEnrolledUsers}}{{else if summary.totalEnrolledUsers}}{{summary.totalEnrolledUsers}}{{else}}0{{/if}}</span>
@@ -54,12 +86,12 @@
       {{!-- Metric Card 3: Total Portfolios - Rose Pink --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
         <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FFEEF3] rounded-[12px]">
-            <svg class="w-5 h-5 text-[#E0527B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FCE7F3] rounded-[12px]">
+            <svg class="w-5 h-5 text-[#DB2777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFEEF3] text-[#E0527B]">Portfolios</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FCE7F3] text-[#DB2777]">Portfolios</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-portfolios" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalPortfolios}}{{totalPortfolios}}{{else if summary.totalPortfolios}}{{summary.totalPortfolios}}{{else}}0{{/if}}</span>
@@ -289,15 +321,26 @@
       <div class="border border-[#D9D9D9] rounded-[16px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
         <div class="flex flex-col gap-1">
           <div class="flex items-center gap-2">
-            <h2 class="font-semibold text-[16px] sm:text-[18px] text-[#003060]">Top Programs by Participants</h2>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EAF1FF] text-[#396FE8]">Popular Programs</span>
+            <h2 class="font-semibold text-[16px] sm:text-[18px] text-[#003060]">Top 6 Programs by Category</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EAF1FF] text-[#396FE8]">Live Ranking</span>
           </div>
-          <p class="text-[12px] sm:text-[13px] text-[#718096]">Distribution of LMS programs based on highest total enrolled participants</p>
+          <p class="text-[12px] sm:text-[13px] text-[#718096]">Choose a category to see its six most enrolled programs</p>
         </div>
         <div class="flex items-center gap-2 px-3 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-full w-fit">
           <div class="w-2 h-2 bg-[#396FE8] rounded-full animate-pulse"></div>
           <span class="text-[12px] font-medium text-[#475569] font-inter">Live Ranking Data</span>
         </div>
+      </div>
+
+      <div id="top-courses-filters" class="flex flex-wrap items-center gap-2">
+        <button type="button" data-category-id="all" aria-pressed="true" class="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#396FE8] text-white border border-[#396FE8]">
+          All Categories
+        </button>
+        {{#each topCourseCategories}}
+        <button type="button" data-category-id="{{this.id}}" aria-pressed="false" class="px-3 py-1.5 rounded-full text-[12px] font-semibold bg-white text-[#475569] border border-[#E2E8F0] hover:border-[#396FE8] transition-colors">
+          {{this.name}}
+        </button>
+        {{/each}}
       </div>
 
       {{!-- Chart Container --}}
@@ -306,7 +349,7 @@
         <div class="flex flex-col p-4 gap-2.5 w-full bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#396FE8]/50 rounded-[14px] transition-all duration-200">
           <div class="flex flex-row items-center justify-between gap-3 w-full">
             <div class="flex items-center gap-3 min-w-0">
-              <span class="flex items-center justify-center w-7 h-7 rounded-full text-[12px] font-bold {{#if (eq this.rank 1)}}bg-[#FEF3C7] text-[#D97706]{{else if (eq this.rank 2)}}bg-[#F1F5F9] text-[#475569]{{else if (eq this.rank 3)}}bg-[#FFEDD5] text-[#C2410C]{{else}}bg-[#EAF1FF] text-[#396FE8]{{/if}} shrink-0">
+              <span class="flex items-center justify-center px-2 h-7 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706] shrink-0">
                 #{{this.rank}}
               </span>
               <div class="flex flex-col min-w-0">
@@ -316,7 +359,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span class="px-2.5 py-1 rounded-full text-[12px] font-bold bg-[#EAF1FF] text-[#396FE8] whitespace-nowrap">
-                {{this.userCount}} Participants
+                {{this.userCount}} / {{#if this.quota}}{{this.quota}}{{else}}-{{/if}} Participants
               </span>
             </div>
           </div>
@@ -352,6 +395,8 @@
   // ===================== PANEL 1: METRIC CARDS =====================
   function updateMetrics(summary) {
     var elRegistered = document.getElementById('stat-total-registered-users');
+    var elAdmins = document.getElementById('stat-total-admins');
+    var elSuperAdmins = document.getElementById('stat-total-super-admins');
     var elEnrolled = document.getElementById('stat-total-enrolled-users');
     var elPortfolios = document.getElementById('stat-total-portfolios');
     var elUserLogin = document.getElementById('stat-total-user-login');
@@ -360,6 +405,12 @@
 
     if (elRegistered && summary.totalRegisteredUsers !== undefined) {
       elRegistered.textContent = summary.totalRegisteredUsers;
+    }
+    if (elAdmins && summary.totalAdmins !== undefined) {
+      elAdmins.textContent = summary.totalAdmins;
+    }
+    if (elSuperAdmins && summary.totalSuperAdmins !== undefined) {
+      elSuperAdmins.textContent = summary.totalSuperAdmins;
     }
     if (elEnrolled && summary.totalEnrolledUsers !== undefined) {
       elEnrolled.textContent = summary.totalEnrolledUsers;
@@ -509,32 +560,97 @@
   }
 
   // ===================== PANEL 5: TOP COURSES CHART =====================
+  var activeTopCourseCategory = 'all';
+  var latestTopCourses = [];
+
+  function getTopCourseCategoryId(item) {
+    return item.categoryId || '__uncategorized__';
+  }
+
+  function renderTopCourseFilters(list) {
+    var filters = document.getElementById('top-courses-filters');
+    if (!filters) return;
+
+    var categories = [];
+    var seen = {};
+    (list || []).forEach(function(item) {
+      var id = getTopCourseCategoryId(item);
+      if (!seen[id]) {
+        seen[id] = true;
+        categories.push({ id: id, name: item.categoryName || 'Program LMS' });
+      }
+    });
+
+    if (activeTopCourseCategory !== 'all' && !seen[activeTopCourseCategory]) {
+      activeTopCourseCategory = 'all';
+    }
+
+    var buttons = [{
+      id: 'all',
+      name: 'All Categories'
+    }].concat(categories);
+
+    filters.innerHTML = buttons.map(function(category) {
+      var isActive = category.id === activeTopCourseCategory;
+      var activeClass = isActive
+        ? 'bg-[#396FE8] text-white border-[#396FE8]'
+        : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#396FE8]';
+      return '<button type="button" data-category-id="' + esc(category.id) + '" aria-pressed="' + isActive + '" class="px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-colors ' + activeClass + '">'
+        + esc(category.name)
+        + '</button>';
+    }).join('');
+  }
+
+  var topCourseFilters = document.getElementById('top-courses-filters');
+  if (topCourseFilters) {
+    topCourseFilters.addEventListener('click', function(event) {
+      var button = event.target.closest('button[data-category-id]');
+      if (!button) return;
+      activeTopCourseCategory = button.getAttribute('data-category-id') || 'all';
+      renderTopCourses(latestTopCourses);
+    });
+  }
+
   function renderTopCourses(list) {
     var c = document.getElementById('top-courses-chart');
     if (!c) return;
-    if (!list || list.length === 0) {
+    latestTopCourses = Array.isArray(list) ? list : [];
+    renderTopCourseFilters(latestTopCourses);
+
+    var visibleCourses = activeTopCourseCategory === 'all'
+      ? latestTopCourses.slice().sort(function(a, b) {
+          return Number(b.userCount || 0) - Number(a.userCount || 0)
+            || String(a.name || '').localeCompare(String(b.name || ''));
+        }).slice(0, 6)
+      : latestTopCourses.filter(function(item) {
+          return getTopCourseCategoryId(item) === activeTopCourseCategory;
+        }).sort(function(a, b) {
+          return Number(a.rank || 0) - Number(b.rank || 0);
+        }).slice(0, 6);
+
+    if (visibleCourses.length === 0) {
       c.innerHTML = '<div class="flex items-center justify-center p-8 w-full bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-[14px]"><span class="text-[13px] text-[#667085]">No program enrollment data yet</span></div>';
       return;
     }
-    c.innerHTML = list.map(function(item) {
-      var rankBadgeClass = 'bg-[#EAF1FF] text-[#396FE8]';
-      if (item.rank === 1) rankBadgeClass = 'bg-[#FEF3C7] text-[#D97706]';
-      else if (item.rank === 2) rankBadgeClass = 'bg-[#F1F5F9] text-[#475569]';
-      else if (item.rank === 3) rankBadgeClass = 'bg-[#FFEDD5] text-[#C2410C]';
-
-      var percentage = Math.max(0, Math.min(100, Number(item.percentage) || 0));
+    var maxCount = Math.max.apply(null, visibleCourses.map(function(item) {
+      return Number(item.userCount) || 0;
+    }).concat([1]));
+    c.innerHTML = visibleCourses.map(function(item, index) {
+      var rank = activeTopCourseCategory === 'all' ? index + 1 : Number(item.rank) || index + 1;
+      var percentage = Math.max(0, Math.min(100, Math.round((Number(item.userCount || 0) / maxCount) * 100)));
+      var quota = item.quota !== null && item.quota !== undefined ? Number(item.quota) : '-';
 
       return '<div class="flex flex-col p-4 gap-2.5 w-full bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#396FE8]/50 rounded-[14px] transition-all duration-200">'
         + '<div class="flex flex-row items-center justify-between gap-3 w-full">'
         +   '<div class="flex items-center gap-3 min-w-0">'
-        +     '<span class="flex items-center justify-center w-7 h-7 rounded-full text-[12px] font-bold ' + rankBadgeClass + ' shrink-0">#' + esc(item.rank) + '</span>'
+        +     '<span class="flex items-center justify-center px-2 h-7 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706] shrink-0">#' + rank + '</span>'
         +     '<div class="flex flex-col min-w-0">'
         +       '<span class="font-semibold text-[14px] text-[#003060] truncate" title="' + esc(item.name) + '">' + esc(item.name) + '</span>'
         +       '<span class="text-[11px] text-[#667085] truncate">' + esc(item.categoryName || 'LMS Program') + '</span>'
         +     '</div>'
         +   '</div>'
         +   '<div class="flex items-center gap-2 shrink-0">'
-        +     '<span class="px-2.5 py-1 rounded-full text-[12px] font-bold bg-[#EAF1FF] text-[#396FE8] whitespace-nowrap">' + Number(item.userCount || 0) + ' Participants</span>'
+        +     '<span class="px-2.5 py-1 rounded-full text-[12px] font-bold bg-[#EAF1FF] text-[#396FE8] whitespace-nowrap" title="Participants / quota">' + Number(item.userCount || 0) + ' / ' + quota + ' Participants</span>'
         +   '</div>'
         + '</div>'
         + '<div class="w-full bg-[#E2E8F0] rounded-full h-2.5 overflow-hidden">'

@@ -92,8 +92,10 @@ export interface WeeklyStat {
 export interface TopCourseItem {
   id: string;
   name: string;
+  categoryId: string | null;
   categoryName: string;
   userCount: number;
+  quota: number | null;
   percentage: number;
   rank: number;
 }
@@ -747,7 +749,7 @@ export class UserActivityService {
           this.getWeeklyChart(),
           this.getActiveParticipants(THRESHOLD),
           this.getCurrentlyLearning(THRESHOLD),
-          this.getTopCourses(6),
+          this.getTopCourses(),
         ]);
       return { summary, chart, activeUsers, learners, topCourses };
     };
@@ -905,88 +907,150 @@ export class UserActivityService {
    * 1. Jumlah user dengan role 'user' yang terdaftar di LMS
    * 2. Jumlah user unik yang sudah pernah mendaftar program (baik di user_courses maupun registrations)
    * 3. Jumlah seluruh portofolio
+   * 4. Jumlah akun admin dan super admin
    */
   async getPlatformMetrics() {
     try {
-      const [totalRegisteredUsers, enrolledRow, totalPortfolios] =
-        await Promise.all([
-          this.userRepository.count({
-            where: { role: 'user' },
-          }),
-          this.userCourseRepository.query(
-            `
-            SELECT COUNT(DISTINCT user_id)::int as count FROM (
-              SELECT "userId" as user_id FROM user_courses WHERE "userId" IS NOT NULL
-              UNION
-              SELECT "userId" as user_id FROM registrations WHERE "userId" IS NOT NULL
-            ) t
-          `,
-          ),
-          this.portfolioRepository.count(),
-        ]);
+      const countEnrolledUsers = async () => {
+        const rows: unknown = await this.userCourseRepository.query(
+          `
+          SELECT COUNT(DISTINCT user_id)::int as count FROM (
+            SELECT "userId" as user_id FROM user_courses WHERE "userId" IS NOT NULL
+            UNION
+            SELECT "userId" as user_id FROM registrations WHERE "userId" IS NOT NULL
+          ) t
+        `,
+        );
+        const row: unknown = Array.isArray(rows) ? rows[0] : undefined;
+        if (
+          typeof row !== 'object' ||
+          row === null ||
+          !('count' in row) ||
+          row.count === undefined
+        ) {
+          throw new TypeError('Expected enrolled user count query result');
+        }
+        return Number(row.count);
+      };
 
-      const totalEnrolledUsers = Number(enrolledRow?.[0]?.count ?? 0);
+      const [
+        totalRegisteredUsers,
+        totalEnrolledUsers,
+        totalPortfolios,
+        totalAdmins,
+        totalSuperAdmins,
+      ] = await Promise.all([
+        this.userRepository.count({
+          where: { role: 'user' },
+        }),
+        countEnrolledUsers(),
+        this.portfolioRepository.count(),
+        this.userRepository.count({
+          where: { role: 'admin' },
+        }),
+        this.userRepository.count({
+          where: { role: 'super_admin' },
+        }),
+      ]);
 
       return {
         totalRegisteredUsers,
         totalEnrolledUsers,
         totalPortfolios,
+        totalAdmins,
+        totalSuperAdmins,
       };
     } catch {
       return {
         totalRegisteredUsers: 0,
         totalEnrolledUsers: 0,
         totalPortfolios: 0,
+        totalAdmins: 0,
+        totalSuperAdmins: 0,
       };
     }
   }
 
   /**
-   * Mengambil program/kelas dengan akumulasi peserta terbanyak untuk chart terpisah
+   * Mengambil enam program dengan peserta terbanyak di setiap kategori.
    */
   async getTopCourses(limit = 6): Promise<TopCourseItem[]> {
     try {
       const raw: Array<{
         id: string;
         name: string;
+        categoryId: string | null;
         categoryName: string | null;
         userCount: string | number;
+        quota: string | number | null;
+        categoryMax: string | number;
+        rank: string | number;
       }> = await this.courseRepository.query(
         `
+        WITH course_enrollments AS (
+          SELECT
+            c.id,
+            c.name,
+            c.quota,
+            cat.id AS "categoryId",
+            cat.name AS "categoryName",
+            COUNT(DISTINCT enrollments.user_id)::int AS "userCount"
+          FROM course c
+          LEFT JOIN (
+            SELECT "courseId", "userId" AS user_id FROM user_courses WHERE "userId" IS NOT NULL
+            UNION
+            SELECT "courseId", "userId" AS user_id FROM registrations WHERE "userId" IS NOT NULL
+          ) enrollments ON enrollments."courseId" = c.id
+          LEFT JOIN category cat ON cat.id = c."categoryId"
+          GROUP BY c.id, c.name, c.quota, cat.id, cat.name
+        ),
+        ranked_courses AS (
+          SELECT
+            id,
+            name,
+            "categoryId",
+            "categoryName",
+            "userCount",
+            quota,
+            ROW_NUMBER() OVER (
+              PARTITION BY "categoryId"
+              ORDER BY "userCount" DESC, name ASC
+            ) AS category_rank,
+            MAX("userCount") OVER (
+              PARTITION BY "categoryId"
+            ) AS "categoryMax"
+          FROM course_enrollments
+        )
         SELECT
-          c.id AS id,
-          c.name AS name,
-          cat.name AS "categoryName",
-          COUNT(DISTINCT enrollments.user_id)::int AS "userCount"
-        FROM course c
-        LEFT JOIN (
-          SELECT "courseId", "userId" AS user_id FROM user_courses WHERE "userId" IS NOT NULL
-          UNION
-          SELECT "courseId", "userId" AS user_id FROM registrations WHERE "userId" IS NOT NULL
-        ) enrollments ON enrollments."courseId" = c.id
-        LEFT JOIN category cat ON cat.id = c."categoryId"
-        GROUP BY c.id, c.name, cat.id, cat.name
-        ORDER BY "userCount" DESC, c.name ASC
-        LIMIT $1
+          id,
+          name,
+          "categoryId",
+          "categoryName",
+          "userCount",
+          quota,
+          "categoryMax",
+          category_rank AS rank
+        FROM ranked_courses
+        WHERE category_rank <= $1
+        ORDER BY "categoryName" ASC NULLS LAST, category_rank ASC
       `,
         [limit],
       );
 
-      const maxCount = Math.max(
-        ...raw.map((r) => Number(r.userCount) || 0),
-        1,
-      );
-
-      return raw.map((r, index) => {
+      return raw.map((r) => {
         const userCount = Number(r.userCount) || 0;
-        const percentage = Math.round((userCount / maxCount) * 100);
+        const categoryMax = Number(r.categoryMax) || 0;
+        const percentage =
+          categoryMax > 0 ? Math.round((userCount / categoryMax) * 100) : 0;
         return {
           id: r.id,
           name: r.name,
+          categoryId: r.categoryId,
           categoryName: r.categoryName || 'Program LMS',
           userCount,
+          quota: r.quota === null ? null : Number(r.quota),
           percentage: userCount > 0 ? Math.max(percentage, 6) : 0,
-          rank: index + 1,
+          rank: Number(r.rank) || 1,
         };
       });
     } catch {
@@ -1042,6 +1106,8 @@ export class UserActivityService {
       totalRegisteredUsers: platformMetrics.totalRegisteredUsers,
       totalEnrolledUsers: platformMetrics.totalEnrolledUsers,
       totalPortfolios: platformMetrics.totalPortfolios,
+      totalAdmins: platformMetrics.totalAdmins,
+      totalSuperAdmins: platformMetrics.totalSuperAdmins,
     };
   }
 
