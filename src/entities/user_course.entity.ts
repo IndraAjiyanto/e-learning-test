@@ -1,4 +1,10 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { User } from './user.entity';
 import { Course } from './course.entity';
 import { Exclude } from 'class-transformer';
@@ -10,6 +16,9 @@ export class UserCourse {
 
   @Column({ name: 'progress', default: false })
   progress: boolean;
+
+  @CreateDateColumn({ name: 'enrolledAt', type: 'timestamp' })
+  enrolledAt: Date;
 
   @ManyToOne(() => User, (user) => user.userCourses, { onDelete: 'CASCADE' })
   @Exclude()

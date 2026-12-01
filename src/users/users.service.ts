@@ -354,7 +354,15 @@ export class UsersService {
     });
 
     const userCourses = userWithCourses?.userCourses ?? [];
-    const ongoingCourses = userCourses.filter((uc) => !uc.progress);
+    const ongoingCourses = userCourses
+      .filter((uc) => !uc.progress)
+      .map((userCourse, index) => ({ userCourse, index }))
+      .sort((a, b) => {
+        const aEnrolledAt = a.userCourse.enrolledAt?.getTime() ?? -Infinity;
+        const bEnrolledAt = b.userCourse.enrolledAt?.getTime() ?? -Infinity;
+        return bEnrolledAt - aEnrolledAt || a.index - b.index;
+      })
+      .map(({ userCourse }) => userCourse);
     const completedCourses = userCourses.filter((uc) => uc.progress);
 
     const certificatesCount = await this.certificateRepository.count({

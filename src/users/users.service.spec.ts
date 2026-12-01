@@ -15,6 +15,9 @@ describe('UsersService', () => {
     create: jest.Mock;
     save: jest.Mock;
   };
+  let certificateRepository: {
+    count: jest.Mock;
+  };
   let emailService: {
     sendAdminVerificationEmail: jest.Mock;
   };
@@ -24,6 +27,9 @@ describe('UsersService', () => {
       findOne: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
+    };
+    certificateRepository = {
+      count: jest.fn().mockResolvedValue(0),
     };
     emailService = {
       sendAdminVerificationEmail: jest.fn(),
@@ -46,7 +52,7 @@ describe('UsersService', () => {
         },
         {
           provide: getRepositoryToken(Certificates),
-          useValue: {},
+          useValue: certificateRepository,
         },
         {
           provide: EmailService,
@@ -60,6 +66,32 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('getDashboardData', () => {
+    it('puts the most recently enrolled ongoing program first', async () => {
+      userRepository.findOne.mockResolvedValue({
+        userCourses: [
+          {
+            progress: false,
+            enrolledAt: new Date('2026-01-01T00:00:00.000Z'),
+            course: { id: 'older-course' },
+          },
+          {
+            progress: false,
+            enrolledAt: new Date('2026-02-01T00:00:00.000Z'),
+            course: { id: 'newer-course' },
+          },
+        ],
+      });
+
+      const { ongoingCourses } = await service.getDashboardData('user-id');
+
+      expect(ongoingCourses.map(({ course }) => course.id)).toEqual([
+        'newer-course',
+        'older-course',
+      ]);
+    });
   });
 
   describe('create', () => {

@@ -166,10 +166,15 @@ export class DashboardService {
       });
     }
 
-    query
-      .orderBy('course.createdAt', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit);
+    if (params.userId) {
+      query
+        .orderBy('userCourses.enrolledAt', 'DESC')
+        .addOrderBy('course.createdAt', 'DESC');
+    } else {
+      query.orderBy('course.createdAt', 'DESC');
+    }
+
+    query.skip((page - 1) * limit).take(limit);
 
     const [data, total] = await query.getManyAndCount();
 
