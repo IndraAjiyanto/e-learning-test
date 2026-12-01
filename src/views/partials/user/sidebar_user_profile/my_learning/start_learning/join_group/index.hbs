@@ -15,7 +15,7 @@
   tautan yang dirender server akan menunjuk grup program sebelumnya.
 --}}
 
-<div class="w-full mx-auto min-h-[500px] flex items-center justify-center font-inter p-5"
+<div class="w-full mx-auto min-h-[360px] sm:min-h-[500px] flex items-center justify-center font-inter p-3 sm:p-5"
   x-data="{
     get groupLink() {
       const c = (typeof activeCourseData !== 'undefined') ? activeCourseData : null;
@@ -26,7 +26,7 @@
   <div class="w-full max-w-[1268px] mx-auto rounded-[16px] border border-[#E6ECF7] bg-white shadow-[0px_8px_28px_rgba(43,74,122,0.07)] overflow-hidden">
 
     {{!-- Header: ikon, judul, deskripsi, ringkasan manfaat --}}
-    <div class="flex flex-col items-center text-center gap-4 px-6 sm:px-10 pt-9 pb-7">
+    <div class="flex flex-col items-center text-center gap-4 px-4 sm:px-10 pt-7 sm:pt-9 pb-6 sm:pb-7">
       <div class="w-16 h-16 rounded-full bg-[#E9F0FF] flex items-center justify-center shrink-0">
         <svg class="w-7 h-7 text-[#6682B5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"></path>
@@ -76,7 +76,7 @@
     </div>
 
     {{!-- Area aksi: satu tombol untuk tautan grup apa pun --}}
-    <div class="border-t border-[#E6ECF7] bg-[#FAFCFF] px-6 sm:px-10 py-7 flex flex-col items-center gap-3">
+    <div class="border-t border-[#E6ECF7] bg-[#FAFCFF] px-4 sm:px-10 py-6 sm:py-7 flex flex-col items-center gap-3">
 
       {{!-- Tautan tersedia: satu tombol yang membuka Course.group apa pun isinya --}}
       <div
@@ -105,7 +105,7 @@
       <div
         x-show="!groupLink"
         {{#if course.group}}style="display:none"{{/if}}
-        class="w-full rounded-[12px] border border-[#E6ECF7] bg-[#F8FAFC] px-5 py-4 flex items-start gap-3"
+        class="w-full rounded-[12px] border border-[#E6ECF7] bg-[#F8FAFC] px-4 py-4 sm:px-5 flex items-start gap-3"
       >
         <span class="w-9 h-9 rounded-lg bg-[#EEF1F8] flex items-center justify-center shrink-0">
           <svg class="w-[18px] h-[18px] text-[#6682B5]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

@@ -53,11 +53,13 @@
   <div x-data="{ langOpen: false }" class="relative" @click.away="langOpen = false">
     <button
       @click="langOpen = !langOpen"
-      class="flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm font-medium text-[#1F2937] hover:border-[#CBD5E1]"
+      class="flex h-10 w-[89px] shrink-0 items-center justify-center gap-[6px] rounded-full border border-[#D9D9D9] bg-white px-3 text-xs font-medium text-[#003060] hover:border-[#CBD5E1] sm:h-auto sm:w-auto sm:gap-2 sm:border-[#E5E7EB] sm:px-3 sm:py-2.5 sm:text-sm sm:text-[#1F2937]"
     >
-      <span class="text-base" :class="lang === 'id' ? 'fi fi-id' : lang === 'en' ? 'fi fi-gb' : 'fi fi-jp'"></span>
-      <span x-text="lang === 'id' ? 'ID' : lang === 'en' ? 'ENG' : 'JP'"></span>
-      <i class="fas fa-chevron-down text-[10px] transition-transform" :class="langOpen && 'rotate-180'"></i>
+      <span class="text-[13.5px] sm:text-base" :class="lang === 'id' ? 'fi fi-id' : lang === 'en' ? 'fi fi-gb' : 'fi fi-jp'"></span>
+      <span x-text="lang === 'id' ? 'ID' : lang === 'en' ? 'EN' : 'JP'"></span>
+      <span class="flex size-5 items-center justify-center sm:size-auto">
+        <i class="fas fa-chevron-down text-[10px] transition-transform" :class="langOpen && 'rotate-180'"></i>
+      </span>
     </button>
     <div
       x-show="langOpen"

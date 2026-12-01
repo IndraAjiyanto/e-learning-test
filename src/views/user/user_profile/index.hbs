@@ -566,9 +566,9 @@
           </div>
 
           <!-- CARD -->
-          <div class="flex flex-col gap-5 rounded-[32px] bg-white p-5 shadow-[0px_12px_32px_-4px_rgba(0,0,0,0.25)]">
+          <div class="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-[0px_4px_18px_-4px_rgba(0,0,0,0.16)] sm:gap-5 sm:rounded-[32px] sm:p-5 sm:shadow-[0px_12px_32px_-4px_rgba(0,0,0,0.25)]">
             <!-- Banner: Japanese Internship -->
-            <div class="relative h-[270px] w-full overflow-hidden rounded-[16px] bg-black/40">
+            <div class="relative h-[170px] w-full overflow-hidden rounded-xl bg-black/40 sm:h-[270px] sm:rounded-[16px]">
               <img
                 src="{{#if activeCourse.image}}{{activeCourse.image}}{{else}}/public/image/dashboard/bgHeroSection.png{{/if}}"
                 alt="{{#if activeCourse.name}}{{activeCourse.name}}{{else}}Japanese Internship{{/if}}"
@@ -633,7 +633,7 @@
 
             <!-- Course Info -->
             <div class="flex flex-col gap-3">
-              <h3 class="font-inter text-xl sm:text-[22px] font-bold leading-[28px] text-[#1E293B]">
+              <h3 class="font-inter text-lg font-bold leading-6 text-[#1E293B] sm:text-[22px] sm:leading-[28px]">
                 {{#if activeCourse.name}}{{activeCourse.name}}{{else}}Japanese Internship{{/if}}
               </h3>
               <p class="font-inter text-[13px] font-normal leading-[20px] text-[#64748B]">
@@ -643,14 +643,14 @@
           </div>
 
           <!-- Tabs Navigation -->
-          <div class="mt-5 flex flex-wrap items-center gap-3 rounded-[16px] border border-[#D9D9D9] bg-white p-3">
+          <div class="mt-4 grid grid-cols-2 items-stretch gap-2 overflow-hidden rounded-xl border border-[#D9D9D9] bg-white px-4 py-3 sm:mx-0 sm:mt-5 sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:overflow-visible sm:rounded-[16px] sm:p-3">
             <button
               type="button"
               role="tab"
               :aria-selected="activeSection === 'uiux' ? 'true' : 'false'"
               @click="toggleActiveSection('uiux')"
-              class="rounded-full px-5 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'uiux' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-5 sm:py-2 sm:text-sm"
+              :class="activeSection === 'uiux' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.startLearning'}}
             </button>
@@ -660,8 +660,8 @@
               x-show="activeCaps.finalAssignment || activeCaps.structure === 'weeks'"
               :aria-selected="activeSection === 'assignment' ? 'true' : 'false'"
               @click="toggleActiveSection('assignment')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'assignment' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'assignment' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.finalAssignment'}}
             </button>
@@ -670,8 +670,8 @@
               role="tab"
               :aria-selected="activeSection === 'portfolio-guide' ? 'true' : 'false'"
               @click="toggleActiveSection('portfolio-guide')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'portfolio-guide' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'portfolio-guide' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.portfolioGuide'}}
             </button>
@@ -680,8 +680,8 @@
               role="tab"
               :aria-selected="activeSection === 'course-portfolio' ? 'true' : 'false'"
               @click="toggleActiveSection('course-portfolio')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'course-portfolio' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'course-portfolio' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.portfolio'}}
             </button>
@@ -690,8 +690,8 @@
               role="tab"
               :aria-selected="activeSection === 'certificate' ? 'true' : 'false'"
               @click="toggleActiveSection('certificate')"
-              class="inline-flex items-center gap-2 rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'certificate' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'certificate' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               <i class="ph ph-certificate text-base"></i>
               {{t 'test.startLearning.certificate'}}
@@ -701,8 +701,8 @@
               role="tab"
               x-show="activeCaps.logbookEnabled !== false && (activeCourseData?.programType ?? activeCourseData?.program_type) !== 'non_bootcamp'"
               @click="toggleActiveSection('logbook')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'logbook' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'logbook' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.myLogbook'}}
             </button>
@@ -710,8 +710,8 @@
               type="button"
               role="tab"
               @click="toggleActiveSection('group-class')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'group-class' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'group-class' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.joinGroup'}}
             </button>
@@ -720,8 +720,8 @@
               role="tab"
               :aria-selected="activeSection === 'detail-program' ? 'true' : 'false'"
               @click="toggleActiveSection('detail-program')"
-              class="rounded-full px-4 py-2 font-inter text-sm font-semibold transition-colors cursor-pointer"
-              :class="activeSection === 'detail-program' ? 'bg-[#1D2D5B] text-white shadow-sm' : 'text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F8FAFC]'"
+              class="flex w-full items-center justify-center rounded-lg border border-[#E5E7EB] px-2.5 py-2.5 text-center font-inter text-xs font-semibold transition-colors cursor-pointer sm:w-auto sm:shrink-0 sm:rounded-full sm:px-4 sm:py-2 sm:text-sm"
+              :class="activeSection === 'detail-program' ? 'border-[#1D2D5B] bg-[#1D2D5B] text-white shadow-sm' : 'bg-[#F8FAFC] text-[#718096] hover:text-[#1D2D5B] hover:bg-[#F1F5F9] sm:border-transparent sm:bg-transparent'"
             >
               {{t 'test.startLearning.detailProgram'}}
             </button>
@@ -788,7 +788,7 @@
         <div
           x-show="activeSection === 'course-portfolio'"
           id="course-portfolio-container"
-          class="max-w-[1334px] mx-auto w-full px-4 sm:px-8"
+          class="max-w-[1334px] mx-auto w-full"
           {{#unless (eq initialSection 'course-portfolio')}}style="display:none"{{/unless}}
         >
           {{> components/ui/learning/skeleton/index }}
@@ -810,22 +810,22 @@
         </div>
 
         <!-- Assignment Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'assignment'" id="assignment-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'assignment')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'assignment'" id="assignment-container" class="w-full"{{#unless (eq initialSection 'assignment')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
         <!-- Logbook Tab Content -->
-        <div x-show="activeSection === 'logbook'" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'logbook')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'logbook'" class="w-full"{{#unless (eq initialSection 'logbook')}} style="display:none"{{/unless}}>
           {{> user/sidebar_user_profile/logbook/index }}
         </div>
 
         <!-- Quiz Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'quiz'" id="quiz-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'quiz')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'quiz'" id="quiz-container" class="w-full"{{#unless (eq initialSection 'quiz')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
         <!-- Quiz Start Tab Content (direct quiz-taking page from /quiz/start/:quizId) -->
-        <div x-show="activeSection === 'quiz-start'" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'quiz-start')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'quiz-start'" class="w-full"{{#unless (eq initialSection 'quiz-start')}} style="display:none"{{/unless}}>
           {{> user/sidebar_user_profile/my_learning/start_learning/quiz/week/start/index }}
         </div>
 
@@ -835,7 +835,7 @@
         </div>
 
         <!-- Presentation Tab Content (loaded per course via loadCourseFragment) -->
-        <div x-show="activeSection === 'presentation'" id="presentation-container" class="w-full px-4 sm:px-8"{{#unless (eq initialSection 'presentation')}} style="display:none"{{/unless}}>
+        <div x-show="activeSection === 'presentation'" id="presentation-container" class="w-full"{{#unless (eq initialSection 'presentation')}} style="display:none"{{/unless}}>
           {{> components/ui/learning/skeleton/index }}
         </div>
 
@@ -848,12 +848,12 @@
                   <i class="ph ph-lock-key text-3xl"></i>
                 </span>
                 <p class="mt-5 font-inter text-xs font-bold uppercase tracking-[0.16em] text-[#8B6B1D]">{{t 'test.startLearning.certificate'}}</p>
-                <h2 class="mt-2 font-inter text-2xl font-bold text-[#003060]">{{t 'test.startLearning.certificatePortfolioRequiredTitle'}}</h2>
+                <h2 class="mt-2 break-words font-inter text-xl font-bold text-[#003060] sm:text-2xl">{{t 'test.startLearning.certificatePortfolioRequiredTitle'}}</h2>
                 <p class="mx-auto mt-2 max-w-md font-inter text-sm leading-6 text-[#718096]">{{t 'test.startLearning.certificatePortfolioRequiredBody'}}</p>
                 <button
                   type="button"
                   @click="toggleActiveSection('course-portfolio')"
-                  class="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-5 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254A]"
+                  class="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-5 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254A] sm:w-auto"
                 >
                   <i class="ph ph-briefcase text-base"></i>
                   {{t 'test.startLearning.portfolio'}}
@@ -870,12 +870,12 @@
                   <i class="ph ph-lock-key text-3xl"></i>
                 </span>
                 <p class="mt-5 font-inter text-xs font-bold uppercase tracking-[0.16em] text-[#8B6B1D]">{{t 'test.startLearning.certificate'}}</p>
-                <h2 class="mt-2 font-inter text-2xl font-bold text-[#003060]">{{t 'test.startLearning.certificateBiodataRequiredTitle'}}</h2>
+                <h2 class="mt-2 break-words font-inter text-xl font-bold text-[#003060] sm:text-2xl">{{t 'test.startLearning.certificateBiodataRequiredTitle'}}</h2>
                 <p class="mx-auto mt-2 max-w-md font-inter text-sm leading-6 text-[#718096]">{{t 'test.startLearning.certificateBiodataRequiredBody'}}</p>
                 <button
                   type="button"
                   @click="toggleActiveSection('profile')"
-                  class="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-5 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254A]"
+                  class="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-5 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254A] sm:w-auto"
                 >
                   <i class="ph ph-user-circle text-base"></i>
                   {{t 'test.profile.personalInfo'}}
@@ -891,7 +891,7 @@
               <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p class="font-inter text-xs font-bold uppercase tracking-[0.16em] text-[#6B86A5]">{{t 'test.startLearning.certificate'}}</p>
-                  <h2 class="mt-1 font-inter text-2xl font-bold text-[#003060]">{{t 'test.startLearning.certificateReadyTitle'}}</h2>
+                  <h2 class="mt-1 break-words font-inter text-xl font-bold text-[#003060] sm:text-2xl">{{t 'test.startLearning.certificateReadyTitle'}}</h2>
                   <p class="mt-1 font-inter text-sm text-[#718096]" x-text="'{{t 'test.startLearning.certificateReadyBody'}}'.replace('%s', activeCourseName)"></p>
                 </div>
                 <span class="inline-flex w-fit items-center gap-2 rounded-full border border-[#B9E2C5] bg-[#F0FFF4] px-3 py-1.5 font-inter text-xs font-semibold text-[#287A3D]">
@@ -920,7 +920,7 @@
                   :href="'/certificates/' + activeCourseId + '/download'"
                   target="_blank"
                   rel="noopener"
-                  class="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-6 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254A]"
+                  class="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-6 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254A] sm:w-auto"
                 >
                   <i class="ph ph-download-simple text-base"></i>
                   {{t 'test.startLearning.downloadCertificate'}}
