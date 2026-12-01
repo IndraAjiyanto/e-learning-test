@@ -9,11 +9,11 @@
 
   Data: { course, guide, unlocked }
 --}}
-<div class='mx-auto mt-8 w-full max-w-[1268px]'>
+<div class='mx-auto mt-4 w-full max-w-[1268px] sm:mt-8'>
   {{#if guide}}
     {{> components/ui/user/portfolio-guide/index guide=guide unlocked=unlocked course=course}}
   {{else}}
-    <div class='flex w-full flex-col items-center gap-3 rounded-[16px] border border-[#D9D9D9] bg-white px-6 py-12 text-center'>
+    <div class='flex w-full flex-col items-center gap-3 rounded-[16px] border border-[#D9D9D9] bg-white px-4 py-10 text-center sm:px-6 sm:py-12'>
       <span class='flex h-14 w-14 items-center justify-center rounded-full bg-[#E4F1F7] text-[#003060]'>
         <i class='fa-solid fa-briefcase text-xl'></i>
       </span>

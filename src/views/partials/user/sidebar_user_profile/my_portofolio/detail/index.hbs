@@ -1,5 +1,5 @@
 <!-- DETAIL PORTOFOLIO PARTIAL -->
-<div class="w-full max-w-6xl mx-auto pb-12 font-inter mb-28">
+<div class="w-full max-w-6xl mx-auto pb-12 font-inter mb-16 sm:mb-28">
 
   <!-- Back Button & Breadcrumbs Navigation -->
   <div class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -102,7 +102,7 @@
     </div>
 
     <h1
-      class="text-3xl md:text-5xl font-extrabold text-[#003060] mt-3 mb-2 tracking-tight font-inter"
+      class="text-2xl sm:text-3xl md:text-5xl font-extrabold text-[#003060] mt-3 mb-2 tracking-tight font-inter break-words"
       x-text="selectedPortfolio ? selectedPortfolio.title : ''"
     ></h1>
   </div>
@@ -196,7 +196,7 @@
     <div class="lg:col-span-2 min-w-0">
       <div class="space-y-6">
         <!-- Project Description Card -->
-        <div class="bg-[#FFFFFF] rounded-2xl p-6 sm:p-8 border border-[#D9D9D9] min-w-0 max-w-full overflow-hidden">
+        <div class="bg-[#FFFFFF] rounded-2xl p-4 sm:p-8 border border-[#D9D9D9] min-w-0 max-w-full overflow-hidden">
           <h2 class="font-inter font-bold text-[18px] leading-[24px] text-[#003060] mb-3 pb-3 border-b border-[#D9D9D9]">
             {{t "test.detailPortfolio.projectDescription"}}
           </h2>
@@ -215,7 +215,7 @@
         </div>
 
         <!-- Project Overview Card -->
-        <div class="bg-[#FFFFFF] rounded-2xl p-6 sm:p-8 border border-[#D9D9D9] min-w-0 max-w-full overflow-hidden">
+        <div class="bg-[#FFFFFF] rounded-2xl p-4 sm:p-8 border border-[#D9D9D9] min-w-0 max-w-full overflow-hidden">
           <h2 class="font-inter font-bold text-[18px] leading-[24px] text-[#003060] mb-3 pb-3 border-b border-[#D9D9D9]">
             {{t "test.detailPortfolio.projectOverview"}}
           </h2>
@@ -232,7 +232,7 @@
     <div class="lg:col-span-1 min-w-0">
       <div class="space-y-4">
         <!-- Student Profile & Program Details Card -->
-        <div class="bg-[#FFFFFF] rounded-2xl p-6 border border-[#D9D9D9]">
+        <div class="bg-[#FFFFFF] rounded-2xl p-4 sm:p-6 border border-[#D9D9D9]">
           <div class="flex items-center gap-3.5 pb-5 border-b border-[#D9D9D9]">
             <div class="size-12 rounded-full bg-[#DCEEFB] text-[#006699] font-bold text-lg flex items-center justify-center shrink-0 overflow-hidden">
               <template x-if="selectedPortfolio && selectedPortfolio.avatar">
@@ -312,7 +312,7 @@
         </div>
 
         <!-- Technologies Used Card -->
-        <div class="bg-[#FFFFFF] rounded-2xl p-6 border border-[#D9D9D9]">
+        <div class="bg-[#FFFFFF] rounded-2xl p-4 sm:p-6 border border-[#D9D9D9]">
           <h3 class="text-xs font-bold text-[#94A3B8] mb-3 uppercase tracking-wider font-inter">
             {{t "test.detailPortfolio.technologiesUsed"}}
           </h3>

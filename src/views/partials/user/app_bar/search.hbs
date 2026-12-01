@@ -12,17 +12,17 @@
   x-data="globalSearch()"
   @keydown.escape.window="closeSearch()"
   @click.outside="closeSearch()"
-  class="relative flex items-center justify-center ml-auto mr-1 sm:ml-0 sm:mr-0 sm:flex-1 max-w-[420px] transition-all"
+  class="relative flex flex-none items-center justify-center sm:flex-1 max-w-[420px] transition-all"
   :class="{ 'sm:max-w-[480px] lg:max-w-[540px] z-50': isOpen }"
 >
   {{!-- 1. Mobile Search Trigger Button (< sm) --}}
   <button
     type="button"
     @click="openMobileSearch()"
-    class="flex size-9 shrink-0 items-center justify-center rounded-lg text-[#003060] hover:bg-[#F4F7FC] sm:hidden"
+    class="flex size-11 shrink-0 items-center justify-center rounded-lg text-[#003060] hover:bg-[#F4F7FC] sm:hidden"
     aria-label="{{default (t 'test.userSearch.openSearch') 'Open search'}}"
   >
-    <i class="fas fa-magnifying-glass text-sm"></i>
+    <i class="fas fa-magnifying-glass text-base"></i>
   </button>
 
   {{!-- 2. Mobile Fullscreen / Fixed Top Search Bar Overlay (< sm) --}}
@@ -34,13 +34,13 @@
     x-transition:leave="transition ease-in duration-150"
     x-transition:leave-start="opacity-100 translate-y-0"
     x-transition:leave-end="opacity-0 -translate-y-2"
-    class="fixed inset-x-0 top-0 z-50 flex h-16 items-center gap-3 border-b border-[#D9D9D9] bg-white px-4 shadow-sm sm:hidden"
+    class="fixed inset-x-0 top-0 z-50 flex h-[60px] items-center gap-3 border-b border-[#D9D9D9] bg-white px-4 shadow-sm sm:hidden"
     x-cloak
   >
     <button
       type="button"
       @click="closeSearch()"
-      class="grid size-9 shrink-0 place-items-center rounded-lg text-[#003060] hover:bg-[#F4F7FC]"
+      class="grid size-11 shrink-0 place-items-center rounded-lg text-[#003060] hover:bg-[#F4F7FC]"
       aria-label="{{default (t 'test.userSearch.back') 'Back'}}"
     >
       <i class="fas fa-arrow-left text-sm"></i>
@@ -84,7 +84,7 @@
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
     @click="closeSearch()"
-    class="fixed inset-0 top-16 lg:top-[72px] z-40 bg-black/25 backdrop-blur-[1px]"
+    class="fixed inset-0 top-[60px] sm:top-16 lg:top-[72px] z-40 bg-black/25 backdrop-blur-[1px]"
     x-cloak
   ></div>
 
