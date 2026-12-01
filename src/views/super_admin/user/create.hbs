@@ -49,6 +49,8 @@
             type='text'
             placeholder='Username'
             autocomplete='off'
+            maxlength=30
+            hint='Use 3 to 30 characters.'
             required=true
           }}
 
@@ -200,6 +202,7 @@
           case 'username':
             if (!val.trim()) return 'Username is required.';
             if (val.trim().length < 3) return 'Username must be at least 3 characters.';
+            if (val.trim().length > 30) return 'Username must be no more than 30 characters.';
             return '';
 
           case 'email': {
@@ -308,6 +311,13 @@
             this.duplicateEmail = this.formData.email.trim();
             this.formErrors.email = message;
             this.touched.email = true;
+            this.focusFirstInvalid();
+          } else if (
+            data?.field === 'username' ||
+            message.toLowerCase().includes('username')
+          ) {
+            this.formErrors.username = message;
+            this.touched.username = true;
             this.focusFirstInvalid();
           }
 

@@ -162,6 +162,7 @@
               label=(t 'test.profile.username')
               iconLeft='user'
               placeholder=(t 'test.profile.placeholderUsername')
+              maxlength=30
             }}
             {{> components/ui/super_admin/form/text_field
               id='profile-email'
@@ -469,6 +470,7 @@
         case 'username':
           if (!val) return "{{t 'test.profile.validation.usernameRequired'}}";
           if (val.length < 3) return "{{t 'test.profile.validation.usernameMin'}}";
+          if (val.length > 30) return "{{t 'test.profile.validation.usernameMax'}}";
           return '';
         case 'email':
           if (!val) return "{{t 'test.profile.validation.emailRequired'}}";

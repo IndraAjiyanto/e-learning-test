@@ -9,6 +9,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CoursesService } from 'src/courses/courses.service';
 import { assertStrongPassword } from 'src/common/utils/password.util';
+import {
+  isUsernameUniqueViolation,
+  normalizeUsername,
+  USERNAME_TAKEN_MESSAGE,
+} from 'src/common/utils/username.util';
 
 @Injectable()
 export class AuthService {
@@ -31,6 +36,7 @@ export class AuthService {
 
   async createAcount(createUserDto: CreateUserDto) {
     assertStrongPassword(createUserDto.password);
+    createUserDto.username = normalizeUsername(createUserDto.username);
 
     if (createUserDto.password !== createUserDto.confirm_password) {
       throw new BadRequestException('Password does not match');
@@ -42,6 +48,7 @@ export class AuthService {
     if (existingUser) {
       throw new BadRequestException('Email is already registered');
     }
+    await this.userService.assertUsernameAvailable(createUserDto.username);
 
     const resetToken = crypto.randomBytes(32).toString('hex');
 
@@ -75,6 +82,9 @@ export class AuthService {
       }
       return user;
     } catch (error) {
+      if (isUsernameUniqueViolation(error)) {
+        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+      }
       throw new BadRequestException(
         error instanceof Error ? error.message : 'Registration failed',
       );

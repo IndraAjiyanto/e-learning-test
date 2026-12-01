@@ -425,12 +425,15 @@ export class UsersController {
         'Failed to create user';
 
       if (req.xhr || req.headers.accept?.includes('application/json')) {
+        const normalizedMessage = errorMessage.toLowerCase();
         return res.status(HttpStatus.BAD_REQUEST).json({
           success: false,
           message: errorMessage,
-          field: errorMessage.toLowerCase().includes('email')
+          field: normalizedMessage.includes('email')
             ? 'email'
-            : undefined,
+            : normalizedMessage.includes('username')
+              ? 'username'
+              : undefined,
         });
       }
 

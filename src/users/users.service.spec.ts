@@ -95,6 +95,20 @@ describe('UsersService', () => {
   });
 
   describe('create', () => {
+    it('rejects usernames longer than 30 characters before querying users', async () => {
+      const dto = {
+        username: 'a'.repeat(31),
+        email: 'test@example.com',
+        password: 'Password1!',
+        confirm_password: 'Password1!',
+      } as unknown as import('./dto/create-user.dto').CreateUserDto;
+
+      await expect(service.create(dto)).rejects.toThrow(
+        'Username must be between 3 and 30 characters.',
+      );
+      expect(userRepository.findOne).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException if email is already registered', async () => {
       userRepository.findOne.mockResolvedValue({
         id: 'existing-id',
@@ -115,6 +129,23 @@ describe('UsersService', () => {
       );
     });
 
+    it('rejects a username that already exists, ignoring letter case', async () => {
+      userRepository.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'existing-id', username: 'Indra' });
+      const dto = {
+        username: 'indra',
+        email: 'new@example.com',
+        password: 'Password1!',
+        confirm_password: 'Password1!',
+      } as unknown as import('./dto/create-user.dto').CreateUserDto;
+
+      await expect(service.create(dto)).rejects.toThrow(
+        'Username sudah digunakan. Silakan pilih username lain.',
+      );
+      expect(userRepository.create).not.toHaveBeenCalled();
+    });
+
     it('should catch unique constraint error (23505) and throw BadRequestException', async () => {
       userRepository.findOne.mockResolvedValue(null);
       userRepository.create.mockReturnValue({ email: 'test@example.com' });
@@ -132,6 +163,26 @@ describe('UsersService', () => {
 
       await expect(service.create(dto)).rejects.toThrow(
         'Email sudah terdaftar. Silakan gunakan alamat email lain.',
+      );
+    });
+
+    it('returns a username validation error if another request claims it first', async () => {
+      userRepository.findOne.mockResolvedValue(null);
+      userRepository.create.mockReturnValue({ username: 'indra' });
+      userRepository.save.mockRejectedValue({
+        code: '23505',
+        constraint: 'IDX_user_username_unique_lower',
+      });
+
+      const dto = {
+        username: 'indra',
+        email: 'test@example.com',
+        password: 'Password1!',
+        confirm_password: 'Password1!',
+      } as unknown as import('./dto/create-user.dto').CreateUserDto;
+
+      await expect(service.create(dto)).rejects.toThrow(
+        'Username sudah digunakan. Silakan pilih username lain.',
       );
     });
 
@@ -157,6 +208,64 @@ describe('UsersService', () => {
 
       expect(userRepository.save).toHaveBeenCalled();
       expect(result).toEqual(mockCreated);
+    });
+  });
+
+  describe('update', () => {
+    it('rejects usernames longer than 30 characters before loading the user', async () => {
+      await expect(
+        service.update('user-id', {
+          username: 'a'.repeat(31),
+        }),
+      ).rejects.toThrow('Username must be between 3 and 30 characters.');
+
+      expect(userRepository.findOne).not.toHaveBeenCalled();
+    });
+
+    it("rejects a username that already belongs to another user", async () => {
+      userRepository.findOne
+        .mockResolvedValueOnce({ id: 'user-id', username: 'indra' })
+        .mockResolvedValueOnce({
+          id: 'another-user',
+          username: 'another-name',
+        });
+
+      await expect(
+        service.update('user-id', { username: 'ANOTHER-NAME' }),
+      ).rejects.toThrow(
+        'Username sudah digunakan. Silakan pilih username lain.',
+      );
+      expect(userRepository.save).not.toHaveBeenCalled();
+    });
+
+    it("allows the current user to keep their username", async () => {
+      const user = { id: 'user-id', username: 'indra' };
+      userRepository.findOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(null);
+      userRepository.save.mockResolvedValue(user);
+
+      await service.update('user-id', { username: ' Indra ' });
+
+      expect(userRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'Indra' }),
+      );
+    });
+
+    it('returns a validation error if another request claims the username first', async () => {
+      userRepository.findOne
+        .mockResolvedValueOnce({ id: 'user-id', username: 'old-name' })
+        .mockResolvedValueOnce(null);
+      userRepository.save.mockRejectedValue({
+        code: '23505',
+        constraint: 'IDX_user_username_unique_lower',
+      });
+
+      await expect(
+        service.update('user-id', { username: 'new-name' }),
+      ).rejects.toThrow(
+        'Username sudah digunakan. Silakan pilih username lain.',
+      );
     });
   });
 });
