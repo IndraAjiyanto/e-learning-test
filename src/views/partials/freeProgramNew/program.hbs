@@ -29,6 +29,7 @@
               day=this.day 
               method=this.method 
               quota=this.quota
+              programType=this.programType
           }}
         {{/each}}
       {{else}}
@@ -87,9 +88,11 @@
                   <span class="inline-flex items-center gap-2 bg-[#CFE6F5] text-[#003060] font-sans font-normal text-[15px] leading-none text-center p-2.5 rounded-[8px]">
                     <i class="fa-solid fa-tag text-xs text-[#003060]"></i> {{t 'test.categoryFreeProgram.program.free'}} 
                   </span>
+                  {{#if (hasScheduleAndLocation this)}}
                   <span class="inline-flex items-center gap-2 bg-[#CFE6F5] text-[#003060] font-sans font-normal text-[15px] leading-none text-center p-2.5 rounded-[8px]">
                     <i class="fa-regular fa-clock text-xs text-[#003060]"></i> {{#if this.day}}{{this.day}} {{t 'test.categoryFreeProgram.program.day'}}{{else}}1 {{t 'test.categoryFreeProgram.program.day'}}{{/if}}
                   </span>
+                  {{/if}}
                   <span class="inline-flex items-center gap-2 bg-[#CFE6F5] text-[#003060] font-sans font-normal text-[15px] leading-none text-center p-2.5 rounded-[8px]">
                     <i class="fa-solid fa-location-dot text-xs text-[#003060]"></i> {{capitalize this.method}}
                   </span>

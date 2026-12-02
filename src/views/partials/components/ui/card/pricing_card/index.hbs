@@ -237,6 +237,7 @@
       </div>
     {{/if}}
 
+    {{#if (hasScheduleAndLocation course)}}
     <div 
       class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3"
       :class="tab === 'installment' ? 'border-t border-[#E5E7EB] pt-2.5' : ''"
@@ -271,10 +272,12 @@
         {{/if}}
       </span>
     </div>
+    {{/if}}
 
     {{!-- Kuota Peserta --}}
     <div 
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 border-t border-[#E5E7EB] pt-2.5"
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 {{#if (hasScheduleAndLocation course)}}border-t border-[#E5E7EB] pt-2.5{{/if}}"
+      {{#unless (hasScheduleAndLocation course)}}:class="tab === 'installment' ? 'border-t border-[#E5E7EB] pt-2.5' : ''"{{/unless}}
     >
       <span class="font-bold text-[#374151] shrink-0">{{default (t 'test.paidProgram.pricing.quota') 'Kuota Peserta'}}</span>
       <div class="flex items-center gap-1.5 sm:text-right">

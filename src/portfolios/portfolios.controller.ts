@@ -26,6 +26,7 @@ import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
+import { capabilitiesForCourse } from 'src/courses/program-type';
 
 @UseGuards(AuthenticatedGuard)
 @UseFilters(FileUploadExceptionFilter)
@@ -330,9 +331,11 @@ export class PortfoliosController {
       const portfolio = await this.portfoliosService.findOne(portofolioId);
       const isFromCourse = Boolean(courseId);
       const resolvedCourseId = courseId || portfolio.course?.id;
+      const courseCaps = capabilitiesForCourse(portfolio.course);
       return res.render('user/portofolios/detail', {
         user: req.user,
         portfolio,
+        courseCaps,
         isFromCourse,
         courseId: resolvedCourseId,
         bareShell: true,

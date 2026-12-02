@@ -1153,7 +1153,9 @@ export class UserActivityService {
       .innerJoin('course.userCourses', 'uc')
       .select('COUNT(DISTINCT course.id)', 'count')
       .where('course.process = :process', { process: 'approved' })
-      .andWhere('course.startDate <= :today', { today })
+      .andWhere('(course.startDate IS NULL OR course.startDate <= :today)', {
+        today,
+      })
       .andWhere('(course.startEnd IS NULL OR course.startEnd >= :today)')
       .andWhere('uc.progress = :progress', { progress: false })
       .getRawOne<{ count?: string | number }>();

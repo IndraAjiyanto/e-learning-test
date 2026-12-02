@@ -195,8 +195,10 @@ export class CoursesService {
         createCourseDto.time_end && createCourseDto.time_end.trim() !== ''
           ? createCourseDto.time_end.trim()
           : null,
-      startDate: new Date(createCourseDto.startDate),
-      startEnd: new Date(endDate),
+      startDate: createCourseDto.startDate
+        ? new Date(createCourseDto.startDate)
+        : null,
+      startEnd: endDate ? new Date(endDate) : null,
       start_registration: createCourseDto.start_registration
         ? new Date(createCourseDto.start_registration)
         : undefined,

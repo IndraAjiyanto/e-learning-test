@@ -276,6 +276,7 @@ export class UsersService {
         course: {
           id: true,
           name: true,
+          programType: true,
           courseType: {
             id: true,
             nameClassesType: true,

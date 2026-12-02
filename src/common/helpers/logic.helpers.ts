@@ -1,3 +1,6 @@
+import { capabilitiesFor } from 'src/courses/program-type';
+import { ProgramType } from 'src/entities/course.entity';
+
 export const logicHelpers = {
   eq: (a: unknown, b: unknown) => a == b,
   ne: (a: unknown, b: unknown) => a != b,
@@ -69,6 +72,9 @@ export const logicHelpers = {
       (attendances) => attendances.user && attendances.user.id === userId,
     );
   },
+  hasScheduleAndLocation: (
+    course: { programType?: ProgramType | null } | null | undefined,
+  ) => capabilitiesFor(course?.programType).hasScheduleAndLocation,
   ternary: (condition: unknown, ifTrue: unknown, ifFalse: unknown) =>
     condition ? ifTrue : ifFalse,
   roles: (userRole: string, ...roles: string[]) => {

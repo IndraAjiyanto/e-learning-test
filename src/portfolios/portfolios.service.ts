@@ -16,6 +16,7 @@ import { CourseType } from 'src/entities/course_type.entity';
 import { UserCourse } from 'src/entities/user_course.entity';
 import { PortfolioGuide } from 'src/entities/portfolio-guide.entity';
 import { FinalAssignmentService } from 'src/final_assignment/final_assignment.service';
+import { capabilitiesFor } from 'src/courses/program-type';
 import * as ps from 'fs/promises';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -164,6 +165,7 @@ export class PortfoliosService {
         'course.name',
         'course.startEnd',
         'course.month',
+        'course.programType',
         'category.id',
         'category.name',
         'courseType.id',
@@ -217,6 +219,8 @@ export class PortfoliosService {
       // Dibutuhkan oleh panel Portfolio untuk menentukan syarat tambahan
       // create: bootcamp dan lpk wajib menyelesaikan final assignment juga.
       programType: course.programType || 'bootcamp',
+      hasScheduleAndLocation: capabilitiesFor(course.programType)
+        .hasScheduleAndLocation,
       category: course.category
         ? { id: course.category.id, name: course.category.name }
         : null,
@@ -256,6 +260,7 @@ export class PortfoliosService {
         'course.name',
         'course.startEnd',
         'course.month',
+        'course.programType',
         'course.programType',
         'category.id',
         'category.name',

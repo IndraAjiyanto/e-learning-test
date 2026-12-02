@@ -55,10 +55,11 @@
           <!-- Schedule Header Bar -->
           <div class="w-full bg-[#EEF2FF] px-4 py-3 flex flex-row items-start">
             <span class="font-inter font-bold text-[11px] leading-[13px] tracking-[0.5px] uppercase text-[#4338CA]">
-              {{default (t 'test.freeProgram.schedule.scheduleHeader') 'SCHEDULE'}}
+              {{#if (hasScheduleAndLocation course)}}{{default (t 'test.freeProgram.schedule.scheduleHeader') 'SCHEDULE'}}{{else}}{{default (t 'test.freeProgram.schedule.quota') 'KUOTA PESERTA'}}{{/if}}
             </span>
           </div>
 
+          {{#if (hasScheduleAndLocation course)}}
           <!-- registration-row -->
           <div class="w-full min-h-[52px] px-4 py-3.5 flex flex-row justify-between items-center gap-3">
             <div class="flex flex-row items-center gap-2">
@@ -103,6 +104,7 @@
 
           <!-- Rectangle Divider -->
           <div class="w-full h-[1px] bg-[#E2E8F0]"></div>
+          {{/if}}
 
           <!-- quota-row -->
           <div class="w-full min-h-[52px] px-4 py-3.5 flex flex-row justify-between items-center gap-3">

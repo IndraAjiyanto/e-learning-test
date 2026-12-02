@@ -55,7 +55,7 @@
             {{t "test.detailPortfolio.completionDate"}}
           </p>
           <p class="font-inter font-medium text-[14px] leading-[20px] text-[#1E293B] mt-0.5">
-            {{#if portfolio.course.startEnd}}
+            {{#if (and (hasScheduleAndLocation portfolio.course) portfolio.course.startEnd)}}
               {{formatDate portfolio.course.startEnd lang}}
             {{else if portfolio.createdAt}}
               {{formatDate portfolio.createdAt lang}}
@@ -66,6 +66,7 @@
         </div>
       </div>
 
+      {{#if (hasScheduleAndLocation portfolio.course)}}
       <!-- Project Duration -->
       <div class="flex items-start gap-3">
         <div class="size-8 rounded-lg bg-[#EBF5FB] text-[#006699] flex items-center justify-center shrink-0 mt-0.5">
@@ -86,6 +87,7 @@
           </p>
         </div>
       </div>
+      {{/if}}
     </div>
   </div>
 

@@ -113,6 +113,9 @@
         program: (p.course && p.course.name) || this.programName,
         courseStartEnd: (p.course && p.course.startEnd) || '',
         courseMonth: (p.course && p.course.month) || 0,
+        courseHasSchedule: (p.course && p.course.hasScheduleAndLocation !== undefined)
+          ? p.course.hasScheduleAndLocation
+          : !((p.course && p.course.programType) === 'non_bootcamp' || this.courseProgramType === 'non_bootcamp'),
         isMine: !!(p.user && p.user.id && p.user.id === this.currentUserId),
         // `classType` (tipe program) dan `category` (kategori) tadinya
         // sama-sama dibaca dari `course.category`, jadi filter Program Type

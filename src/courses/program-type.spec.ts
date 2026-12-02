@@ -17,6 +17,7 @@ describe('program-type capabilities', () => {
         pacing: 'self_paced',
         mentorship: 'none',
         finalAssignment: false,
+        hasScheduleAndLocation: false,
       });
     });
 
@@ -24,6 +25,7 @@ describe('program-type capabilities', () => {
       const caps = capabilitiesFor('bootcamp');
       expect(caps.structure).toBe('weeks');
       expect(caps.finalAssignment).toBe(true);
+      expect(caps.hasScheduleAndLocation).toBe(true);
     });
 
     it('returns correct capabilities for lpk (finalAssignment: false)', () => {
@@ -31,6 +33,7 @@ describe('program-type capabilities', () => {
       expect(caps.structure).toBe('weeks');
       expect(caps.finalAssignment).toBe(false);
       expect(caps.mentorship).toBe('sensei');
+      expect(caps.hasScheduleAndLocation).toBe(true);
     });
 
     it('defaults to bootcamp capabilities when type is undefined or null', () => {

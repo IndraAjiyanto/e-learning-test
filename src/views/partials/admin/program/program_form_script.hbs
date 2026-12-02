@@ -7,6 +7,7 @@
 <script>
 function programData(mode) {
   return {
+    ...(typeof formDirtyGate === 'function' ? formDirtyGate() : {}),
     mode: mode,
     loading: false,
     submitAttempted: false,
@@ -15,6 +16,20 @@ function programData(mode) {
     logbookEnabled: true,
     get logbookConfigurable() {
       return this.formData.programType === 'non_bootcamp';
+    },
+    get hasScheduleAndLocation() {
+      return this.formData.programType !== 'non_bootcamp';
+    },
+    get progressSteps() {
+      const steps = [
+        { num: 1, sectionId: 'section-01', title: 'Basic Information' },
+        { num: 2, sectionId: 'section-02', title: 'Description' },
+      ];
+      if (this.hasScheduleAndLocation) {
+        steps.push({ num: 3, sectionId: 'section-03', title: 'Schedule & Location' });
+      }
+      steps.push({ num: 4, sectionId: 'section-04', title: 'Tools & Lessons' });
+      return steps;
     },
     method: 'online',
     get methodOnline() {
@@ -308,6 +323,7 @@ function programData(mode) {
       if (path === 'programType') {
         this.touched['program_type'] = true;
         this.validateProgramType();
+        this.updateCompleteness();
       }
     },
 
@@ -495,21 +511,29 @@ function programData(mode) {
         results.push(this.validateMoneyInput('quota', 'quota', 'Program Quota', false, 1));
       }
 
-      if (this.paidClass) {
-        results.push(this.validateNumberField('month', 'Month', 1, 12));
-        this.clearField('day'); this.clearField('time_start'); this.clearField('time_end');
+      if (this.hasScheduleAndLocation) {
+        if (this.paidClass) {
+          results.push(this.validateNumberField('month', 'Month', 1, 12));
+          this.clearField('day'); this.clearField('time_start'); this.clearField('time_end');
+        } else {
+          results.push(this.validateNumberField('day', 'Day', 1, 31));
+          this.clearField('month');
+          results.push(this.validateTimeFields());
+        }
+
+        results.push(this.validateDateField('start_registration', 'Start Registration'));
+        results.push(this.validateDateField('date_registration', 'Registration Deadline', 'start_registration', 'Start Registration'));
+        results.push(this.validateDateField('startDate', 'Start Date'));
+        results.push(this.validateDateField('endDate', 'End Date', 'startDate', 'Start Date'));
+
+        results.push(this.validateLocationLink());
       } else {
-        results.push(this.validateNumberField('day', 'Day', 1, 31));
-        this.clearField('month');
-        results.push(this.validateTimeFields());
+        ['month', 'day', 'time_start', 'time_end', 'start_registration', 'date_registration', 'startDate', 'endDate', 'locationLink'].forEach((id) => {
+          this.clearField(id);
+        });
+        this.formErrors.locationLink = '';
+        this.formValid.locationLink = true;
       }
-
-      results.push(this.validateDateField('start_registration', 'Start Registration'));
-      results.push(this.validateDateField('date_registration', 'Registration Deadline', 'start_registration', 'Start Registration'));
-      results.push(this.validateDateField('startDate', 'Start Date'));
-      results.push(this.validateDateField('endDate', 'End Date', 'startDate', 'Start Date'));
-
-      results.push(this.validateLocationLink());
 
       /* [DISABLED - ClickUp z8pbk8xwwx] Coment inputan Lessons, Learning Target dan Participants
       results.push(this.validateList('materialsId[]', 'materis_id', 'lesson (ID)'));
