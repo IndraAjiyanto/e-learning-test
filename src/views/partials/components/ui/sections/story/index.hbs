@@ -67,12 +67,9 @@
     </div>
   </div>
 
-  {{!-- Our Commitment - independent full-bleed white band on the F9FAFB. -ml/-mr
-       break it out to both viewport edges (offsets match the Story root above:
-       sidebar 19rem + px-10 2.5rem = 21.5rem left, 2.5rem right); the inner max-w
-       wrapper re-aligns the heading + cards to the page gutter (navbar logo line). --}}
-  <div class="mt-12 lg:mt-16 lg:-ml-[21.5rem] lg:-mr-10 lg:bg-white lg:py-14">
-    <div class="lg:mx-auto lg:w-full lg:max-w-[1728px] lg:px-10">
+  {{!-- Our Commitment stays aligned with the Story content above. --}}
+  <div class="mt-12 lg:mt-16 lg:bg-white lg:py-14">
+    <div class="w-full">
       {{> components/ui/text/section_header/index
           align="text-left"
           titleTag="h2"
@@ -82,7 +79,7 @@
           showDivider=true
           dividerClass="w-20 h-1 bg-[#111827] rounded-[2px] mt-4" }}
 
-      <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+      <div class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {{#if commitment.length}}
         {{#each commitment}}
           {{> components/ui/card/about_feature/index
