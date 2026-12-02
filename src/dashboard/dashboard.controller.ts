@@ -226,11 +226,13 @@ export class DashboardController {
     const kategoriList = (await this.dashboardService.findCategories()).filter(
       (c) => c.type !== 'Free Program',
     );
+    const totalAlumni = await this.dashboardService.countAlumni();
 
     res.render('alumni', {
       user: req.user,
       course: kelasList,
       kategoriList: kategoriList,
+      totalAlumni,
       // Pop-up alumni dimatikan di halaman yang menjadi tujuan kliknya: this
       // page already lists every alumni card, so the pop-up could only link
       // back to itself.

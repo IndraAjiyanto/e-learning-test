@@ -357,6 +357,10 @@ export class DashboardService {
     return { data, total };
   }
 
+  async countAlumni(): Promise<number> {
+    return this.alumniRepository.count();
+  }
+
   async findAllAlumni() {
     return await this.alumniRepository.find({
       relations: ['course', 'course.category'],
