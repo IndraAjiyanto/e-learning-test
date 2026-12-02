@@ -37,36 +37,37 @@
     (obj 'label' (t 'test.startLearning.quiz') 'icon' 'ph ph-question')
   )
 }}
-<div class="min-h-full px-4 pb-10 pt-6 sm:px-8">
+<div class="min-h-full px-4 pb-10 pt-4 sm:px-8 sm:pt-6">
   <div class="flex w-full flex-col gap-4">
 
     <!-- Kepala kuis -->
     <div class="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]">
-      <div class="flex flex-wrap items-start gap-4 p-5 sm:p-6">
-        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E4F1F7] text-[#003060]">
+      <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-3 p-4 sm:p-6 md:gap-x-4 md:gap-y-1">
+        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#E4F1F7] text-[#003060] sm:size-11 md:row-span-2">
           <i class="fa-solid fa-circle-question text-base"></i>
         </span>
 
-        <div class="min-w-0 flex-1">
-          <h1 class="font-inter text-xl font-bold leading-snug text-[#003060] sm:text-2xl">{{quiz.quizName}}</h1>
-          <p class="mt-1 font-inter text-sm text-[#737373]">{{t 'test.quiz.overviewHint'}}</p>
+        <h1 class="min-w-0 self-center break-words font-inter text-lg font-bold leading-snug text-[#003060] sm:text-xl md:col-start-2 md:row-start-1 md:self-start md:text-2xl">{{quiz.quizName}}</h1>
+
+        <div class="col-span-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-2">
+          <p class="font-inter text-sm leading-relaxed text-[#737373]">{{t 'test.quiz.overviewHint'}}</p>
 
           {{!-- Chip keterangan: ide dari baris chip halaman kuis bisa.ai.
                Yang disebut hanya yang memang ada datanya. --}}
           <div class="mt-3 flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-2.5 py-1 font-inter text-xs font-medium text-[#525252]">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
               <i class="fa-solid fa-list-ol text-[0.65rem] text-[#718096]"></i>
               {{questionCount}} {{t 'test.quiz.questionsCount'}}
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-2.5 py-1 font-inter text-xs font-medium text-[#525252]">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
               <i class="fa-solid fa-list-check text-[0.65rem] text-[#718096]"></i>
               {{t 'test.quiz.multipleChoice'}}
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-2.5 py-1 font-inter text-xs font-medium text-[#525252]">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
               <i class="fa-regular fa-clock text-[0.65rem] text-[#718096]"></i>
               {{#if quiz.duration}}{{quiz.duration}} {{#if (eq quiz.duration 1)}}{{t 'test.quiz.minute'}}{{else}}{{t 'test.quiz.minutes'}}{{/if}}{{else}}{{t 'test.quiz.noTimeLimit'}}{{/if}}
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-2.5 py-1 font-inter text-xs font-medium text-[#525252]">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
               <i class="fa-solid fa-bullseye text-[0.65rem] text-[#718096]"></i>
               {{t 'test.quiz.minimumScore'}} {{quiz.minScore}}
             </span>
@@ -75,35 +76,37 @@
       </div>
 
       {{!-- Garis keadaan: hasil terbaik dan tombol utama. Jika sudah lulus (passed), kuis tidak dapat diulang lagi. --}}
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-[#E5E5E5] bg-[#FAFAFA] px-5 py-4 sm:px-6">
+      <div class="flex flex-col gap-3 border-t border-[#E5E5E5] bg-[#FAFAFA] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3 sm:px-6 sm:py-4">
         {{#if attempts.length}}
-          <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-inter text-xs font-medium leading-none {{#if passed}}border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]{{else}}border-[#FECACA] bg-[#FEF2F2] text-[#B42318]{{/if}}">
-            <span class="size-1.5 shrink-0 rounded-full {{#if passed}}bg-[#22C55E]{{else}}bg-[#EF4444]{{/if}}"></span>
-            {{#if passed}}{{t 'test.quiz.passed'}}{{else}}{{t 'test.quiz.failed'}}{{/if}}
-          </span>
-          <span class="min-w-0 flex-1 font-inter text-xs text-[#737373]">
-            {{t 'test.quiz.bestScore'}} <span class="font-semibold text-[#171717]">{{best}}</span>
-            &middot; {{t 'test.quiz.attempts'}} <span class="font-semibold text-[#171717]">{{attempts.length}}</span>
-            {{#if passed}}
-              &middot; <span class="font-medium text-[#15803D]">{{t 'test.quiz.passedCannotRetake'}}</span>
-            {{/if}}
-          </span>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:contents">
+            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-inter text-xs font-medium leading-none {{#if passed}}border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]{{else}}border-[#FECACA] bg-[#FEF2F2] text-[#B42318]{{/if}}">
+              <span class="size-1.5 shrink-0 rounded-full {{#if passed}}bg-[#22C55E]{{else}}bg-[#EF4444]{{/if}}"></span>
+              {{#if passed}}{{t 'test.quiz.passed'}}{{else}}{{t 'test.quiz.failed'}}{{/if}}
+            </span>
+            <span class="min-w-0 flex-1 font-inter text-xs leading-relaxed text-[#737373]">
+              {{t 'test.quiz.bestScore'}} <span class="font-semibold text-[#171717]">{{best}}</span>
+              &middot; {{t 'test.quiz.attempts'}} <span class="font-semibold text-[#171717]">{{attempts.length}}</span>
+              {{#if passed}}
+                <span class="block font-medium text-[#15803D] sm:inline"><span class="hidden sm:inline">&middot; </span>{{t 'test.quiz.passedCannotRetake'}}</span>
+              {{/if}}
+            </span>
+          </div>
         {{else}}
-          <span class="min-w-0 flex-1 font-inter text-xs text-[#737373]">{{t 'test.quiz.startYourFirstQuiz'}}</span>
+          <span class="min-w-0 flex-1 font-inter text-xs leading-relaxed text-[#737373]">{{t 'test.quiz.startYourFirstQuiz'}}</span>
         {{/if}}
 
         {{#if passed}}
           <button
             type="button"
             disabled
-            class="inline-flex h-10 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-[8px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 font-inter text-sm font-semibold text-[#15803D] opacity-90 shadow-none"
+            class="inline-flex h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-[8px] border border-[#BBF7D0] bg-[#F0FDF4] px-4 font-inter text-sm font-semibold text-[#15803D] opacity-90 shadow-none sm:h-10 sm:w-auto"
           >
             <i class="fa-solid fa-circle-check text-xs"></i>
             {{t 'test.quiz.completed'}}
           </button>
         {{else if (or (eq questionCount 0) (not questionCount))}}
           <span
-            class="inline-flex h-10 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#F5F5F5] px-4 font-inter text-sm font-medium text-[#737373] opacity-80"
+            class="inline-flex h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#F5F5F5] px-4 font-inter text-sm font-medium text-[#737373] opacity-80 sm:h-10 sm:w-auto"
           >
             <i class="fa-solid fa-circle-info text-xs"></i>
             {{default (t 'test.quiz.noQuestions') 'Soal kuis belum tersedia'}}
@@ -111,7 +114,7 @@
         {{else if isOngoing}}
           <a
             href="/quiz/start/{{quiz.id}}"
-            class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254a]"
+            class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254a] sm:h-10 sm:w-auto"
           >
             <i class="fa-solid fa-play text-xs"></i>
             Lanjutkan Kuis
@@ -120,7 +123,7 @@
           <a
             href="/quiz/start/{{quiz.id}}"
             onclick="clearQuizStorage()"
-            class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254a]"
+            class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254a] sm:h-10 sm:w-auto"
           >
             <i class="fa-solid fa-play text-xs"></i>
             {{#if attempts.length}}{{t 'test.quiz.retakeQuiz'}}{{else}}{{t 'test.quiz.startQuiz'}}{{/if}}
@@ -131,8 +134,8 @@
 
     <!-- Riwayat nilai -->
     <div class="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]">
-      <div class="border-b border-[#E5E5E5] px-5 py-4 sm:px-6">
-        <h2 class="font-inter text-base font-bold text-[#171717]">{{t 'test.quiz.scoreHistory'}}</h2>
+      <div class="border-b border-[#E5E5E5] px-4 py-3.5 sm:px-6 sm:py-4">
+        <h2 class="font-inter text-base font-bold text-[#003060] sm:text-[#171717]">{{t 'test.quiz.scoreHistory'}}</h2>
       </div>
 
       {{#if attempts.length}}
@@ -140,26 +143,28 @@
              baris bernilai 0 tampak seperti baris yang sama diulang. --}}
         <ul class="divide-y divide-[#F0F0F0]">
           {{#each attempts}}
-            <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
+            <li class="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-6">
               <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#F5F5F5] font-inter text-xs font-bold text-[#525252]">{{this.attempt}}</span>
               <span class="min-w-0 flex-1">
                 <span class="block font-inter text-sm font-semibold text-[#171717]">
                   {{t 'test.quiz.attempt'}} {{this.attempt}}
                 </span>
-                <span class="mt-0.5 block font-inter text-xs text-[#737373]">
+                <span class="mt-0.5 block font-inter text-xs leading-snug text-[#737373]">
                   {{t 'test.quiz.takenOn'}} {{formatDate this.createdAt ../lang}}
                 </span>
               </span>
-              <span class="shrink-0 font-inter text-lg font-bold text-[#171717]">{{this.score}}</span>
-              <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-inter text-xs font-medium leading-none {{#if this.passed}}border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]{{else}}border-[#FECACA] bg-[#FEF2F2] text-[#B42318]{{/if}}">
-                <span class="size-1.5 shrink-0 rounded-full {{#if this.passed}}bg-[#22C55E]{{else}}bg-[#EF4444]{{/if}}"></span>
-                {{#if this.passed}}{{t 'test.quiz.passed'}}{{else}}{{t 'test.quiz.failed'}}{{/if}}
+              <span class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+                <span class="font-inter text-base font-bold tabular-nums text-[#171717] sm:text-lg">{{this.score}}</span>
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-inter text-[11px] font-medium leading-none sm:text-xs {{#if this.passed}}border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]{{else}}border-[#FECACA] bg-[#FEF2F2] text-[#B42318]{{/if}}">
+                  <span class="size-1.5 shrink-0 rounded-full {{#if this.passed}}bg-[#22C55E]{{else}}bg-[#EF4444]{{/if}}"></span>
+                  {{#if this.passed}}{{t 'test.quiz.passed'}}{{else}}{{t 'test.quiz.failed'}}{{/if}}
+                </span>
               </span>
             </li>
           {{/each}}
         </ul>
       {{else}}
-        <div class="px-5 py-10 text-center sm:px-6">
+        <div class="px-4 py-10 text-center sm:px-6">
           <span class="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-[#F5F5F5] text-[#a3a3a3]">
             <i class="fa-solid fa-chart-simple text-base"></i>
           </span>
