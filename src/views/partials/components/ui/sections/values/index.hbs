@@ -20,12 +20,11 @@
       description=(t 'test.about.value.description')
       descClass="font-inter font-medium text-[#4B5563] mt-3" }}
 
-  <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-5">
+  <div class="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
     {{#if value.length}}
       {{#each value}}
         {{> components/ui/card/about_feature/index
             variant="value"
-            wide=@last
             iconBase="/public/image/about/values/"
             iconName=this.icon
             fallbackIcon="/public/image/about/values/adaptability.svg"
@@ -39,7 +38,7 @@
       {{> components/ui/card/about_feature/index variant="value" icon="/public/image/about/values/impact.svg" title="Impact" description="Every learning process must yield a tangible contribution. We are committed to creating solutions that have a positive and significant impact on our surrounding environment." }}
       {{> components/ui/card/about_feature/index variant="value" icon="/public/image/about/values/resilience.svg" title="Resilience" description="For us, resilience is the main foundation of teamwork. Every member supports one another, stays adaptable, and continues to grow together in facing challenges and achieving greater goals." }}
       {{> components/ui/card/about_feature/index variant="value" icon="/public/image/about/values/integrity.svg" title="Integrity" description="We uphold honesty, responsibility, and professionalism in every aspect of learning and corporate operations." }}
-      {{> components/ui/card/about_feature/index variant="value" wide=true class="lg:col-span-2" icon="/public/image/about/values/adaptability.svg" title="Ability" description="We are committed to professionally developing the potential, skills, and capabilities of the next generation of digital talent in the IT industry. We bridge raw promise with professional excellence." }}
+      {{> components/ui/card/about_feature/index variant="value" icon="/public/image/about/values/adaptability.svg" title="Ability" description="We are committed to professionally developing the potential, skills, and capabilities of the next generation of digital talent in the IT industry. We bridge raw promise with professional excellence." }}
     {{/if}}
   </div>
 </div>

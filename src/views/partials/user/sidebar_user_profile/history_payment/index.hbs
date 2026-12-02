@@ -45,26 +45,33 @@
         <!-- 1. Date range -->
         <div class="flex flex-col gap-2 min-w-[200px] flex-1">
           <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]">{{t "test.historyPayment.filter.dateRange"}}</label>
-          <div class="relative w-full" x-data="{ openDate: false }" @click.outside="openDate = false" @keydown.escape="openDate = false">
+          <div class="relative w-full" @click.outside="closeDropdown('date')" @keydown.escape.stop="closeDropdown('date')">
             <button
               type="button"
-              @click="openDate = !openDate"
-              class="w-full h-[42px] px-4 pr-8 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm text-left flex items-center justify-between transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
-              :class="(formData.from || formData.to) ? 'text-[#171717]' : 'text-[#718096]'"
+              @click="toggleDropdown('date')"
+              :aria-expanded="activeDropdown === 'date'"
+              aria-haspopup="dialog"
+              class="w-full h-[42px] px-4 pr-9 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm text-left flex items-center justify-between transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060] cursor-pointer"
+              :class="[(formData.from || formData.to) ? 'text-[#171717] font-medium' : 'text-[#718096]', activeDropdown === 'date' ? 'border-[#003060] ring-1 ring-[#003060]' : '']"
             >
               <span class="truncate" x-text="dateRangeDisplay"></span>
               <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096]">
-                <svg class="w-2.5 h-2.5 transition-transform" :class="openDate ? 'rotate-180' : ''" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M1 1L5 5L9 1" stroke="#718096" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <svg class="w-2.5 h-2.5 transition-transform duration-200" :class="activeDropdown === 'date' ? 'rotate-180' : ''" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </span>
             </button>
 
             <!-- Popover Date Range Picker -->
             <div
-              x-show="openDate"
+              x-show="activeDropdown === 'date'"
               x-cloak
-              x-transition
+              x-transition:enter="transition ease-out duration-150"
+              x-transition:enter-start="opacity-0 -translate-y-1"
+              x-transition:enter-end="opacity-100 translate-y-0"
+              x-transition:leave="transition ease-in duration-100"
+              x-transition:leave-start="opacity-100 translate-y-0"
+              x-transition:leave-end="opacity-0 -translate-y-1"
               class="absolute left-0 top-[calc(100%+6px)] z-30 w-72 p-3 bg-white border border-[#E5E5E5] rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.1)] flex flex-col gap-2.5"
             >
               <div class="flex flex-col gap-1">
@@ -95,7 +102,7 @@
                 </button>
                 <button
                   type="button"
-                  @click="openDate = false; applyFilters()"
+                  @click="closeDropdown('date'); applyFilters()"
                   class="px-3 py-1 bg-[#003060] text-white rounded font-montserrat text-xs font-medium hover:bg-[#00254a]"
                 >
                   {{t "test.historyPayment.filter.done"}}
@@ -105,76 +112,62 @@
           </div>
         </div>
 
-        <!-- 2. Payment status -->
-        <div class="flex flex-col gap-2 min-w-[170px] flex-1">
-          <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]">{{t "test.historyPayment.filter.paymentStatus"}}</label>
-          <div class="relative w-full">
-            <select
-              x-model="formData.status"
-              @change="applyFilters()"
-              class="appearance-none w-full h-[42px] px-4 pr-8 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
-              :class="formData.status ? 'text-[#171717]' : 'text-[#718096]'"
-            >
-              <option value="">{{t "test.historyPayment.allStatus"}}</option>
-              <option value="paid">{{t "test.historyPayment.accepted"}}</option>
-              <option value="processing">{{t "test.historyPayment.processing"}}</option>
-              <option value="failed">{{t "test.historyPayment.rejected"}}</option>
-            </select>
-            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096]">
-              <svg class="w-2.5 h-2.5" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="#718096" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
+        <!-- 2-4. Payment status, Payment method & Transaction type (custom styled dropdowns, referensi My Learning) -->
+        <template x-for="cfg in selectFilters" :key="cfg.key">
+          <div class="flex flex-col gap-2 min-w-[170px] flex-1">
+            <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]" x-text="cfg.label"></label>
+            <div class="relative w-full" @click.outside="closeDropdown(cfg.key)" @keydown.escape.stop="closeDropdown(cfg.key)">
+              <button
+                type="button"
+                @click="toggleDropdown(cfg.key)"
+                :aria-expanded="activeDropdown === cfg.key"
+                aria-haspopup="listbox"
+                class="w-full h-[42px] px-4 pr-9 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm text-left flex items-center justify-between gap-2 transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060] cursor-pointer"
+                :class="[formData[cfg.key] ? 'text-[#171717] font-medium' : 'text-[#718096]', activeDropdown === cfg.key ? 'border-[#003060] ring-1 ring-[#003060]' : '']"
+              >
+                <span class="truncate" x-text="selectedOption(cfg.key, cfg.options).label"></span>
+                <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096]">
+                  <svg class="w-2.5 h-2.5 transition-transform duration-200" :class="activeDropdown === cfg.key ? 'rotate-180' : ''" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </button>
+
+              <!-- Styled Dropdown List -->
+              <ul
+                x-show="activeDropdown === cfg.key"
+                x-cloak
+                role="listbox"
+                x-transition:enter="transition ease-out duration-150"
+                x-transition:enter-start="opacity-0 -translate-y-1"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-100"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-1"
+                class="absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-[0px_4px_16px_rgba(0,0,0,0.08)]"
+              >
+                <template x-for="opt in cfg.options" :key="opt.value">
+                  <li>
+                    <button
+                      type="button"
+                      role="option"
+                      :aria-selected="formData[cfg.key] === opt.value"
+                      @click="selectFilterOption(cfg.key, opt.value)"
+                      class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left font-montserrat text-sm transition-colors hover:bg-[#F4F7FC] focus:outline-none cursor-pointer"
+                      :class="formData[cfg.key] === opt.value ? 'bg-[#E4F1F7] font-semibold text-[#003060]' : 'text-[#374151]'"
+                    >
+                      <span class="truncate" x-text="opt.label"></span>
+                      <i x-show="formData[cfg.key] === opt.value" class="fa-solid fa-check text-xs text-[#003060] shrink-0"></i>
+                    </button>
+                  </li>
+                </template>
+              </ul>
             </div>
           </div>
-        </div>
+        </template>
 
-        <!-- 3. Payment method -->
-        <div class="flex flex-col gap-2 min-w-[170px] flex-1">
-          <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]">{{t "test.historyPayment.filter.paymentMethod"}}</label>
-          <div class="relative w-full">
-            <select
-              x-model="formData.method"
-              @change="applyFilters()"
-              class="appearance-none w-full h-[42px] px-4 pr-8 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
-              :class="formData.method ? 'text-[#171717]' : 'text-[#718096]'"
-            >
-              <option value="">{{t "test.historyPayment.allMethods"}}</option>
-              <option value="manual">Manual</option>
-              <option value="xendit">Xendit</option>
-            </select>
-            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096]">
-              <svg class="w-2.5 h-2.5" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="#718096" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3b. Transaction type -->
-        <div class="flex flex-col gap-2 min-w-[170px] flex-1">
-          <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]">{{t "test.historyPayment.paymentType"}}</label>
-          <div class="relative w-full">
-            <select
-              x-model="formData.transactionType"
-              @change="applyFilters()"
-              class="appearance-none w-full h-[42px] px-4 pr-8 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
-              :class="formData.transactionType ? 'text-[#171717]' : 'text-[#718096]'"
-            >
-              <option value="">{{t "test.historyPayment.all"}}</option>
-              <option value="registration">{{t "test.historyPayment.kind.registration"}}</option>
-              <option value="full payment">{{t "test.historyPayment.kind.full"}}</option>
-              <option value="installment">{{t "test.historyPayment.kind.installment"}}</option>
-            </select>
-            <div class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#718096]">
-              <svg class="w-2.5 h-2.5" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M1 1L5 5L9 1" stroke="#718096" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4. Program (pencarian + daftar program) -->
-        <div class="flex flex-col gap-2 min-w-[180px] flex-1" @click.outside="programOpen = false">
+        <!-- 5. Program (pencarian + daftar program) -->
+        <div class="flex flex-col gap-2 min-w-[180px] flex-1" @click.outside="closeDropdown('program')" @keydown.escape.stop="closeDropdown('program')">
           <label class="font-montserrat font-medium text-sm leading-5 text-[#003060]">{{t "test.historyPayment.filter.program"}}</label>
           <div class="relative w-full">
             <div class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#718096]">
@@ -185,13 +178,15 @@
             </div>
             <input
               type="text"
+              x-ref="programSearchInput"
               autocomplete="off"
               x-model="formData.program"
               @focus="programOpen = true"
               @input="programOpen = true; applyFilters()"
-              @keydown.escape="programOpen = false"
+              @keydown.escape.stop="programOpen = false"
               placeholder="{{t "test.historyPayment.filter.programPlaceholder"}}"
-              class="w-full h-[42px] pl-11 pr-9 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm text-[#171717] placeholder-[#718096] transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
+              class="w-full h-[42px] pl-11 bg-white border border-[#D9D9D9] rounded-lg font-montserrat text-sm text-[#171717] placeholder-[#718096] transition-colors hover:border-[#A3A3A3] focus:border-[#003060] focus:outline-none focus:ring-1 focus:ring-[#003060]"
+              :class="[formData.program ? 'pr-14' : 'pr-9', programOpen ? 'border-[#003060] ring-1 ring-[#003060]' : '']"
             />
             <button
               type="button"
@@ -199,11 +194,22 @@
               x-cloak
               @click="clearProgram()"
               aria-label="{{t "test.historyPayment.filter.clear"}}"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-[#718096] hover:text-[#003060] transition-colors focus:outline-none"
+              class="absolute right-8 top-1/2 -translate-y-1/2 p-1 text-[#718096] hover:text-[#003060] transition-colors focus:outline-none cursor-pointer"
             >
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 6 6 18"/>
                 <path d="m6 6 12 12"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              @click="toggleDropdown('program'); if (programOpen) $nextTick(() => $refs.programSearchInput?.focus())"
+              :aria-expanded="programOpen"
+              aria-label="{{t "test.historyPayment.filter.program"}}"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#718096] hover:text-[#003060] transition-colors focus:outline-none cursor-pointer"
+            >
+              <svg class="w-2.5 h-2.5 transition-transform duration-200" :class="programOpen ? 'rotate-180' : ''" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
 
@@ -211,22 +217,33 @@
             <ul
               x-show="programOpen"
               x-cloak
-              x-transition
-              class="absolute left-0 top-[calc(100%+6px)] z-30 max-h-[220px] overflow-y-auto overscroll-contain w-full bg-white border border-[#E5E5E5] rounded-xl shadow-[0px_4px_16px_rgba(0,0,0,0.1)] py-1"
+              role="listbox"
+              x-transition:enter="transition ease-out duration-150"
+              x-transition:enter-start="opacity-0 -translate-y-1"
+              x-transition:enter-end="opacity-100 translate-y-0"
+              x-transition:leave="transition ease-in duration-100"
+              x-transition:leave-start="opacity-100 translate-y-0"
+              x-transition:leave-end="opacity-0 -translate-y-1"
+              class="absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-[0px_4px_16px_rgba(0,0,0,0.08)]"
             >
               <template x-for="opt in filteredProgramOptions" :key="opt.value">
                 <li>
                   <button
                     type="button"
+                    role="option"
+                    :aria-selected="formData.program === opt.value"
                     @click="selectProgram(opt)"
-                    class="w-full px-4 py-2.5 text-left font-montserrat text-sm leading-5 text-[#171717] transition-colors hover:bg-[#F4F7FC] focus:outline-none"
-                    x-text="opt.label"
-                  ></button>
+                    class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left font-montserrat text-sm transition-colors hover:bg-[#F4F7FC] focus:outline-none cursor-pointer"
+                    :class="formData.program === opt.value ? 'bg-[#E4F1F7] font-semibold text-[#003060]' : 'text-[#374151]'"
+                  >
+                    <span class="truncate" x-text="opt.label"></span>
+                    <i x-show="formData.program === opt.value" class="fa-solid fa-check text-xs text-[#003060] shrink-0"></i>
+                  </button>
                 </li>
               </template>
               <li
                 x-show="!filteredProgramOptions.length"
-                class="px-4 py-2.5 font-montserrat text-sm leading-5 text-[#718096]"
+                class="px-3 py-2.5 text-center font-montserrat text-xs text-[#718096]"
               >
                 {{t "test.historyPayment.noProgramsFound"}}
               </li>
@@ -381,8 +398,40 @@
       validateField() {},
       touch() {},
 
-      // Buka/tutup daftar program di bawah kotak search program.
-      programOpen: false,
+      // Nama dropdown filter yang sedang terbuka ('date' | 'status' | 'method' | 'transactionType' | 'program' | null).
+      activeDropdown: null,
+
+      get programOpen() {
+        return this.activeDropdown === 'program';
+      },
+      set programOpen(val) {
+        if (val) {
+          this.activeDropdown = 'program';
+        } else if (this.activeDropdown === 'program') {
+          this.activeDropdown = null;
+        }
+      },
+
+      toggleDropdown(name) {
+        this.activeDropdown = this.activeDropdown === name ? null : name;
+      },
+
+      closeDropdown(name) {
+        if (!name || this.activeDropdown === name) {
+          this.activeDropdown = null;
+        }
+      },
+
+      selectedOption(key, options) {
+        const val = this.formData[key] || '';
+        return (options || []).find((opt) => opt.value === val) || (options || [])[0] || { value: '', label: '' };
+      },
+
+      selectFilterOption(key, value) {
+        this.formData[key] = value;
+        this.activeDropdown = null;
+        this.applyFilters();
+      },
 
       get statusOptions() {
         return [
@@ -453,6 +502,26 @@
         ];
       },
 
+      get selectFilters() {
+        return [
+          {
+            key: 'status',
+            label: '{{t "test.historyPayment.filter.paymentStatus"}}',
+            options: this.statusOptions,
+          },
+          {
+            key: 'method',
+            label: '{{t "test.historyPayment.filter.paymentMethod"}}',
+            options: this.methodOptions,
+          },
+          {
+            key: 'transactionType',
+            label: '{{t "test.historyPayment.paymentType"}}',
+            options: this.transactionTypeOptions,
+          },
+        ];
+      },
+
       applyFilters() {
         const { from, to, status, method, program, transactionType } = this.formData;
         const isAll = (v) => {
@@ -503,7 +572,7 @@
 
       resetFilters() {
         this.formData = emptyDraft();
-        this.programOpen = false;
+        this.activeDropdown = null;
         this.searchInput = '';
         this.applyFilters();
       },

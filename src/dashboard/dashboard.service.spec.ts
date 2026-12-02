@@ -46,4 +46,19 @@ describe('DashboardService', () => {
       'DESC',
     );
   });
+
+  it('counts all alumni records across all pages', async () => {
+    const alumniRepository = {
+      count: jest.fn().mockResolvedValue(42),
+    };
+
+    expect(Reflect.set(service, 'alumniRepository', alumniRepository)).toBe(
+      true,
+    );
+
+    const total = await service.countAlumni();
+
+    expect(total).toBe(42);
+    expect(alumniRepository.count).toHaveBeenCalledTimes(1);
+  });
 });
