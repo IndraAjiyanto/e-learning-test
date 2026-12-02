@@ -652,7 +652,7 @@ export class PaymentsService {
   async findPaymentHistory(userId: string) {
     await this.reconcileUserPayments(userId).catch(() => undefined);
 
-    const [payments, registrations] = await Promise.all([
+    const [payments, registrations, enrolledCourses] = await Promise.all([
       this.paymentRepository.find({
         where: { user: { id: userId } },
         relations: [
@@ -676,7 +676,17 @@ export class PaymentsService {
           'payment.invoice',
         ],
       }),
+      this.userCourseRepository.find({
+        where: { user: { id: userId } },
+        relations: ['course'],
+      }),
     ]);
+
+    const enrolledCourseIds = new Set(
+      enrolledCourses
+        .map((uc) => uc.course?.id)
+        .filter((id): id is string => Boolean(id)),
+    );
 
     const statusOf = (process: string) =>
       process === 'approved'
@@ -767,13 +777,16 @@ export class PaymentsService {
             ? 'installment'
             : 'full payment';
 
+          const courseId = payment.course?.id ?? null;
+
           return {
             id: payment.id,
             kind: isInstallment ? 'installment' : 'full',
             transactionType,
             transactionKind: transactionType,
             type: transactionType,
-            courseId: payment.course?.id ?? null,
+            courseId,
+            isEnrolled: Boolean(courseId && enrolledCourseIds.has(courseId)),
             courseName: payment.course?.name ?? 'Program',
             categoryName: payment.course?.category?.name ?? null,
             date: invoice?.paid_at ?? payment.createdAt,
@@ -863,13 +876,16 @@ export class PaymentsService {
           registration.payment?.invoice?.paid_at ||
           registration.payment?.invoice?.createdAt ||
           registration.createdAt;
+        const courseId = registration.course?.id ?? null;
+
         return {
           id: registration.id,
           kind: 'registration',
           transactionType: 'registration',
           transactionKind: 'registration',
           type: 'registration',
-          courseId: registration.course?.id ?? null,
+          courseId,
+          isEnrolled: Boolean(courseId && enrolledCourseIds.has(courseId)),
           courseName: registration.course?.name ?? 'Program',
           categoryName: registration.course?.category?.name ?? null,
           date: invoiceDate,
