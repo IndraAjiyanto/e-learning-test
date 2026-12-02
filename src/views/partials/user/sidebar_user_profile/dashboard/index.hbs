@@ -89,13 +89,24 @@
       page: 1,
       perPage: 3,
       total: {{ongoingCourses.length}},
-      showingText: '{{default (t 'test.dashboard.showing') 'Showing'}}',
-      ofText: '{{default (t 'test.dashboard.of') 'of'}}',
-      courseText: '{{default (t 'test.dashboard.course') 'course'}}',
-      coursesPluralText: '{{default (t 'test.dashboard.coursesPlural') 'courses'}}',
       get pages() { return Math.max(1, Math.ceil(this.total / this.perPage)); },
       get from() { return this.total === 0 ? 0 : (this.page - 1) * this.perPage + 1; },
       get to() { return Math.min(this.page * this.perPage, this.total); },
+      get rangeLabel() {
+        if (this.total === 0) return 'No programs';
+        return 'Showing ' + this.from + '-' + this.to + ' of ' + this.total + ' programs';
+      },
+      get visiblePages() {
+        const t = this.pages, c = this.page;
+        if (t <= 5) return Array.from({ length: t }, (_, i) => i + 1);
+        if (c <= 3) return [1, 2, 3, '...', t];
+        if (c >= t - 2) return [1, '...', t - 2, t - 1, t];
+        return [1, '...', c - 1, c, c + 1, '...', t];
+      },
+      changePage(p) {
+        if (p < 1 || p > this.pages || p === this.page) return;
+        this.page = p;
+      },
       shows(i) { return i > (this.page - 1) * this.perPage && i <= this.page * this.perPage; }
     }"
   >
@@ -131,20 +142,59 @@
         {{/each}}
       </div>
 
-      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] pt-5">
-        <span class="text-sm text-[#6B7280]">
-          <span x-text="showingText"></span> <span x-text="from"></span>-<span x-text="to"></span> <span x-text="ofText"></span> <span x-text="total"></span> <template x-if="total === 1"><span x-text="courseText"></span></template><template x-if="total !== 1"><span x-text="coursesPluralText"></span></template>
-        </span>
-        <div class="flex items-center gap-2" x-show="pages > 1">
-          <template x-for="p in pages" :key="p">
-            <button
-              type="button"
-              @click="page = p"
-              x-text="p"
-              class="size-9 rounded-lg border text-sm font-semibold transition-colors cursor-pointer"
-              :class="page === p ? 'border-[#003060] bg-[#003060] text-white' : 'border-[#E5E7EB] bg-white text-[#475569] hover:bg-[#F4F7FC]'"
-            ></button>
+      <div x-show="pages <= 1" class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] pt-5">
+        <span class="text-sm text-[#6B7280]" x-text="rangeLabel"></span>
+      </div>
+
+      {{! --- PAGINASI (Style My Learning / Payment History) --- }}
+      <div x-show="pages > 1" style="display:none" class="box-border flex flex-wrap items-center justify-between gap-4 w-full min-h-[56px] px-6 sm:px-8 py-3 bg-white border border-[#D9D9D9] rounded-2xl mt-8">
+        <span class="font-montserrat font-medium text-sm leading-[17px] text-[#003060]" x-text="rangeLabel"></span>
+        <div class="flex items-center gap-2">
+          <!-- Chevron Left -->
+          <button
+            type="button"
+            @click="changePage(page - 1)"
+            :disabled="page <= 1"
+            aria-label="Previous page"
+            class="flex items-center justify-center w-8 h-8 rounded-full border border-[#D9D9D9] bg-white text-[#003060] hover:bg-slate-50 transition-colors focus-visible:outline-none disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+
+          <!-- Page Numbers -->
+          <template x-for="(p, idx) in visiblePages" :key="idx">
+            <div class="flex items-center">
+              <template x-if="p === '...'">
+                <span class="flex items-center justify-center w-8 h-8 font-montserrat font-semibold text-sm text-[#718096]">...</span>
+              </template>
+              <template x-if="p !== '...'">
+                <button
+                  type="button"
+                  @click="changePage(p)"
+                  :class="p === page
+                    ? 'bg-[#003060] text-white border-transparent shadow-sm'
+                    : 'bg-white text-[#003060] border border-[#D9D9D9] hover:bg-slate-50'"
+                  class="flex flex-col justify-center items-center w-8 h-8 rounded-full font-montserrat font-semibold text-sm leading-[17px] transition-colors focus-visible:outline-none cursor-pointer"
+                  x-text="p"
+                ></button>
+              </template>
+            </div>
           </template>
+
+          <!-- Chevron Right -->
+          <button
+            type="button"
+            @click="changePage(page + 1)"
+            :disabled="page >= pages"
+            aria-label="Next page"
+            class="flex items-center justify-center w-8 h-8 rounded-full border border-[#D9D9D9] bg-white text-[#003060] hover:bg-slate-50 transition-colors focus-visible:outline-none disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
+          </button>
         </div>
       </div>
     {{else}}
