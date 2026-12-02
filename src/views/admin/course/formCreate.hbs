@@ -42,16 +42,13 @@
 <div class='min-h-screen bg-[#f3f3f3] px-4 pt-8 pb-32 sm:px-[34px] sm:pt-[42px] sm:pb-36'>
   <div
     class='flex flex-col gap-7'
-    x-data='{
-      ...programCreateForm({
-        categoryId: {{json categoryId}},
-        categories: [{{#each category}}{ value: {{json id}}, label: {{json name}} }{{#unless @last}},{{/unless}}{{/each}}],
-        courseTypes: [{{#each courseType}}{ value: {{json id}}, label: {{json nameClassesType}} }{{#unless @last}},{{/unless}}{{/each}}],
-        technologies: [{{#each technologies}}{ value: {{json id}}, label: {{json name}}, iconUrl: {{json imgUrl}}, iconSvg: {{json svg}}, isTool: true }{{#unless @last}},{{/unless}}{{/each}}],
-        mentorings: [{{#each mentorings}}{ value: {{json id}}, label: {{json username}} }{{#unless @last}},{{/unless}}{{/each}}],
-      }),
-      ...formDirtyGate()
-    }'
+    x-data='programCreateForm({
+      categoryId: {{json categoryId}},
+      categories: [{{#each category}}{ value: {{json id}}, label: {{json name}} }{{#unless @last}},{{/unless}}{{/each}}],
+      courseTypes: [{{#each courseType}}{ value: {{json id}}, label: {{json nameClassesType}} }{{#unless @last}},{{/unless}}{{/each}}],
+      technologies: [{{#each technologies}}{ value: {{json id}}, label: {{json name}}, iconUrl: {{json imgUrl}}, iconSvg: {{json svg}}, isTool: true }{{#unless @last}},{{/unless}}{{/each}}],
+      mentorings: [{{#each mentorings}}{ value: {{json id}}, label: {{json username}} }{{#unless @last}},{{/unless}}{{/each}}],
+    })'
   >
     <div class='flex flex-col gap-1'>
       {{> components/ui/super_admin/page_header/index title='Create Program' }}
@@ -235,7 +232,9 @@
           </div>
         {{/components/ui/super_admin/form/section_card}}
 
+        <div x-show='hasScheduleAndLocation' x-cloak>
         {{#> components/ui/super_admin/form/section_card id='section-schedule' number='03' title='Schedule & Location'}}
+          <fieldset :disabled='!hasScheduleAndLocation' class='border-0 p-0 m-0 min-w-0'>
           <div class='flex flex-col gap-5'>
             <div class='grid gap-x-3 gap-y-5 md:grid-cols-3'>
               <template x-if="formData.paid === 'false'">
@@ -317,9 +316,11 @@
               placeholder='https://maps.app.goo.gl/...'
             }}
           </div>
+          </fieldset>
         {{/components/ui/super_admin/form/section_card}}
+        </div>
 
-        {{#> components/ui/super_admin/form/section_card id='section-tools' number='04' title='Tools & Lessons'}}
+        {{#> components/ui/super_admin/form/section_card id='section-tools' number='04' xNumber="hasScheduleAndLocation ? '04' : '03'" title='Tools & Lessons'}}
           <div class='flex flex-col gap-5'>
             <div class='flex flex-col gap-1.5'>
               {{> components/ui/super_admin/form/multi_select_field
@@ -467,18 +468,22 @@
     };
     const inRange = (value, min, max) => /^\d+$/.test(value) && +value >= min && +value <= max;
 
-    const sectionPaths = (paid) => ({
+    const sectionPaths = (paid, hasSchedule = true) => ({
       'section-basic': ['name', 'group', 'categoryId', 'jenis_kelasId', 'programType', 'quota', ...(paid ? ['price', 'promo'] : []), 'mentorings'],
       'section-description': LANGS.map((l) => `description.${l}`),
-      'section-schedule': [
-        ...(paid ? ['month'] : ['time_start', 'time_end', 'day']),
-        'start_registration',
-        'date_registration',
-        'startDate',
-        'endDate',
-        ...LANGS.map((l) => `locations.${l}`),
-        'locationLink',
-      ],
+      ...(hasSchedule
+        ? {
+            'section-schedule': [
+              ...(paid ? ['month'] : ['time_start', 'time_end', 'day']),
+              'start_registration',
+              'date_registration',
+              'startDate',
+              'endDate',
+              ...LANGS.map((l) => `locations.${l}`),
+              'locationLink',
+            ],
+          }
+        : {}),
       // [DISABLED - ClickUp z8pbk8xwwx] Excluded materials, section-learning, and section-criteria
       'section-tools': ['technologies'],
       /*
@@ -499,6 +504,7 @@
     window.programCreateForm = function programCreateForm({ categoryId, categories, courseTypes, technologies, mentorings }) {
       return {
         loading: false,
+        ...(typeof formDirtyGate === 'function' ? formDirtyGate() : {}),
         descLang: 'id',
         locLang: 'id',
         lessonLang: 'id',
@@ -517,16 +523,21 @@
         paidOptions: [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }],
         methodOptions: [{ value: 'online', label: 'Online' }, { value: 'offline', label: 'Offline' }, { value: 'hybrid', label: 'Hybrid' }],
 
-        steps: [
-          { id: 'section-basic', title: 'Basic Information' },
-          { id: 'section-description', title: 'Description' },
-          { id: 'section-schedule', title: 'Schedule & Location' },
-          { id: 'section-tools', title: 'Tools & Lessons' },
-          /* [DISABLED - ClickUp z8pbk8xwwx]
-          { id: 'section-learning', title: 'Learning Target' },
-          { id: 'section-criteria', title: 'Participant Criteria' },
-          */
-        ],
+        get hasScheduleAndLocation() {
+          return this.formData.programType !== 'non_bootcamp';
+        },
+
+        get steps() {
+          const list = [
+            { id: 'section-basic', title: 'Basic Information' },
+            { id: 'section-description', title: 'Description' },
+          ];
+          if (this.hasScheduleAndLocation) {
+            list.push({ id: 'section-schedule', title: 'Schedule & Location' });
+          }
+          list.push({ id: 'section-tools', title: 'Tools & Lessons' });
+          return list;
+        },
 
         currentStep: 'section-basic',
 
@@ -626,7 +637,7 @@
         },
 
         activePaths() {
-          return Object.values(sectionPaths(this.formData.paid === 'true')).flat();
+          return Object.values(sectionPaths(this.formData.paid === 'true', this.hasScheduleAndLocation)).flat();
         },
 
         refresh(path) {
@@ -659,7 +670,7 @@
         },
 
         sectionComplete(id) {
-          const paths = sectionPaths(this.formData.paid === 'true')[id];
+          const paths = sectionPaths(this.formData.paid === 'true', this.hasScheduleAndLocation)[id] || [];
           const done = paths.every((path) => !this.errorFor(path));
           return id === 'section-basic' ? done && this.hasFile && this.isValid : done;
         },
@@ -757,7 +768,7 @@
               target.scrollIntoView({ behavior: 'smooth', block: 'center' });
               return;
             }
-            const [sectionId] = Object.entries(sectionPaths(this.formData.paid === 'true')).find(([, paths]) => paths.includes(path));
+            const [sectionId] = Object.entries(sectionPaths(this.formData.paid === 'true', this.hasScheduleAndLocation)).find(([, paths]) => paths.includes(path));
             document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth', block: 'start' });
           });
         },

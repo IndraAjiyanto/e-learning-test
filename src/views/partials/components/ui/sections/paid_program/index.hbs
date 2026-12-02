@@ -39,7 +39,7 @@
                   title=this.name
                   description=(default (getByLang this.description ../lang) (default this.description "A structured journey from fundamentals to workplace readiness and long-term career opportunities."))
                   tag1=(ternary this.method (capitalize this.method) (default (t 'test.categoryPaidProgram.program.online') "Online"))
-                  tag2=(ternary (or (eq this.checkPaid false) this.day) (concat (default this.day 1) " " (default (t 'test.categoryPaidProgram.program.day') "Day")) (concat (default this.month 1) " " (default (t 'test.categoryPaidProgram.program.month') "Month")))
+                  tag2=(ternary (hasScheduleAndLocation this) (ternary (or (eq this.checkPaid false) this.day) (concat (default this.day 1) " " (default (t 'test.categoryPaidProgram.program.day') "Day")) (concat (default this.month 1) " " (default (t 'test.categoryPaidProgram.program.month') "Month"))) "")
                   tag3=(ternary this.quota (concat this.quota " " (default (t 'test.categoryPaidProgram.program.quota') "Quota")) (concat "20 " (default (t 'test.categoryPaidProgram.program.quota') "Quota")))
                   quota=this.quota
                   enrolledCount=this.enrolledCount

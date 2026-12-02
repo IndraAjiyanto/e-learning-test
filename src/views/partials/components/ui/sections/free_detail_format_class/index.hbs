@@ -11,6 +11,7 @@
   - lang   : string (optional, locale code)
 --}}
 
+{{#if (hasScheduleAndLocation course)}}
 <section id="format-kelas" class="w-full bg-[#FAFAFA] py-16 md:py-[100px] px-4 sm:px-8 md:px-[80px] font-inter flex flex-col items-center">
   <div class="w-full max-w-[1568px] mx-auto flex flex-col items-center gap-10 md:gap-[64px]">
     
@@ -213,4 +214,5 @@
 
   </div>
 </section>
+{{/if}}
 

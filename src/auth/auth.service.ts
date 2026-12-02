@@ -12,8 +12,17 @@ import { assertStrongPassword } from 'src/common/utils/password.util';
 import {
   isUsernameUniqueViolation,
   normalizeUsername,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
   USERNAME_TAKEN_MESSAGE,
 } from 'src/common/utils/username.util';
+
+export interface GoogleOAuthUserPayload {
+  googleId: string;
+  email: string;
+  name?: string;
+  picture?: string | null;
+}
 
 @Injectable()
 export class AuthService {
@@ -27,11 +36,139 @@ export class AuthService {
 
   async validateUser(email: string, password: string): Promise<User | null> {
     const user = await this.userService.findByEmail(email);
-    if (user && (await bcrypt.compare(password, user.password))) {
-      return user;
-    } else {
+    if (!user) {
       throw new BadRequestException('Invalid email or password');
     }
+    if (!user.password) {
+      throw new BadRequestException(
+        'This account was registered with Google. Please sign in with Google or set a password via Forgot Password.',
+      );
+    }
+    if (await bcrypt.compare(password, user.password)) {
+      return user;
+    }
+    throw new BadRequestException('Invalid email or password');
+  }
+
+  private buildBaseUsername(name?: string, email?: string): string {
+    const rawName = (name ?? '').replace(/\s+/g, ' ').trim();
+    if (rawName.length >= USERNAME_MIN_LENGTH) {
+      return rawName.slice(0, USERNAME_MAX_LENGTH);
+    }
+
+    const emailPrefix = (email?.split('@')[0] ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const candidate = `${rawName}${emailPrefix}`.trim();
+    if (candidate.length >= USERNAME_MIN_LENGTH) {
+      return candidate.slice(0, USERNAME_MAX_LENGTH);
+    }
+
+    return 'user123';
+  }
+
+  private async generateUniqueUsername(
+    name?: string,
+    email?: string,
+  ): Promise<string> {
+    const base = normalizeUsername(this.buildBaseUsername(name, email));
+
+    try {
+      await this.userService.assertUsernameAvailable(base);
+      return base;
+    } catch {
+      // Base username already exists; try numeric suffixes
+    }
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const suffix = `_${crypto.randomInt(1000, 9999)}`;
+      const trimmedBase = base
+        .slice(0, USERNAME_MAX_LENGTH - suffix.length)
+        .trimEnd();
+      const candidate = normalizeUsername(`${trimmedBase || 'user'}${suffix}`);
+      try {
+        await this.userService.assertUsernameAvailable(candidate);
+        return candidate;
+      } catch {
+        // Collision, retry
+      }
+    }
+
+    const fallbackSuffix = `_${crypto.randomBytes(3).toString('hex')}`;
+    const trimmedBase = base
+      .slice(0, USERNAME_MAX_LENGTH - fallbackSuffix.length)
+      .trimEnd();
+    return normalizeUsername(`${trimmedBase || 'user'}${fallbackSuffix}`);
+  }
+
+  async validateOrCreateGoogleUser(
+    payload: GoogleOAuthUserPayload,
+  ): Promise<User> {
+    const normalizedEmail = payload.email.trim().toLowerCase();
+
+    let user = await this.userRepository.findOne({
+      where: { googleId: payload.googleId },
+    });
+
+    if (!user) {
+      user = await this.userRepository
+        .createQueryBuilder('user')
+        .where('LOWER(TRIM(user.email)) = :email', { email: normalizedEmail })
+        .getOne();
+    }
+
+    if (user) {
+      if (user.role !== 'user') {
+        throw new BadRequestException(
+          'Google login is only available for student accounts. Please sign in with your email and password.',
+        );
+      }
+
+      let hasChanges = false;
+      if (!user.googleId) {
+        user.googleId = payload.googleId;
+        hasChanges = true;
+      }
+      if (!user.isVerified) {
+        user.isVerified = true;
+        user.verificationToken = null;
+        user.verificationTokenExpires = null;
+        hasChanges = true;
+      }
+      if (!user.profile && payload.picture) {
+        user.profile = payload.picture;
+        hasChanges = true;
+      }
+
+      return hasChanges ? await this.userRepository.save(user) : user;
+    }
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const username = await this.generateUniqueUsername(
+        payload.name,
+        normalizedEmail,
+      );
+      const newUser = this.userRepository.create({
+        username,
+        email: normalizedEmail,
+        googleId: payload.googleId,
+        password: null,
+        profile: payload.picture ?? null,
+        role: 'user',
+        isVerified: true,
+      });
+
+      try {
+        return await this.userRepository.save(newUser);
+      } catch (error) {
+        if (isUsernameUniqueViolation(error) && attempt < 2) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw new BadRequestException('Failed to create Google account');
   }
 
   async createAcount(createUserDto: CreateUserDto) {

@@ -44,6 +44,9 @@
         program: (p.course && p.course.name) ? p.course.name : '',
         courseStartEnd: (p.course && p.course.startEnd) || '',
         courseMonth: (p.course && p.course.month) || 0,
+        courseHasSchedule: (p.course && p.course.hasScheduleAndLocation !== undefined)
+          ? p.course.hasScheduleAndLocation
+          : !(p.course && p.course.programType === 'non_bootcamp'),
         {{!-- overview dipakai panel detail (HTML siap tampil); contentRaw
              adalah JSON EditorJS aslinya, yang dibutuhkan mode edit. --}}
         contentRaw: p.content || '',

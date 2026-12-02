@@ -467,4 +467,89 @@ export class EmailService {
     await this.transporter.sendMail(mailOptions);
     return { success: true };
   }
+
+  async sendEmailChangeVerification(
+    to: string,
+    verificationToken: string,
+    username: string,
+  ) {
+    const baseUrl = (process.env.APP_URL || 'http://localhost:3069').replace(
+      /\/users\/?$/,
+      '',
+    );
+    const verificationUrl = `${baseUrl}/users/verify-email-change?token=${verificationToken}`;
+    const mailOptions = {
+      from: `"${process.env.MAIL_FROM_NAME || 'Kesatria Academy'}" <${process.env.MAIL_FROM || process.env.MAIL_USER}>`,
+      to,
+      subject: 'Confirm Your New Email Address - Kesatria Academy',
+      html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm New Email</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5;">
+  <table role="presentation" style="width: 100%; border-collapse: collapse;">
+    <tr>
+      <td align="center" style="padding: 40px 0;">
+        <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+          <tr>
+            <td style="padding: 40px 40px 20px; text-align: center; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border-radius: 8px 8px 0 0;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">Kesatria Academy</h1>
+              <p style="margin: 10px 0 0; color: #e2e8f0; font-size: 14px;">Email Change Verification</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 40px;">
+              <h2 style="margin: 0 0 20px; color: #1e293b; font-size: 24px; font-weight: 600;">
+                Confirm Your New Email Address
+              </h2>
+              <p style="margin: 0 0 16px; color: #475569; font-size: 16px; line-height: 1.6;">
+                Hi <strong>${username}</strong>,
+              </p>
+              <p style="margin: 0 0 16px; color: #475569; font-size: 16px; line-height: 1.6;">
+                You requested to change your Kesatria Academy email address to <strong>${to}</strong>.
+                Your current email will remain active until you click the button below:
+              </p>
+              <table role="presentation" style="margin: 30px 0;">
+                <tr>
+                  <td style="border-radius: 8px; background: linear-gradient(135deg, #334155 0%, #1e293b 100%);">
+                    <a href="${verificationUrl}" target="_blank"
+                      style="display: inline-block; padding: 16px 40px; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 16px;">
+                      Confirm New Email
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin: 0 0 16px; color: #475569; font-size: 14px; line-height: 1.6;">
+                Or copy and paste this link into your browser:
+              </p>
+              <p style="margin: 0 0 24px; padding: 12px; background-color: #f1f5f9; border-radius: 6px; word-break: break-all;">
+                <a href="${verificationUrl}" style="color: #3b82f6; text-decoration: none; font-size: 14px;">
+                  ${verificationUrl}
+                </a>
+              </p>
+              <div style="padding: 20px; background-color: #f0f9ff; border-left: 4px solid #0ea5e9; border-radius: 6px; margin: 24px 0;">
+                <p style="margin: 0; color: #075985; font-size: 14px; line-height: 1.6;">
+                  <strong>Important:</strong> This verification link expires in 15 minutes. If you did not request this change, you can safely ignore this email.
+                </p>
+              </div>
+              <p style="margin: 0; color: #64748b; font-size: 14px; line-height: 1.6;">
+                Best regards,<br>
+                <strong>Kesatria Academy Team</strong>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`,
+    };
+    await this.transporter.sendMail(mailOptions);
+  }
 }

@@ -74,7 +74,7 @@ export class CreateCoursesDto {
   /** jsonb: { id, en, ja }. Opsional - kolom `locations` nullable. */
   @IsOptional()
   @IsObject()
-  locations: { id: string; en: string; ja: string };
+  locations?: { id: string; en: string; ja: string };
 
   /** Opsional - kolom `locationLink` nullable. */
   @IsOptional()
@@ -140,17 +140,23 @@ export class CreateCoursesDto {
   @IsInt()
   month?: number;
 
-  @ValidateIf((o: CreateCoursesDto) => !o.checkPaid)
+  @IsOptional()
+  @ValidateIf(
+    (o: CreateCoursesDto) =>
+      o.day !== undefined && o.day !== null && !o.checkPaid,
+  )
   @IsInt()
   @Min(1, { message: 'Day must be between 1 and 31' })
   @Max(31, { message: 'Day must be between 1 and 31' })
   day?: number;
 
+  @IsOptional()
   @IsDateString()
-  startDate: string;
+  startDate?: string;
 
+  @IsOptional()
   @IsDateString()
-  endDate: string;
+  endDate?: string;
 
   @IsOptional()
   @IsInt()

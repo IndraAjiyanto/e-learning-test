@@ -26,21 +26,25 @@
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Program Name</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium break-words'>{{course.name}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Category</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.category}}{{course.category.name}}{{else}}-{{/if}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Method</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if (eq course.method 'online')}}Online{{else if (roles course.method 'hybrid' 'hybird')}}Hybrid{{else}}Offline{{/if}}</span></div>
+        {{#if (hasScheduleAndLocation course)}}
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Duration</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.month}}{{course.month}} Month{{else}}{{#if course.day}}{{course.day}} day{{else}}-{{/if}}{{/if}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Registration Deadline</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.date_registration}}{{formatDate course.date_registration}}{{else}}Not set{{/if}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Start Date</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.startDate}}{{formatDate course.startDate}}{{else}}Not set{{/if}}</span></div>
+        {{/if}}
       </div>
 
       {{!-- Right Fields --}}
       <div class='flex-1 min-w-0 flex flex-col gap-[14px] justify-start items-start'>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Group</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{course.group}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Program Type</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.courseType}}{{course.courseType.nameClassesType}}{{else}}-{{/if}}</span></div>
+        {{#if (hasScheduleAndLocation course)}}
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Location</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.locations}}{{getByLang course.locations 'en'}}{{else}}-{{/if}}</span></div>
         {{#unless (isPaidProgram course)}}
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Time Start</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.time_start}}{{formatTime course.time_start}}{{else}}Not set{{/if}}</span></div>
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>Time End</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.time_end}}{{formatTime course.time_end}}{{else}}Not set{{/if}}</span></div>
         {{/unless}}
         <div class='w-full flex flex-col gap-[8px]'><span class='text-[14px]/[normal] text-[#171717] font-inter font-semibold'>End Date</span><span class='text-[14px]/[normal] text-[#737373] font-inter font-medium'>{{#if course.startEnd}}{{formatDate course.startEnd}}{{else}}Not set{{/if}}</span></div>
+        {{/if}}
       </div>
 
     </div>

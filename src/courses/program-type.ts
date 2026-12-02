@@ -48,6 +48,12 @@ export interface ProgramCapabilities {
    * tugas akhir, jadi ia masih memakai akordeon per minggu seperti sebelumnya.
    */
   finalAssignment: boolean;
+  /**
+   * Apakah program memiliki input & tampilan Jadwal & Lokasi (startDate,
+   * startEnd, start_registration, date_registration, time_start, time_end,
+   * locations, locationLink, month, day).
+   */
+  hasScheduleAndLocation: boolean;
 }
 
 export type CertificateTemplate =
@@ -66,6 +72,7 @@ const BOOTCAMP: ProgramCapabilities = {
   mentorship: 'mentor',
   // Satu tugas penutup program, terpisah dari tugas tiap minggu.
   finalAssignment: true,
+  hasScheduleAndLocation: true,
 };
 
 const NON_BOOTCAMP: ProgramCapabilities = {
@@ -83,6 +90,8 @@ const NON_BOOTCAMP: ProgramCapabilities = {
   mentorship: 'none',
   // Program non_bootcamp berbasis silabus dan tidak memiliki tugas akhir.
   finalAssignment: false,
+  // Program non_bootcamp bersifat self-paced tanpa jadwal & lokasi.
+  hasScheduleAndLocation: false,
 };
 
 // Japan Pathway. Isinya sama dengan bootcamp kecuali dua hal: `mentorship`,

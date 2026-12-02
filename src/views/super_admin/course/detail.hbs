@@ -36,6 +36,7 @@
           <p class='font-inter text-sm font-medium leading-[22.75px] text-[#737373]'>{{#if (eq course.method 'online')}}Online{{else if (eq course.method 'offline')}}Offline{{else if (roles course.method 'hybrid' 'hybird')}}Hybrid{{else}}-{{/if}}</p>
         {{/components/ui/super_admin/detail/field/index}}
 
+        {{#if caps.hasScheduleAndLocation}}
         {{> components/ui/super_admin/detail/field/index label='Location' value=(getByLang course.locations 'en') }}
 
         {{#> components/ui/super_admin/detail/field/index label='Duration'}}
@@ -54,6 +55,7 @@
 
         {{> components/ui/super_admin/detail/field/index label='Time End' value=(formatTime course.time_end) }}
         {{/unless}}
+        {{/if}}
       </div>
 
       {{> components/ui/super_admin/detail/field/index

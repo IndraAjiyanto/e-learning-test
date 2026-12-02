@@ -14,25 +14,31 @@ describe('UsersService', () => {
     findOne: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    update: jest.Mock;
+    createQueryBuilder: jest.Mock;
   };
   let certificateRepository: {
     count: jest.Mock;
   };
   let emailService: {
     sendAdminVerificationEmail: jest.Mock;
+    sendEmailChangeVerification: jest.Mock;
   };
 
   beforeEach(async () => {
     userRepository = {
       findOne: jest.fn(),
       create: jest.fn(),
-      save: jest.fn(),
+      save: jest.fn((entity: User) => Promise.resolve(entity)),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: jest.fn(),
     };
     certificateRepository = {
       count: jest.fn().mockResolvedValue(0),
     };
     emailService = {
       sendAdminVerificationEmail: jest.fn(),
+      sendEmailChangeVerification: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -266,6 +272,171 @@ describe('UsersService', () => {
       ).rejects.toThrow(
         'Username sudah digunakan. Silakan pilih username lain.',
       );
+    });
+  });
+
+  describe('updatePassword', () => {
+    it('allows setting a password without currentPassword when user has no password (Google user)', async () => {
+      const googleUser = {
+        id: 'google-u1',
+        password: null,
+        resetPasswordToken: null,
+      } as unknown as User;
+      userRepository.findOne.mockResolvedValue(googleUser);
+
+      const res = await service.updatePassword('google-u1', {
+        newPassword: 'StrongPass1!',
+        confirmPassword: 'StrongPass1!',
+      });
+
+      expect(res.message).toBe('Password berhasil diubah');
+      expect(typeof googleUser.password).toBe('string');
+      expect(googleUser.password).not.toBe('StrongPass1!');
+      expect(userRepository.save).toHaveBeenCalledWith(googleUser);
+    });
+
+    it('requires currentPassword when user already has a password', async () => {
+      const localUser = {
+        id: 'local-u1',
+        password: '$2b$10$hashedpasswordplaceholder',
+      } as unknown as User;
+      userRepository.findOne.mockResolvedValue(localUser);
+
+      await expect(
+        service.updatePassword('local-u1', {
+          newPassword: 'StrongPass1!',
+          confirmPassword: 'StrongPass1!',
+        }),
+      ).rejects.toThrow('Current password is required');
+    });
+  });
+
+  describe('updateSelfAccount & verifyEmailChange', () => {
+    it('keeps current email and sends verification to pendingEmail when email changes', async () => {
+      const user = {
+        id: 'u1',
+        username: 'indra',
+        email: 'old@gmail.com',
+        pendingEmail: null,
+        pendingEmailToken: null,
+        pendingEmailExpires: null,
+      } as unknown as User;
+      userRepository.findOne
+        .mockResolvedValueOnce(user)
+        .mockResolvedValueOnce(null);
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(null),
+      };
+      userRepository.createQueryBuilder.mockReturnValue(qb);
+
+      const result = await service.updateSelfAccount('u1', {
+        username: 'indra',
+        email: 'NewEmail@gmail.com',
+      });
+
+      expect(result.emailVerificationSent).toBe(true);
+      expect(result.pendingEmail).toBe('newemail@gmail.com');
+      expect(user.email).toBe('old@gmail.com');
+      expect(user.pendingEmail).toBe('newemail@gmail.com');
+      expect(emailService.sendEmailChangeVerification).toHaveBeenCalledWith(
+        'newemail@gmail.com',
+        expect.any(String),
+        'indra',
+      );
+    });
+
+    it('updates email and unlinks googleId upon verifyEmailChange', async () => {
+      const user = {
+        id: 'u1',
+        email: 'old@gmail.com',
+        googleId: 'google-sub-1',
+        pendingEmail: 'new@gmail.com',
+        pendingEmailToken: 'hashed',
+        pendingEmailExpires: new Date(Date.now() + 60000),
+        isVerified: true,
+      } as unknown as User;
+
+      const selectQb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest
+          .fn()
+          .mockResolvedValueOnce(user)
+          .mockResolvedValueOnce(null),
+      };
+      userRepository.createQueryBuilder.mockReturnValue(selectQb);
+
+      const updated = await service.verifyEmailChange('raw-token');
+
+      expect(updated.email).toBe('new@gmail.com');
+      expect(updated.googleId).toBeNull();
+      expect(updated.pendingEmail).toBeNull();
+      expect(updated.pendingEmailToken).toBeNull();
+    });
+
+    it('clears pendingEmail in findOne when 1 day has passed without verification', async () => {
+      const requestedAt = Date.now() - 24 * 60 * 60 * 1000;
+      const user = {
+        id: 'u1',
+        role: 'user',
+        email: 'old@gmail.com',
+        pendingEmail: 'aanimasiinnn@gmail.com',
+        pendingEmailToken: 'hashed',
+        pendingEmailExpires: new Date(requestedAt + 15 * 60 * 1000),
+      } as unknown as User;
+      userRepository.findOne.mockResolvedValue(user);
+
+      const found = await service.findOne('u1');
+
+      expect(found.pendingEmail).toBeNull();
+      expect(found.pendingEmailToken).toBeNull();
+      expect(found.pendingEmailExpires).toBeNull();
+      expect(userRepository.update).toHaveBeenCalledWith('u1', {
+        pendingEmail: null,
+        pendingEmailToken: null,
+        pendingEmailExpires: null,
+      });
+    });
+
+    it('keeps pendingEmail in findOne when less than 1 day has passed', async () => {
+      const requestedAt = Date.now() - 23 * 60 * 60 * 1000;
+      const expiresAt = new Date(requestedAt + 15 * 60 * 1000);
+      const user = {
+        id: 'u1',
+        role: 'user',
+        email: 'old@gmail.com',
+        pendingEmail: 'aanimasiinnn@gmail.com',
+        pendingEmailToken: 'hashed',
+        pendingEmailExpires: expiresAt,
+      } as unknown as User;
+      userRepository.findOne.mockResolvedValue(user);
+
+      const found = await service.findOne('u1');
+
+      expect(found.pendingEmail).toBe('aanimasiinnn@gmail.com');
+      expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('clears stale pendingEmail records in cleanupExpiredPendingEmails', async () => {
+      const updateQb = {
+        update: jest.fn().mockReturnThis(),
+        set: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+      userRepository.createQueryBuilder.mockReturnValue(updateQb);
+
+      await service.cleanupExpiredPendingEmails();
+
+      expect(updateQb.set).toHaveBeenCalledWith({
+        pendingEmail: null,
+        pendingEmailToken: null,
+        pendingEmailExpires: null,
+      });
+      expect(updateQb.execute).toHaveBeenCalled();
     });
   });
 });

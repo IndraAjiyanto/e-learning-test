@@ -2,7 +2,9 @@
   Card 03 - Schedule & Location
   Path: partials/admin/program/create/card_03_schedule.hbs
 --}}
+<div x-show='hasScheduleAndLocation' x-cloak>
 {{#> components/ui/admin/form/form-card num="03" title="Schedule & Location" id="section-03"}}
+<fieldset :disabled='!hasScheduleAndLocation' class='border-0 p-0 m-0 min-w-0 w-full'>
 <div class='flex flex-col gap-[16px] w-full'>
 
   {{!-- Time & Registration Deadline Row --}}
@@ -154,4 +156,6 @@
   {{/components/ui/admin/form/form-field}}
 
 </div>
+</fieldset>
 {{/components/ui/admin/form/form-card}}
+</div>

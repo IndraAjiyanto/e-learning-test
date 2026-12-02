@@ -177,11 +177,11 @@ export class Course {
   @Column({ nullable: true })
   day: number;
 
-  @Column()
-  startDate: Date;
+  @Column({ type: 'timestamp', nullable: true })
+  startDate: Date | null;
 
-  @Column()
-  startEnd: Date;
+  @Column({ type: 'timestamp', nullable: true })
+  startEnd: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;

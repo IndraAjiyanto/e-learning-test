@@ -13,12 +13,14 @@ import {
   UseFilters,
   Query,
   ValidationPipe,
+  BadRequestException,
   NotFoundException,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { CoursesService } from './courses.service';
 import { UsersService } from 'src/users/users.service';
 import {
+  capabilitiesFor,
   capabilitiesForCourse,
   certificateTemplateForCourse,
 } from './program-type';
@@ -72,6 +74,12 @@ export class CoursesController {
       metatype: CreateCoursesDto,
       data: '',
     });
+    if (
+      capabilitiesFor(dto.programType).hasScheduleAndLocation &&
+      (!dto.startDate || !dto.endDate)
+    ) {
+      throw new BadRequestException('Start date and end date are required');
+    }
     return dto;
   }
 
@@ -1633,11 +1641,14 @@ export class CoursesController {
     ];
     const referalSourceOptions = REFERAL_SOURCES;
 
+    const caps = capabilitiesForCourse(course);
+
     if (course.checkPaid === false) {
       // 1. DI SINI JALURNYA SUDAH DIUBAH KE FOLDER BARU
       const course_flows = await this.coursesService.findCourseFlows(course.id);
       res.render('detail_program/free_program/index', {
         course,
+        caps,
         course_flows,
         user: req.user,
         kelass,
@@ -1655,6 +1666,7 @@ export class CoursesController {
       const course_flows = await this.coursesService.findCourseFlows(course.id);
       res.render('detail_program/paid_program/index', {
         course,
+        caps,
         category: course.category,
         user: req.user,
         kelass,
@@ -1722,10 +1734,13 @@ export class CoursesController {
       ];
       const referalSourceOptions = REFERAL_SOURCES;
 
+      const caps = capabilitiesForCourse(course);
+
       if (course.checkPaid === false) {
         course.programBenefits = course_benefits;
         res.render('detail_program/free_program/index', {
           course,
+          caps,
           course_flows,
           course_benefits,
           studentList,
@@ -1739,6 +1754,7 @@ export class CoursesController {
       } else {
         res.render('detail_program/paid_program/index', {
           course,
+          caps,
           userActivePayment: null,
           category: course.category,
           studentList,
@@ -1810,10 +1826,13 @@ export class CoursesController {
         ];
         const referalSourceOptions = REFERAL_SOURCES;
 
+        const caps = capabilitiesForCourse(course);
+
         if (course.checkPaid === false) {
           res.render('detail_program/free_program/index', {
             user: req.user,
             course,
+            caps,
             course_flows,
             course_benefits,
             studentList,
@@ -1829,6 +1848,7 @@ export class CoursesController {
             userActivePayment,
             user: req.user,
             course,
+            caps,
             category: course.category,
             studentList,
             courseQuestions,

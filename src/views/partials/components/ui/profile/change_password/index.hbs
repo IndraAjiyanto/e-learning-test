@@ -21,33 +21,45 @@
   <div class='mx-auto flex w-full max-w-[620px] flex-col gap-7'>
 
     <div class='flex flex-col gap-1'>
-      {{> components/ui/super_admin/page_header/index
-        titleTag='h2'
-        title=(default (t 'test.profile.editPassword.title') 'Change your password')
-      }}
-      {{> components/ui/super_admin/description/index
-        text=(default (t 'test.profile.editPassword.subtitle') 'Enter your new password below.')
-      }}
+      {{#if (eq hasPassword false)}}
+        {{> components/ui/super_admin/page_header/index
+          titleTag='h2'
+          title=(default (t 'test.profile.editPassword.setTitle') 'Set Password')
+        }}
+        {{> components/ui/super_admin/description/index
+          text=(default (t 'test.profile.editPassword.setSubtitle') 'Your account currently signs in with Google. Set a password if you also want to sign in with email and password.')
+        }}
+      {{else}}
+        {{> components/ui/super_admin/page_header/index
+          titleTag='h2'
+          title=(default (t 'test.profile.editPassword.title') 'Change your password')
+        }}
+        {{> components/ui/super_admin/description/index
+          text=(default (t 'test.profile.editPassword.subtitle') 'Enter your new password below.')
+        }}
+      {{/if}}
     </div>
 
     <form
       action='/users/password/{{user.id}}?_method=PATCH'
       method='POST'
-      x-data='changePasswordForm()'
+      x-data='changePasswordForm({ hasPassword: {{#if (eq hasPassword false)}}false{{else}}true{{/if}} })'
       @submit='onSubmit($event)'
       class='flex flex-col gap-6 rounded-xl border border-[#d9d9d9] bg-white p-5 sm:p-8'
     >
       <div class='flex flex-col gap-5'>
-        {{> components/ui/super_admin/form/text_field
-          id=(concat 'current-password-' (default idSuffix 'tab'))
-          name='currentPassword'
-          field='currentPassword'
-          label=(default (t 'test.profile.editPassword.currentPassword') 'Current Password')
-          type='password'
-          toggle=true
-          required=true
-          placeholder=(default (t 'test.profile.editPassword.placeholderCurrentPassword') 'Enter your current password')
-        }}
+        {{#unless (eq hasPassword false)}}
+          {{> components/ui/super_admin/form/text_field
+            id=(concat 'current-password-' (default idSuffix 'tab'))
+            name='currentPassword'
+            field='currentPassword'
+            label=(default (t 'test.profile.editPassword.currentPassword') 'Current Password')
+            type='password'
+            toggle=true
+            required=true
+            placeholder=(default (t 'test.profile.editPassword.placeholderCurrentPassword') 'Enter your current password')
+          }}
+        {{/unless}}
 
         {{> components/ui/super_admin/form/text_field
           id=(concat 'new-password-' (default idSuffix 'tab'))
@@ -131,12 +143,21 @@
             href=(default cancelHref '/users/profile')
           }}
         {{/if}}
-        {{> components/ui/super_admin/form/button
-          label=(default (t 'test.profile.editPassword.saveChanges') 'Save Changes')
-          type='submit'
-          loading=true
-          disabled='!canSubmit() || loading'
-        }}
+        {{#if (eq hasPassword false)}}
+          {{> components/ui/super_admin/form/button
+            label=(default (t 'test.profile.editPassword.setButton') 'Set Password')
+            type='submit'
+            loading=true
+            disabled='!canSubmit() || loading'
+          }}
+        {{else}}
+          {{> components/ui/super_admin/form/button
+            label=(default (t 'test.profile.editPassword.saveChanges') 'Save Changes')
+            type='submit'
+            loading=true
+            disabled='!canSubmit() || loading'
+          }}
+        {{/if}}
       </div>
     </form>
 
@@ -144,7 +165,8 @@
 </div>
 
 <script>
-  function changePasswordForm() {
+  function changePasswordForm(config) {
+    const hasPassword = config?.hasPassword !== false;
     const trim = (v) => String(v ?? '');
 
     // Salinan assertStrongPassword (src/common/utils/password.util.ts). Kalau
@@ -163,6 +185,7 @@
       const val = trim(value);
       switch (field) {
         case 'currentPassword':
+          if (!hasPassword) return '';
           return val ? '' : 'Current password is required.';
         case 'newPassword':
           if (!val) return 'New password is required.';
@@ -231,7 +254,10 @@
       },
 
       canSubmit() {
-        return ['currentPassword', 'newPassword', 'confirmPassword'].every(
+        const requiredFields = hasPassword
+          ? ['currentPassword', 'newPassword', 'confirmPassword']
+          : ['newPassword', 'confirmPassword'];
+        return requiredFields.every(
           (f) => !errorFor(f, this.formData[f], this.formData),
         );
       },
@@ -239,7 +265,10 @@
       onSubmit(event) {
         if (!this.canSubmit()) {
           event.preventDefault();
-          Object.keys(this.formData).forEach((f) => this.touch(f));
+          const requiredFields = hasPassword
+            ? Object.keys(this.formData)
+            : ['newPassword', 'confirmPassword'];
+          requiredFields.forEach((f) => this.touch(f));
           return;
         }
         this.loading = true;

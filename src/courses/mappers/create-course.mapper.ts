@@ -1,5 +1,6 @@
 import { CreateCoursesDto } from '../dto/create-courses.dto';
 import { UpdateCoursesDto } from '../dto/update-courses.dto';
+import { capabilitiesFor } from '../program-type';
 import { Method, PROGRAM_TYPES, ProgramType } from 'src/entities/course.entity';
 
 /**
@@ -126,6 +127,12 @@ export function mapCreateProgram(
 
   const paidCheckRaw = toBool(body.paid_check) ?? false;
   const role = user?.role;
+  const programType = toProgramType(body.program_type ?? body.programType);
+  const hasSchedule = capabilitiesFor(programType).hasScheduleAndLocation;
+  const hasLocations = Boolean(locations.id || locations.en || locations.ja);
+  const locationLink = asText(body.locationLink);
+  const startDate = asText(body.startDate);
+  const endDate = asText(body.endDate);
 
   const dto: CreateCoursesDto = {
     name: asText(body.name),
@@ -133,27 +140,28 @@ export function mapCreateProgram(
     method: toMethod(body.method),
     categoryId: asText(body.categoryId),
     description,
-    locations,
-    locationLink: asText(body.locationLink),
     materialsId: asArray(body.materialsId),
     materialsEn: asArray(body.materialsEn),
     materialsJa: asArray(body.materialsJa),
     learningTargetsId: asArray(body.learningTargetsId),
     learningTargetsEn: asArray(body.learningTargetsEn),
     learningTargetsJa: asArray(body.learningTargetsJa),
-    startDate: asText(body.startDate),
-    endDate: asText(body.endDate),
     // Bentuk belajar. Form lama tidak mengirimkannya sama sekali, dan itu
     // memang benar: tanpa nilai, programnya bootcamp - sama seperti seluruh
     // program yang sudah ada.
-    programType: toProgramType(body.program_type ?? body.programType),
+    programType,
     // Hanya non_bootcamp yang boleh mematikan logbook; program lain selalu
     // menyala apa pun isi medannya.
     logbookEnabled:
-      toProgramType(body.program_type ?? body.programType) === 'non_bootcamp'
+      programType === 'non_bootcamp'
         ? (toBool(body.logbook_enabled ?? body.logbookEnabled) ?? true)
         : true,
   };
+
+  if (hasLocations) dto.locations = locations;
+  if (locationLink) dto.locationLink = locationLink;
+  if (startDate) dto.startDate = startDate;
+  if (endDate) dto.endDate = endDate;
 
   if (courseTypeId) dto.courseTypeId = courseTypeId;
 
@@ -227,14 +235,14 @@ export function mapCreateProgram(
   dto.checkPaid = paidCheckRaw;
   if (paidCheckRaw) {
     dto.form = '';
-    dto.day = 0;
+    if (hasSchedule) dto.day = 0;
     delete dto.time_start;
     delete dto.time_end;
     dto.promo = dto.promo ?? 0;
   } else {
     dto.price = 0;
     dto.promo = 0;
-    dto.month = 0;
+    if (hasSchedule) dto.month = 0;
   }
   if (role === 'super_admin') {
     dto.process = 'approved';
@@ -364,12 +372,15 @@ export function mapUpdateProgram(
   const dateRegistration = asText(body.date_registration);
   if (dateRegistration) dto.date_registration = dateRegistration;
 
+  const programType = toProgramType(body.program_type ?? body.programType);
+  const hasSchedule = capabilitiesFor(programType).hasScheduleAndLocation;
+
   if (body.paid_check !== undefined) {
     const isPaid = toBool(body.paid_check) ?? false;
     dto.checkPaid = isPaid;
     if (isPaid) {
       dto.form = '';
-      dto.day = 0;
+      if (hasSchedule) dto.day = 0;
       delete dto.time_start;
       delete dto.time_end;
       dto.price = dto.price ?? 0;
@@ -377,11 +388,10 @@ export function mapUpdateProgram(
     } else {
       dto.price = 0;
       dto.promo = 0;
-      dto.month = 0;
+      if (hasSchedule) dto.month = 0;
     }
   }
 
-  const programType = toProgramType(body.program_type ?? body.programType);
   if (programType) {
     dto.programType = programType;
     dto.logbookEnabled =

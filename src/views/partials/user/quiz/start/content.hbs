@@ -44,22 +44,22 @@ document.addEventListener("DOMContentLoaded", function () {
 {{/if}}
 
   <!-- Kemajuan pengerjaan -->
-  <div class="rounded-xl border border-[#E5E5E5] bg-white px-5 py-4 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:px-6">
+  <div class="rounded-xl border border-[#E5E5E5] bg-white px-4 py-3.5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:px-6 sm:py-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="font-inter text-sm text-[#525252]">
+      <span class="font-inter text-xs text-[#525252] sm:text-sm">
         {{t 'test.quiz.start.question'}}
         <span class="font-semibold text-[#171717]" x-text="currentQuestion + 1"></span>
         {{t 'test.quiz.start.of'}}
         <span class="font-semibold text-[#171717]">{{pertanyaan.length}}</span>
       </span>
-      <span class="font-inter text-sm text-[#525252]">
+      <span class="font-inter text-xs text-[#525252] sm:text-sm">
         {{t 'test.quizStart.answered'}}
         <span class="font-semibold text-[#171717]" x-text="answeredCount"></span>
         &middot;
         <span class="font-semibold text-[#003060]" x-text="Math.round((answeredCount / {{pertanyaan.length}}) * 100) + '%'"></span>
       </span>
     </div>
-    <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#F0F0F0]">
+    <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F0F0F0] sm:h-2">
       <div
         class="h-full rounded-full bg-[#003060] transition-all duration-300"
         :style="`width: ${(answeredCount / {{pertanyaan.length}}) * 100}%`"
@@ -73,10 +73,10 @@ document.addEventListener("DOMContentLoaded", function () {
     <div class="lg:col-span-2">
       <div class="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]">
         {{#each pertanyaan}}
-        <div x-show="currentQuestion === {{@index}}" class="p-5 sm:p-6">
+        <div x-show="currentQuestion === {{@index}}" class="p-4 sm:p-6">
           <input type="hidden" name="q-{{id}}" value="">
 
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[#E4F1F7] px-2.5 py-1 font-inter text-xs font-semibold leading-none text-[#003060]">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-[#E4F1F7] px-3 py-1 font-inter text-xs font-semibold leading-none text-[#003060] sm:px-2.5">
             {{t 'test.quiz.start.question'}} {{addOne @index}}
           </span>
 
@@ -86,13 +86,13 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
           {{/if}}
 
-          <p class="mt-3 font-inter text-base font-semibold leading-relaxed text-[#171717]">{{questionText}}</p>
+          <p class="mt-3 break-words font-inter text-[15px] font-semibold leading-relaxed text-[#171717] sm:text-base">{{questionText}}</p>
 
           {{!-- Huruf pilihan (A, B, C, ...) ditiru dari bisa.ai; dipetakan dari
                @index lewat helper array yang sudah ada, bukan helper baru. --}}
           <div class="mt-4 space-y-2.5">
             {{#each answers}}
-              <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-[#E5E5E5] bg-white px-4 py-3 transition-colors hover:border-[#D4D4D4] hover:bg-[#FAFAFA] has-[:checked]:border-[#003060] has-[:checked]:bg-[#E4F1F7]">
+              <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-[#E5E5E5] bg-white px-3.5 py-3 transition-colors hover:border-[#D4D4D4] hover:bg-[#FAFAFA] has-[:checked]:border-[#003060] has-[:checked]:bg-[#E4F1F7] sm:rounded-lg sm:px-4">
                 <input
                   type="radio"
                   name="q-{{../id}}"
@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 <span class="grid size-6 shrink-0 place-items-center rounded-md bg-[#F5F5F5] font-inter text-xs font-bold text-[#525252]">
                   {{lookup (array 'A' 'B' 'C' 'D' 'E' 'F' 'G' 'H') @index}}
                 </span>
-                <span class="min-w-0 font-inter text-sm text-[#171717]">{{answer}}</span>
+                <span class="min-w-0 flex-1 break-words font-inter text-sm text-[#171717]">{{answer}}</span>
               </label>
             {{/each}}
           </div>
@@ -110,12 +110,12 @@ document.addEventListener("DOMContentLoaded", function () {
         {{/each}}
 
         <!-- Pindah soal dan kumpulkan -->
-        <div class="flex flex-wrap items-center gap-3 border-t border-[#E5E5E5] bg-[#FAFAFA] px-5 py-4 sm:px-6">
+        <div class="flex flex-wrap items-center gap-2.5 border-t border-[#E5E5E5] bg-[#FAFAFA] p-4 sm:gap-3 sm:px-6 sm:py-4">
           <button
             type="button"
             @click="prevQuestion()"
             :disabled="currentQuestion === 0"
-            class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#D4D4D4] bg-white px-4 font-inter text-sm font-semibold text-[#344054] transition-colors hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-40"
+            class="order-2 inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#D4D4D4] bg-white px-4 font-inter text-sm font-semibold text-[#344054] transition-colors hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:border-[#E5E5E5] disabled:bg-[#FAFAFA] disabled:text-[#A3A3A3] disabled:opacity-75 sm:order-1 sm:h-10 sm:flex-none"
           >
             <i class="fa-solid fa-chevron-left text-xs"></i>
             {{t 'test.quiz.start.previous'}}
@@ -123,15 +123,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span
             x-show="answeredCount !== {{pertanyaan.length}}"
-            class="min-w-0 flex-1 font-inter text-xs text-[#737373]"
+            class="order-1 w-full font-inter text-xs text-[#737373] sm:order-2 sm:w-auto sm:flex-1"
           >{{t 'test.quizStart.answerAllFirst'}}</span>
-          <span x-show="answeredCount === {{pertanyaan.length}}" class="min-w-0 flex-1"></span>
+          <span x-show="answeredCount === {{pertanyaan.length}}" class="hidden sm:order-2 sm:block sm:flex-1"></span>
 
           <button
             type="button"
             @click="nextQuestion()"
             x-show="currentQuestion < {{pertanyaan.length}} - 1"
-            class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254a]"
+            class="order-3 inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254a] sm:h-10 sm:flex-none"
           >
             {{t 'test.quiz.start.next'}}
             <i class="fa-solid fa-chevron-right text-xs"></i>
@@ -142,7 +142,7 @@ document.addEventListener("DOMContentLoaded", function () {
             onclick="confirmQuizSubmit()"
             x-show="currentQuestion === {{pertanyaan.length}} - 1"
             :disabled="answeredCount !== {{pertanyaan.length}}"
-            class="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254a] disabled:cursor-not-allowed disabled:opacity-40"
+            class="order-3 inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-4 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254a] disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:flex-none"
           >
             {{t 'test.quiz.start.submitAnswers'}}
             <i class="fa-solid fa-arrow-right text-xs"></i>
@@ -153,16 +153,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
     <!-- Kisi nomor soal dan cara mengerjakan -->
     <div class="space-y-4 lg:col-span-1">
-      <div class="rounded-xl border border-[#E5E5E5] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] lg:sticky lg:top-4">
-        <h2 class="font-inter text-sm font-bold text-[#171717]">{{t 'test.quizStart.questionGrid'}}</h2>
+      <div class="rounded-xl border border-[#E5E5E5] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:p-5 lg:sticky lg:top-4">
+        <h2 class="font-inter text-base font-bold text-[#003060] sm:text-sm sm:text-[#171717]">{{t 'test.quizStart.questionGrid'}}</h2>
 
-        <div class="mt-3 grid grid-cols-5 gap-2">
+        <div class="mt-3 grid grid-cols-5 gap-2.5 sm:gap-2">
           {{#each pertanyaan}}
             <button
               type="button"
               @click="currentQuestion = {{@index}}"
               :aria-current="currentQuestion === {{@index}} ? 'true' : 'false'"
-              class="grid h-9 cursor-pointer place-items-center rounded-lg border font-inter text-sm font-semibold transition-colors"
+              class="grid h-10 cursor-pointer place-items-center rounded-lg border font-inter text-sm font-semibold transition-colors sm:h-9"
               :class="currentQuestion === {{@index}}
                 ? 'border-[#003060] bg-[#003060] text-white'
                 : (isAnswered({{@index}})
@@ -185,7 +185,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </ul>
       </div>
 
-      <div class="rounded-xl border border-[#E5E5E5] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]">
+      <div class="rounded-xl border border-[#E5E5E5] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:p-5">
         <h2 class="font-inter text-sm font-bold text-[#171717]">{{t 'test.quizStart.instructions'}}</h2>
         <ol class="mt-3 space-y-2.5">
           {{#each (array (t 'test.quizStart.rule1') (t 'test.quizStart.rule2') (t 'test.quizStart.rule3') (t 'test.quizStart.rule4'))}}
