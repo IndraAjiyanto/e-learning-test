@@ -169,6 +169,8 @@ export class AppModule {
       .exclude(
         '/',
         '/login',
+        '/auth/google',
+        '/auth/google/callback',
         '/translation',
         '/register',
         'program/*path',
@@ -179,6 +181,7 @@ export class AppModule {
         '/users/send-verify-email',
         '/users/verify-email-success',
         '/users/verify-email',
+        '/users/verify-email-change',
         '/users/reset-password',
         '/users/forgot-password',
         '/public/*path',

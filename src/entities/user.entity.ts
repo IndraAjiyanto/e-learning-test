@@ -46,8 +46,21 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  @Column()
-  password: string;
+  @Column({ type: 'varchar', nullable: true })
+  @Exclude()
+  password: string | null;
+
+  @Column({ type: 'varchar', nullable: true, unique: true })
+  googleId: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  pendingEmail: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  pendingEmailToken: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  pendingEmailExpires: Date | null;
 
   @Column({ type: 'varchar', nullable: true })
   profile: string | null;
@@ -88,7 +101,9 @@ export class User {
 
   @BeforeInsert()
   async hashPassword() {
-    this.password = await bcrypt.hash(this.password, 10);
+    if (this.password && !this.password.startsWith('$2b$')) {
+      this.password = await bcrypt.hash(this.password, 10);
+    }
   }
 
   @BeforeUpdate()

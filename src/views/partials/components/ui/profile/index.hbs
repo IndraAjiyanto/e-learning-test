@@ -173,6 +173,12 @@
               iconLeft='mail'
               placeholder=(t 'test.profile.placeholderEmail')
             }}
+            {{#if user.pendingEmail}}
+              <div class='rounded-lg border border-[#bae6fd] bg-[#f0f9ff] px-3.5 py-2.5 text-xs text-[#0369a1]'>
+                <p class='font-semibold'>{{t 'test.profile.pendingEmailNotice'}} {{user.pendingEmail}}</p>
+                <p class='mt-0.5 text-[#075985]'>{{t 'test.profile.pendingEmailHint'}}</p>
+              </div>
+            {{/if}}
             <div>
               {{> components/ui/super_admin/form/button
                 label=(t 'test.profile.saveChanges')

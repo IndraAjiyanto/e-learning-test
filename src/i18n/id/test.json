@@ -66,6 +66,8 @@
     "password": "Kata Sandi",
     "forgotPassword": "Lupa Kata Sandi?",
     "loginButton": "Masuk ke Sistem",
+    "or": "atau",
+    "continueWithGoogle": "Masuk dengan Google",
     "noAccount": "Belum punya akun?",
     "signUp": "Daftar sekarang"
   },
@@ -123,6 +125,8 @@
     "confirmPassword": "Konfirmasi Kata Sandi",
     "placeholderConfirmPassword": "Masukkan ulang kata sandi Anda",
     "signUpButton": "Daftar",
+    "or": "atau",
+    "continueWithGoogle": "Daftar dengan Google",
     "haveAccount": "Sudah punya akun?",
     "login": "Masuk"
   },
@@ -1137,6 +1141,8 @@
     "editPassword": {
       "title": "Ubah Kata Sandi",
       "subtitle": "Pilih kata sandi baru untuk akun Kesatria Academy kamu.",
+      "setTitle": "Buat Kata Sandi",
+      "setSubtitle": "Akun kamu saat ini masuk menggunakan Google. Buat kata sandi jika ingin juga masuk menggunakan email dan kata sandi.",
       "currentPassword": "Kata Sandi Saat Ini",
       "placeholderCurrentPassword": "Masukkan kata sandi saat ini",
       "newPassword": "Kata Sandi Baru",
@@ -1144,8 +1150,11 @@
       "confirmNewPassword": "Konfirmasi Kata Sandi Baru",
       "placeholderConfirmNewPassword": "Konfirmasi kata sandi baru",
       "cancel": "Batal",
-      "saveChanges": "Simpan Perubahan"
+      "saveChanges": "Simpan Perubahan",
+      "setButton": "Simpan Kata Sandi"
     },
+    "pendingEmailNotice": "Menunggu verifikasi untuk",
+    "pendingEmailHint": "Silakan cek kotak masuk email baru Anda dan klik tautan verifikasi.",
     "createBiodata": {
       "title": "Lengkapi Profil Anda",
       "fullName": "Nama Lengkap",

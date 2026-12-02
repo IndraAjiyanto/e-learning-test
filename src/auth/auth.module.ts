@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { LocalStrategy } from './local.strategy';
+import { GoogleStrategy } from './google.strategy';
 import { SessionSerializer } from './session.serializer';
 import { UsersModule } from 'src/users/users.module';
 import { EmailService } from 'src/common/email/email.service';
@@ -18,6 +19,12 @@ import { UserActivityModule } from 'src/user_activity/user-activity.module';
     UserActivityModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, LocalStrategy, SessionSerializer, EmailService],
+  providers: [
+    AuthService,
+    LocalStrategy,
+    GoogleStrategy,
+    SessionSerializer,
+    EmailService,
+  ],
 })
 export class AuthModule {}

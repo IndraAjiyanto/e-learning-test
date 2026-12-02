@@ -8,12 +8,15 @@ import {
   Post,
   Res,
   Req,
+  Next,
   Param,
   Body,
   UseGuards,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
+import passport from 'passport';
 import { AuthService } from './auth.service';
+import { isGoogleLoginConfigured } from './google.strategy';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
 import { UserActivityService } from 'src/user_activity/user-activity.service';
 import {
@@ -172,6 +175,121 @@ export class AuthController {
       );
       return res.redirect('/login');
     }
+  }
+
+  @DenyRoles('super_admin', 'admin')
+  @Get('auth/google')
+  @UseGuards(RateLimiterGuard)
+  @RateLimit({
+    limit: 10,
+    ttlSeconds: 60,
+    message:
+      'Terlalu banyak percobaan login Google. Silakan tunggu 1 menit sebelum mencoba kembali.',
+  })
+  googleLogin(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Next() next: NextFunction,
+  ) {
+    if (req.user && req.user.isVerified) {
+      if (req.user.role === 'user') {
+        return res.redirect('/users/profile');
+      } else if (req.user.role === 'super_admin') {
+        return res.redirect('/information');
+      } else if (req.user.role === 'admin') {
+        return res.redirect('/program');
+      }
+      return res.redirect('/dashboard');
+    }
+
+    if (!isGoogleLoginConfigured()) {
+      flashToastError(
+        req,
+        'Login Failed',
+        'Google login is not configured yet.',
+      );
+      return res.redirect('/login');
+    }
+
+    const authenticate = passport.authenticate('google', {
+      scope: ['email', 'profile'],
+      prompt: 'select_account',
+    } as passport.AuthenticateOptions) as (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ) => void;
+
+    return authenticate(req, res, next);
+  }
+
+  @Get('auth/google/callback')
+  @UseGuards(RateLimiterGuard)
+  @RateLimit({
+    limit: 10,
+    ttlSeconds: 60,
+    message:
+      'Terlalu banyak percobaan login Google. Silakan tunggu 1 menit sebelum mencoba kembali.',
+  })
+  googleLoginCallback(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Next() next: NextFunction,
+  ) {
+    if (!isGoogleLoginConfigured()) {
+      flashToastError(
+        req,
+        'Login Failed',
+        'Google login is not configured yet.',
+      );
+      return res.redirect('/login');
+    }
+
+    const passportReq = req as PassportRequest;
+    const authenticate = passport.authenticate(
+      'google',
+      (
+        err: unknown,
+        user: Express.UserPayload | false | null,
+        info?: { message?: string },
+      ) => {
+        if (err || !user) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : info?.message || 'Google login was cancelled or failed.';
+          flashToastError(req, 'Login Failed', message);
+          return res.redirect('/login');
+        }
+
+        if (user.role !== 'user') {
+          flashToastError(
+            req,
+            'Login Failed',
+            'Google login is only available for student accounts. Please sign in with your email and password.',
+          );
+          return res.redirect('/login');
+        }
+
+        passportReq.login(user, (loginErr: unknown) => {
+          if (loginErr) {
+            flashToastError(req, 'Login Failed', 'Login failed');
+            return res.redirect('/login');
+          }
+
+          if (req.session?.cookie) {
+            req.session.cookie.maxAge = 3600000;
+          }
+          this.userActivityService
+            .markActive(user.id, req.sessionID)
+            .catch(() => undefined);
+
+          return res.redirect('/users/profile');
+        });
+      },
+    ) as (req: Request, res: Response, next: NextFunction) => void;
+
+    return authenticate(req, res, next);
   }
 
   @Get('logout')

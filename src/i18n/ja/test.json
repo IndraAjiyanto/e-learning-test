@@ -66,6 +66,8 @@
     "password": "パスワード",
     "forgotPassword": "パスワードをお忘れですか？",
     "loginButton": "システムにログイン",
+    "or": "または",
+    "continueWithGoogle": "Googleでログイン",
     "noAccount": "アカウントをお持ちでない方",
     "signUp": "今すぐ登録"
   },
@@ -123,6 +125,8 @@
     "confirmPassword": "パスワード確認",
     "placeholderConfirmPassword": "パスワードを再入力",
     "signUpButton": "登録",
+    "or": "または",
+    "continueWithGoogle": "Googleで登録",
     "haveAccount": "すでにアカウントをお持ちの方",
     "login": "ログイン"
   },
@@ -1137,6 +1141,8 @@
     "editPassword": {
       "title": "パスワード変更",
       "subtitle": "Kesatria Academy アカウントの新しいパスワードを設定します。",
+      "setTitle": "パスワードを設定",
+      "setSubtitle": "現在Googleアカウントでログインしています。メールアドレスとパスワードでもログインしたい場合はパスワードを設定してください。",
       "currentPassword": "現在のパスワード",
       "placeholderCurrentPassword": "現在のパスワードを入力",
       "newPassword": "新しいパスワード",
@@ -1144,8 +1150,11 @@
       "confirmNewPassword": "新しいパスワードを確認",
       "placeholderConfirmNewPassword": "新しいパスワードを再入力",
       "cancel": "キャンセル",
-      "saveChanges": "変更を保存"
+      "saveChanges": "変更を保存",
+      "setButton": "パスワードを設定"
     },
+    "pendingEmailNotice": "確認待ちのメールアドレス:",
+    "pendingEmailHint": "新しいメールアドレスの受信トレイを確認し、確認リンクをクリックしてください。",
     "createBiodata": {
       "title": "プロフィールを完成させる",
       "fullName": "フルネーム",

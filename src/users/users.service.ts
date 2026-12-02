@@ -27,6 +27,9 @@ import {
   USERNAME_TAKEN_MESSAGE,
 } from 'src/common/utils/username.util';
 
+const EMAIL_CHANGE_TOKEN_TTL_MS = 15 * 60 * 1000;
+const PENDING_EMAIL_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -443,6 +446,40 @@ export class UsersService {
     };
   }
 
+  private getPendingEmailStaleCutoff(now = Date.now()): Date {
+    return new Date(
+      now - PENDING_EMAIL_RETENTION_MS + EMAIL_CHANGE_TOKEN_TTL_MS,
+    );
+  }
+
+  private isPendingEmailStale(user: User, now = Date.now()): boolean {
+    if (!user.pendingEmail || !user.pendingEmailExpires) {
+      return false;
+    }
+    const expiresAt = new Date(user.pendingEmailExpires).getTime();
+    if (Number.isNaN(expiresAt)) {
+      return false;
+    }
+    const requestedAt = expiresAt - EMAIL_CHANGE_TOKEN_TTL_MS;
+    return now - requestedAt >= PENDING_EMAIL_RETENTION_MS;
+  }
+
+  async cleanupExpiredPendingEmails(): Promise<void> {
+    const staleCutoff = this.getPendingEmailStaleCutoff();
+    await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        pendingEmail: null,
+        pendingEmailToken: null,
+        pendingEmailExpires: null,
+      })
+      .where('pendingEmail IS NOT NULL')
+      .andWhere('pendingEmailExpires IS NOT NULL')
+      .andWhere('pendingEmailExpires <= :staleCutoff', { staleCutoff })
+      .execute();
+  }
+
   async findOne(userId: string) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
@@ -451,7 +488,160 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    if (this.isPendingEmailStale(user)) {
+      user.pendingEmail = null;
+      user.pendingEmailToken = null;
+      user.pendingEmailExpires = null;
+      await this.userRepository.update(user.id, {
+        pendingEmail: null,
+        pendingEmailToken: null,
+        pendingEmailExpires: null,
+      });
+    }
     return user;
+  }
+
+  async updateSelfAccount(userId: string, updateUserDto: UpdateUserDto) {
+    const user = await this.findOne(userId);
+    const {
+      email: requestedEmail,
+      username: requestedUsername,
+      isVerified: _ignoredVerified,
+      ...rest
+    } = updateUserDto;
+
+    if (requestedUsername !== undefined) {
+      const normalizedUsername = normalizeUsername(requestedUsername);
+      await this.assertUsernameAvailable(normalizedUsername, userId);
+      user.username = normalizedUsername;
+    }
+
+    Object.assign(user, rest);
+
+    if (requestedEmail !== undefined) {
+      const nextEmail = requestedEmail.trim().toLowerCase();
+      if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+        throw new BadRequestException('Please enter a valid email address.');
+      }
+
+      if (nextEmail !== user.email.trim().toLowerCase()) {
+        const staleCutoff = this.getPendingEmailStaleCutoff();
+        const conflictingUser = await this.userRepository
+          .createQueryBuilder('user')
+          .where('user.id != :userId', { userId })
+          .andWhere(
+            '(LOWER(TRIM(user.email)) = :nextEmail OR (LOWER(TRIM(user.pendingEmail)) = :nextEmail AND (user.pendingEmailExpires IS NULL OR user.pendingEmailExpires > :staleCutoff)))',
+            { nextEmail, staleCutoff },
+          )
+          .getOne();
+
+        if (conflictingUser) {
+          throw new BadRequestException(
+            'Email is already registered or pending verification by another account.',
+          );
+        }
+
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        const hashedToken = crypto
+          .createHash('sha256')
+          .update(rawToken)
+          .digest('hex');
+
+        user.pendingEmail = nextEmail;
+        user.pendingEmailToken = hashedToken;
+        user.pendingEmailExpires = new Date(
+          Date.now() + EMAIL_CHANGE_TOKEN_TTL_MS,
+        );
+
+        let savedUser: User;
+        try {
+          savedUser = await this.userRepository.save(user);
+        } catch (error: unknown) {
+          if (isUsernameUniqueViolation(error)) {
+            throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+          }
+          throw error;
+        }
+
+        try {
+          await this.emailService.sendEmailChangeVerification(
+            nextEmail,
+            rawToken,
+            savedUser.username,
+          );
+        } catch {
+          savedUser.pendingEmail = null;
+          savedUser.pendingEmailToken = null;
+          savedUser.pendingEmailExpires = null;
+          await this.userRepository.save(savedUser);
+          throw new BadRequestException(
+            'Failed to send verification email to your new email address. Please try again.',
+          );
+        }
+
+        return {
+          user: savedUser,
+          emailVerificationSent: true,
+          pendingEmail: nextEmail,
+        };
+      }
+    }
+
+    try {
+      const savedUser = await this.userRepository.save(user);
+      return {
+        user: savedUser,
+        emailVerificationSent: false,
+        pendingEmail: savedUser.pendingEmail,
+      };
+    } catch (error: unknown) {
+      if (isUsernameUniqueViolation(error)) {
+        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
+      }
+      throw error;
+    }
+  }
+
+  async verifyEmailChange(token: string): Promise<User> {
+    if (!token) {
+      throw new BadRequestException('Invalid or expired verification token');
+    }
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .where('user.pendingEmailToken = :hashedToken', { hashedToken })
+      .andWhere('user.pendingEmailExpires > :now', { now: new Date() })
+      .getOne();
+
+    if (!user || !user.pendingEmail) {
+      throw new BadRequestException('Invalid or expired verification token');
+    }
+
+    const nextEmail = user.pendingEmail.trim().toLowerCase();
+    const conflictingUser = await this.userRepository
+      .createQueryBuilder('user')
+      .where('user.id != :userId', { userId: user.id })
+      .andWhere('LOWER(TRIM(user.email)) = :nextEmail', { nextEmail })
+      .getOne();
+
+    if (conflictingUser) {
+      throw new BadRequestException(
+        'This email address is already used by another account.',
+      );
+    }
+
+    if (user.googleId && nextEmail !== user.email.trim().toLowerCase()) {
+      user.googleId = null;
+    }
+
+    user.email = nextEmail;
+    user.isVerified = true;
+    user.pendingEmail = null;
+    user.pendingEmailToken = null;
+    user.pendingEmailExpires = null;
+
+    return await this.userRepository.save(user);
   }
 
   async update(userId: string, updateUserDto: UpdateUserDto) {
@@ -494,12 +684,15 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    const isMatch = await bcrypt.compare(
-      updatePaaswordDto.currentPassword,
-      user.password,
-    );
-    if (!isMatch) {
-      throw new BadRequestException('Old password is incorrect');
+    if (user.password) {
+      const currentPassword = updatePaaswordDto.currentPassword ?? '';
+      if (!currentPassword) {
+        throw new BadRequestException('Current password is required');
+      }
+      const isMatch = await bcrypt.compare(currentPassword, user.password);
+      if (!isMatch) {
+        throw new BadRequestException('Old password is incorrect');
+      }
     }
 
     const hashedPassword = await bcrypt.hash(updatePaaswordDto.newPassword, 10);

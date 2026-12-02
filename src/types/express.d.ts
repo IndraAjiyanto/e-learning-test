@@ -5,8 +5,11 @@ declare global {
     interface UserPayload {
       id: string;
       username: string;
-      profile: string;
+      profile: string | null;
       email: string;
+      password?: string | null;
+      googleId?: string | null;
+      pendingEmail?: string | null;
       role: 'admin' | 'super_admin' | 'user';
       isVerified?: boolean;
     }

@@ -375,6 +375,36 @@ export class UsersController {
     return res.render('verify-email-success');
   }
 
+  @Get('verify-email-change')
+  async verifyEmailChange(
+    @Query('token') token: string,
+    @Res() res: Response,
+    @Req() req: Request,
+  ) {
+    const fallbackRedirect = req.user
+      ? req.user.role === 'user'
+        ? '/users/profile?tab=profile'
+        : '/users/profile'
+      : '/login';
+
+    try {
+      await this.usersService.verifyEmailChange(token);
+      flashToast(
+        req,
+        'Email Updated',
+        'Your new email address has been verified and updated.',
+      );
+      return res.redirect(fallbackRedirect);
+    } catch (error: unknown) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Email verification failed or token has expired.';
+      flashToastError(req, 'Email Verification Failed', msg);
+      return res.redirect(fallbackRedirect);
+    }
+  }
+
   // ============================================
   // PROTECTED ROUTES - Require Authentication
   // ============================================
@@ -651,10 +681,12 @@ export class UsersController {
 
   @Roles('user', 'admin', 'super_admin')
   @Get('profile/fragment/password')
-  passwordFragment(@Req() req: Request, @Res() res: Response) {
+  async passwordFragment(@Req() req: Request, @Res() res: Response) {
     if (!req.user) return res.send('');
+    const user = await this.usersService.findOne(req.user.id);
     return res.render('partials/components/ui/profile/change_password/index', {
-      user: req.user,
+      user,
+      hasPassword: Boolean(user.password),
       isTab: true,
       layout: false,
     });
@@ -729,12 +761,16 @@ export class UsersController {
 
   @Roles('user', 'admin', 'super_admin')
   @Get('profile/password')
-  editPassword(@Res() res: Response, @Req() req: Request) {
+  async editPassword(@Res() res: Response, @Req() req: Request) {
     // bareShell mematikan navbar dan footer publik di layouts/main.hbs. Tanpa ini
     // student yang membuka halaman ini langsung mendapat chrome landing di tengah
     // area login, sementara admin tetap memakai sidebar CMS-nya sendiri.
+    const user = req.user
+      ? await this.usersService.findOne(req.user.id)
+      : undefined;
     return res.render('user/user_profile/password', {
-      user: req.user,
+      user: user ?? req.user,
+      hasPassword: Boolean(user?.password),
       bareShell: true,
     });
   }
@@ -806,36 +842,56 @@ export class UsersController {
     @Req() req: Request,
     @Body() updateUserDto: UpdateUserDto,
   ) {
+    const profileRedirect =
+      req.user?.role === 'user'
+        ? '/users/profile?tab=profile'
+        : '/users/profile';
+    const isJsonRequest = Boolean(
+      req.headers['content-type']?.includes('application/json') ||
+      req.headers.accept?.includes('application/json'),
+    );
+
     try {
       if (req.user!.id == id) {
         // Status verifikasi hanya boleh diubah Super Admin lewat
         // PATCH /users/super_admin/:userId — bukan dari update profil sendiri.
         delete updateUserDto.isVerified;
-        await this.usersService.update(id, updateUserDto);
-        flashToast(
-          req,
-          'Account Updated',
-          'The changes to your account have been saved.',
+        const result = await this.usersService.updateSelfAccount(
+          id,
+          updateUserDto,
         );
-        res.redirect(
-          req.user?.role === 'user'
-            ? '/users/profile?tab=profile'
-            : '/users/profile',
-        );
+        if (result.emailVerificationSent && result.pendingEmail) {
+          flashToastInfo(
+            req,
+            'Verify New Email',
+            `A verification link has been sent to ${result.pendingEmail}. Your current email remains active until verified.`,
+          );
+        } else {
+          flashToast(
+            req,
+            'Account Updated',
+            'The changes to your account have been saved.',
+          );
+        }
+        return res.redirect(profileRedirect);
       } else {
+        if (isJsonRequest) {
+          return res
+            .status(HttpStatus.FORBIDDEN)
+            .json({ message: 'Failed to update user' });
+        }
         req.flash('error', 'Failed to update user');
+        return res.redirect(profileRedirect);
       }
     } catch (error: unknown) {
-      req.flash(
-        'error',
+      const msg =
         (error instanceof Error ? error.message : null) ||
-          'Failed to update user',
-      );
-      res.redirect(
-        req.user?.role === 'user'
-          ? '/users/profile?tab=profile'
-          : '/users/profile',
-      );
+        'Failed to update user';
+      if (isJsonRequest) {
+        return res.status(HttpStatus.BAD_REQUEST).json({ message: msg });
+      }
+      flashToastError(req, 'Failed to Update Account', msg);
+      return res.redirect(profileRedirect);
     }
   }
 
