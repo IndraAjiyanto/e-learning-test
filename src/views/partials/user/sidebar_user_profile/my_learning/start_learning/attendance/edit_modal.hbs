@@ -2,35 +2,34 @@
 <div
   x-show="showEditModal"
   id="attendance-edit-modal"
-  class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+  class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
 >
   <div
-    class="bg-white rounded-[12px] w-[615px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] relative"
-    style="padding: 64px 56px;"
+    class="relative max-h-[calc(100dvh-2rem)] w-full max-w-[615px] overflow-y-auto rounded-[12px] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:p-8 lg:px-14 lg:py-16"
   >
-    <div class="flex flex-col gap-[30px] items-start w-[503px]">
+    <div class="flex w-full flex-col items-start gap-6 sm:gap-[30px]">
 
       <!-- Attendance Status Field -->
       <div class="content-stretch flex flex-col gap-[10px] items-start relative shrink-0 w-full">
         <div class="content-stretch flex flex-col items-start relative shrink-0">
-          <p class="[word-break:break-word] font-inter font-medium h-[37px] leading-[normal] relative shrink-0 text-sm text-[#003060]">
+          <p class="[word-break:break-word] font-inter font-medium leading-[normal] relative shrink-0 text-sm text-[#003060]">
             {{default (t 'test.attendance.attendanceStatus') 'Attendance Status'}}
           </p>
         </div>
-        <div class="bg-white content-stretch flex items-center relative shrink-0 w-full" @click.outside="statusDropdownOpen = false">
+        <div class="relative w-full bg-white" @click.outside="statusDropdownOpen = false">
           <button
             type="button"
             @click="statusDropdownOpen = !statusDropdownOpen"
-            class="bg-white content-stretch shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] flex gap-[15px] h-[60px] items-center justify-between p-[10px] relative rounded-[12px] shrink-0 w-[503px] cursor-pointer"
+            class="flex h-[60px] w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-white p-[10px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]"
           >
             <p
-              class="[word-break:break-word] font-inter font-medium h-[27px] leading-[normal] relative shrink-0 text-lg text-left"
+              class="min-w-0 flex-1 truncate text-left font-inter text-base font-medium leading-[normal] sm:text-lg"
               :class="editStatus ? 'text-[#003060]' : 'text-[rgba(0,0,0,0.5)]'"
               x-text="editStatus ? statusLabels[editStatus] : '{{default (t 'test.attendance.selectStatus') 'Select attendance status'}}'"
             ></p>
             <div class="flex items-center justify-center relative shrink-0">
               <div class="-scale-y-100 flex-none transition-transform duration-200" :class="statusDropdownOpen ? 'rotate-180' : ''">
-                <div class="relative size-[35px]">
+                <div class="relative size-7 sm:size-[35px]">
                   <img alt="" class="absolute block inset-0 max-w-none size-full" src="/public/image/user_profile/arrow-down.svg" />
                 </div>
               </div>
@@ -41,14 +40,14 @@
           <div
             x-show="statusDropdownOpen"
             x-transition
-            class="absolute mt-[70px] bg-white rounded-[12px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] w-[503px] py-[10px] z-10"
+            class="absolute left-0 top-full z-10 mt-2 w-full rounded-[12px] bg-white py-[10px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]"
             style="display: none;"
           >
             <template x-for="key in Object.keys(statusLabels)" :key="key">
               <button
                 type="button"
                 @click="editStatus = key; statusDropdownOpen = false"
-                class="w-full text-left px-[20px] py-[10px] font-inter font-medium text-lg cursor-pointer hover:bg-[#F3F4F6]"
+                class="w-full cursor-pointer px-5 py-[10px] text-left font-inter text-base font-medium hover:bg-[#F3F4F6] sm:text-lg"
                 :class="editStatus === key ? 'text-[#003060]' : 'text-black'"
                 x-text="statusLabels[key]"
               ></button>
@@ -60,7 +59,7 @@
       <!-- Notes Field -->
       <div class="content-stretch flex flex-col gap-[10px] items-start relative shrink-0 w-full">
         <div class="content-stretch flex flex-col items-start relative shrink-0">
-          <p class="[word-break:break-word] font-inter font-medium h-[37px] leading-[normal] relative shrink-0 text-sm text-[#003060]">
+          <p class="[word-break:break-word] font-inter font-medium leading-[normal] relative shrink-0 text-sm text-[#003060]">
             {{default (t 'test.attendance.notes') 'Notes'}}
           </p>
         </div>
@@ -69,16 +68,16 @@
             x-model="editNotes"
             placeholder="{{default (t 'test.attendance.placeholderNotes') 'Enter attendance notes...'}}"
             rows="2"
-            class="bg-white content-stretch shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] flex items-start p-[10px] relative rounded-[12px] shrink-0 w-[503px] font-inter font-medium leading-[normal] text-lg text-[#003060] placeholder:text-[rgba(0,0,0,0.5)] resize-none focus:outline-none"
+            class="w-full resize-none rounded-[12px] bg-white p-[10px] font-inter text-base font-medium leading-[normal] text-[#003060] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] placeholder:text-[rgba(0,0,0,0.5)] focus:outline-none sm:text-lg"
           ></textarea>
         </div>
       </div>
 
       <!-- Buttons -->
-      <div class="content-stretch cursor-pointer flex gap-[15px] items-center justify-center relative shrink-0">
+      <div class="flex w-full flex-col-reverse items-center justify-center gap-3 sm:flex-row sm:gap-[15px]">
         <button
           @click="showEditModal = false"
-          class="border border-[#003060] border-solid content-stretch flex h-[45px] items-center justify-center p-[10px] relative rounded-[6px] hover:shadow-sm transition-shadow shrink-0 w-[244px] bg-white"
+          class="flex h-[45px] w-full items-center justify-center rounded-[6px] border border-solid border-[#003060] bg-white p-[10px] transition-shadow hover:shadow-sm sm:flex-1"
         >
           <span class="font-inter font-medium leading-[normal] text-sm text-black">{{default (t 'test.attendance.cancel') 'Cancel'}}</span>
         </button>
@@ -86,7 +85,7 @@
           @click="saveAttendance()"
           :disabled="!editStatus"
           :class="!editStatus ? 'opacity-50 cursor-not-allowed' : ''"
-          class="bg-[#003060] border border-[#003060] border-solid content-stretch hover:shadow-sm transition-shadow flex h-[45px] items-center justify-center p-[10px] relative rounded-[6px] shrink-0 w-[244px]"
+          class="flex h-[45px] w-full items-center justify-center rounded-[6px] border border-solid border-[#003060] bg-[#003060] p-[10px] transition-shadow hover:shadow-sm sm:flex-1"
         >
           <span class="font-inter font-medium leading-[normal] text-sm text-white">{{default (t 'test.attendance.saveAttendance') 'Save'}}</span>
         </button>
@@ -96,8 +95,9 @@
 
     <!-- Close Button -->
     <button
+      type="button"
       @click="showEditModal = false"
-      class="absolute block cursor-pointer right-[29px] top-[29px] size-[35px]"
+      class="absolute right-3 top-3 block size-8 cursor-pointer sm:right-5 sm:top-5 sm:size-[35px]"
     >
       <img alt="Close" class="absolute block inset-0 max-w-none size-full" src="/public/image/user_profile/close.svg" />
     </button>
