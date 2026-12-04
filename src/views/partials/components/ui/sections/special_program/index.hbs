@@ -27,6 +27,9 @@
                   image=this.image
                   icon=(default this.icon "fa-solid fa-graduation-cap")
                   title=this.name
+                  checkPaid=this.checkPaid
+                  price=this.price
+                  promo=this.promo
                   description=(default (getByLang this.description ../lang) (default (t 'test.special_program.program.defaultCardDesc') "A structured journey from fundamentals to workplace readiness and long-term career opportunities."))
                   tag1=(ternary this.method this.method (ternary ../isJapan (default (t 'test.special_program.program.language') "Language") (default (t 'test.special_program.program.practical') "Practical")))
                   tag2=(ternary (hasScheduleAndLocation this) (ternary (or (eq this.checkPaid false) this.day) (concat (default this.day 1) " " (default (t 'test.special_program.program.day') "Day")) (concat (default this.month 1) " " (default (t 'test.special_program.program.month') "Month"))) "")

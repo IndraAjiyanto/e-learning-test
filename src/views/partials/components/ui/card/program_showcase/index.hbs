@@ -24,6 +24,9 @@
   - tags          : array of strings
   - quota         : number (Kapasitas kuota program)
   - enrolledCount : number (Jumlah peserta yang sudah terdaftar)
+  - checkPaid     : boolean (true bila program berbayar)
+  - price         : number (Harga normal program)
+  - promo         : number (Harga promo program, jika ada)
   - description   : string (Deskripsi program)
   - href          : string (URL tujuan)
 --}}
@@ -125,6 +128,41 @@
           {{/each}}
         {{/if}}
       </div>
+
+      {{#if (eq checkPaid true)}}
+        {{#if (or (and (isNumber promo) (gt promo 0)) (and (isNumber price) (gt price 0)))}}
+          <div class="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCEBFA] bg-gradient-to-r from-[#F0F7FC] to-white px-3.5 py-3">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-[#003060] shadow-sm">
+                <i class="fa-solid fa-tag text-sm"></i>
+              </span>
+              <div class="min-w-0">
+                <p class="font-inter text-[10px] font-semibold uppercase tracking-[0.08em] text-[#6B7280]">{{t 'test.categoryPaidProgram.program.priceLabel'}}</p>
+                <p class="font-inter text-base font-bold leading-6 text-[#003060]">
+                  {{#if (and (isNumber promo) (gt promo 0))}}
+                    {{formatRupiah promo}}
+                  {{else}}
+                    {{formatRupiah price}}
+                  {{/if}}
+                </p>
+              </div>
+            </div>
+            {{#if (and (isNumber price) (isNumber promo) (gt price promo) (gt promo 0))}}
+              <div class="flex shrink-0 flex-col items-end gap-1">
+                <span class="font-inter text-xs text-[#9CA3AF] line-through">{{formatRupiah price}}</span>
+                <span class="rounded-full bg-[#D1FAE5] px-2 py-0.5 font-inter text-[10px] font-bold uppercase tracking-wide text-[#047857]">{{t 'test.categoryPaidProgram.program.promo'}}</span>
+              </div>
+            {{/if}}
+          </div>
+        {{/if}}
+      {{else}}
+        <div class="flex w-full items-center gap-2.5 rounded-xl border border-[#DCEBFA] bg-gradient-to-r from-[#F0F7FC] to-white px-3.5 py-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-[#003060] shadow-sm">
+            <i class="fa-solid fa-gift text-sm"></i>
+          </span>
+          <p class="font-inter text-base font-bold leading-6 text-[#003060]">{{default (t 'test.categoryFreeProgram.program.free') 'Free'}}</p>
+        </div>
+      {{/if}}
 
       {{!-- Description text (Inter 400 14px leading 170% text-[#6B7280]) --}}
       <p class="font-inter text-[14px] leading-[170%] text-[#6B7280] line-clamp-3">
