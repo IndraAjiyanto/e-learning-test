@@ -14,6 +14,7 @@ import { VoucherService } from '../voucher/voucher.service';
 import { InvoiceService } from '../invoice/invoice.service';
 import { PaymentsService } from './payments.service';
 import { InstallmentPaymentService } from '../installment_payment/installment-payment.service';
+import { NotificationService } from '../common/notification/notification.service';
 
 describe('PaymentsService', () => {
   let service: PaymentsService;
@@ -67,6 +68,7 @@ describe('PaymentsService', () => {
         { provide: VoucherService, useValue: {} },
         { provide: InvoiceService, useValue: invoiceService },
         { provide: InstallmentPaymentService, useValue: installmentService },
+        { provide: NotificationService, useValue: {} },
       ],
     }).compile();
 
@@ -200,6 +202,42 @@ describe('PaymentsService', () => {
       expect(result[0].monthly[1].canPay).toBe(true);
       expect(result[0].monthly[2].status).toBe('upcoming');
       expect(result[0].monthly[2].canPay).toBe(false);
+    });
+
+    it('returns the saved Xendit URL for a pending monthly invoice', async () => {
+      paymentRepo.find.mockResolvedValue([
+        {
+          id: 'p1',
+          process: 'approved',
+          dpPaidAt: new Date('2030-01-01'),
+          createdAt: new Date('2030-01-01'),
+          installment: {
+            downPayment: 1000000,
+            price: [500000],
+            month: 1,
+          },
+          course: { id: 'c1', name: 'UI/UX', category: { name: 'Design' } },
+          invoice: {},
+        },
+      ]);
+      installmentService.findByPaymentIds.mockResolvedValue([
+        {
+          payment: { id: 'p1' },
+          month: 1,
+          amount: 500000,
+          status: 'process',
+          xendit_invoice_id: 'xi1',
+          xendit_invoice_url: 'https://checkout.xendit.co/invoice-1',
+        },
+      ]);
+      jest.spyOn(service, 'reconcileUserPayments').mockResolvedValue(undefined);
+
+      const result = await service.getUserInstallmentDetail('u1');
+
+      expect(result[0].monthly[0]).toMatchObject({
+        status: 'process',
+        xenditInvoiceUrl: 'https://checkout.xendit.co/invoice-1',
+      });
     });
 
     it('does not treat snapshot rows without proof as under review', async () => {
