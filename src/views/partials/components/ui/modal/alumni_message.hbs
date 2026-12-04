@@ -1,0 +1,49 @@
+<template x-teleport="body">
+  <div
+    x-show="showFullMessage"
+    x-transition.opacity
+    @click.self.stop="showFullMessage = false"
+    @keydown.escape.window="showFullMessage = false"
+    class="fixed inset-0 z-[120] flex items-center justify-center bg-[#0B1F3B]/60 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Alumni message"
+    x-cloak
+  >
+    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-8" @click.stop>
+      <div class="mb-5 flex items-start justify-between gap-4">
+        <div class="flex min-w-0 items-center gap-4">
+          <img
+            {{#if isDesktop}}:src="{{{profileExpr}}}" :alt="{{{nameExpr}}}"{{else}}src="{{default profile '/public/image/orang.png'}}" alt="{{name}}"{{/if}}
+            class="size-14 shrink-0 rounded-full object-cover"
+            onerror="this.onerror=null; this.src='/public/image/orang.png';"
+          />
+          <div class="min-w-0">
+            <h2
+              class="truncate text-lg font-bold text-[#0F172A]"
+              {{#if isDesktop}}x-text="{{{nameExpr}}}"{{/if}}
+            >{{#unless isDesktop}}{{name}}{{/unless}}</h2>
+            <p
+              class="mt-1 truncate text-sm text-[#475569]"
+              {{#if isDesktop}}x-text="{{{positionExpr}}}"{{/if}}
+            >{{#unless isDesktop}}{{position}}{{/unless}}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          @click.stop="showFullMessage = false"
+          class="flex size-9 shrink-0 items-center justify-center rounded-full text-[#475569] transition hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
+          aria-label="Close alumni message"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" class="size-5">
+            <path d="m5 5 10 10M15 5 5 15" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <p
+        class="whitespace-pre-line break-words text-sm leading-relaxed text-[#0F172A]"
+        {{#if isDesktop}}x-text="{{{messageExpr}}}"{{/if}}
+      >{{#unless isDesktop}}{{message}}{{/unless}}</p>
+    </div>
+  </div>
+</template>

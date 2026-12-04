@@ -25,15 +25,24 @@
             <!-- 1. DATA ASLI DARI DATABASE BE TAMPIL DI SINI  -->
             <!-- ============================================= -->
             {{#each alumni}}
-            <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+            <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                  style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
               
               <!-- Bagian Atas -->
               <div>
                 <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                   {{getByLang pesan ../lang}}
                 </p>
+                <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                  Read more
+                </button>
+                {{> components/ui/modal/alumni_message
+                  profile=profile
+                  name=(getByLang name ../lang)
+                  position=(getByLang posisi_sekarang ../lang)
+                  message=(getByLang pesan ../lang)
+                }}
               </div>
               <!-- Bagian Bawah -->
               <div>
@@ -57,13 +66,22 @@
            
              <!-- 2. JIKA DATABASE KOSONG, MUNCUL 5 DUMMY INI   -->
              <!-- Dummy 1 -->
-             <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+             <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                   style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
                <div>
                  <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                 <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                 <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                    This bootcamp gave me more than just knowledge; I built a strong professional network. Collaborating with fellow participants on projects simulated the real-world dynamics of teamwork in the industry.
                  </p>
+                 <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                   Read more
+                 </button>
+                 {{> components/ui/modal/alumni_message
+                   profile='https://ui-avatars.com/api/?name=John+Calvin&background=0B1F3B&color=fff'
+                   name='John Calvin Sukarman'
+                   position='Backend Developer at PT. Wiratek Solusi Asia'
+                   message="This bootcamp gave me more than just knowledge; I built a strong professional network. Collaborating with fellow participants on projects simulated the real-world dynamics of teamwork in the industry."
+                 }}
                </div>
                <div>
                  <hr class="w-full border-gray-200 mb-5 mt-4" />
@@ -77,13 +95,22 @@
                </div>
              </div>
              <!-- Dummy 2 -->
-             <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+             <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                   style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
                <div>
                  <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                 <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                 <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                    Continue to foster a culture of mentorship that is humble yet critical. Mentors who can position themselves as learning partners are this bootcamp's greatest asset.
                  </p>
+                 <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                   Read more
+                 </button>
+                 {{> components/ui/modal/alumni_message
+                   profile='https://ui-avatars.com/api/?name=Aqmal+Mistahul&background=0B1F3B&color=fff'
+                   name='Aqmal Mistahul Husna'
+                   position='Quality Assurance (QA)'
+                   message="Continue to foster a culture of mentorship that is humble yet critical. Mentors who can position themselves as learning partners are this bootcamp's greatest asset."
+                 }}
                </div>
                <div>
                  <hr class="w-full border-gray-200 mb-5 mt-4" />
@@ -97,13 +124,22 @@
                </div>
              </div>
              <!-- Dummy 3 -->
-             <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+             <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                   style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
                <div>
                  <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                 <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                 <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                    This bootcamp completely changed the way I understand JavaScript and React. The curriculum is well-structured, covering everything from the basics to advanced topics. What I liked most was the final project.
                  </p>
+                 <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                   Read more
+                 </button>
+                 {{> components/ui/modal/alumni_message
+                   profile='https://ui-avatars.com/api/?name=Saeful+Haq&background=0B1F3B&color=fff'
+                   name='Saeful Haq Faruqi'
+                   position='Frontend Developer at PT. Bank SMBC (BTPN)'
+                   message="This bootcamp completely changed the way I understand JavaScript and React. The curriculum is well-structured, covering everything from the basics to advanced topics. What I liked most was the final project."
+                 }}
                </div>
                <div>
                  <hr class="w-full border-gray-200 mb-5 mt-4" />
@@ -117,13 +153,22 @@
                </div>
              </div>
              <!-- Dummy 4 -->
-             <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+             <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                   style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
                <div>
                  <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                 <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                 <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                    The curriculum is very updated with current tech stacks. It really helped me transition smoothly from an academic environment into a fast-paced tech company.
                  </p>
+                 <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                   Read more
+                 </button>
+                 {{> components/ui/modal/alumni_message
+                   profile='https://ui-avatars.com/api/?name=Jane+Doe&background=0B1F3B&color=fff'
+                   name='Jane Doe'
+                   position='Fullstack Developer at Tech Startup'
+                   message="The curriculum is very updated with current tech stacks. It really helped me transition smoothly from an academic environment into a fast-paced tech company."
+                 }}
                </div>
                <div>
                  <hr class="w-full border-gray-200 mb-5 mt-4" />
@@ -137,13 +182,22 @@
                </div>
              </div>
              <!-- Dummy 5 -->
-             <div class='snap-center flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1' 
+             <div x-data="{ showFullMessage: false }" class='snap-center relative overflow-hidden flex-shrink-0 flex flex-col justify-between text-left px-8 py-8 transition-transform duration-300 hover:-translate-y-1'
                   style='width: 360px; height: 420px; border-radius: 12px; background: linear-gradient(180deg, #FFFFFF 0%, #E3F2F9 100%); border: 1px solid #E5E7EB; box-shadow: 0px 4px 15px rgba(0,0,0,0.05);'>
                <div>
                  <div style="color: #0B1F3B; font-size: 50px; line-height: 0.8; font-family: serif; margin-bottom: 16px;">❝</div>
-                 <p class='text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
+                 <p class='line-clamp-5 text-[14px] md:text-[15px]' style="color: #4B5563; font-family: 'Inter', sans-serif; line-height: 1.8;">
                    I gained not only coding skills but also the confidence to tackle large-scale projects. The mentors guided me step-by-step through every challenge.
                  </p>
+                 <button type="button" @click.stop="showFullMessage = true" class="relative z-40 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline">
+                   Read more
+                 </button>
+                 {{> components/ui/modal/alumni_message
+                   profile='https://ui-avatars.com/api/?name=Budi+Santoso&background=0B1F3B&color=fff'
+                   name='Budi Santoso'
+                   position='Software Engineer at Tokopedia'
+                   message="I gained not only coding skills but also the confidence to tackle large-scale projects. The mentors guided me step-by-step through every challenge."
+                 }}
                </div>
                <div>
                  <hr class="w-full border-gray-200 mb-5 mt-4" />

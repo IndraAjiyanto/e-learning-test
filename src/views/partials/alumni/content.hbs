@@ -4,7 +4,19 @@
     <template x-for="alumni in alumniItems" :key="alumni.id">
       
       <!-- Unified Responsive Card -->
-      <div class="flex flex-col relative w-full p-5 bg-[#E0F1F9]/50 rounded-[12px] shadow-[0px_0px_8px_rgba(0,0,0,0.5)] backdrop-blur-[3.3px] transition-all duration-300 hover:-translate-y-2 lg:min-h-[506px] lg:p-[29px_26px]">
+      <div x-data="{
+        getBadgeBackground(categoryName) {
+          const colorMap = {
+            'Bootcamp': 'bg-[#DBEAFE]',
+            'Short Class': 'bg-[#DCFCE7]',
+            'In House Training': 'bg-[#FCE7F3]',
+            'Internship': 'bg-[#E0E7FF]',
+            'Free Program': 'bg-[#FEF3C7]',
+            'Special Program': 'bg-[#E0F2FE]'
+          };
+          return colorMap[categoryName] || 'bg-[#F1F5F9]';
+        }
+      }" class="flex flex-col relative w-full p-5 bg-[#E0F1F9]/50 rounded-[12px] shadow-[0px_0px_8px_rgba(0,0,0,0.5)] backdrop-blur-[3.3px] transition-all duration-300 hover:-translate-y-2 lg:min-h-[506px] lg:p-[29px_26px]">
         
         <!-- Kontainer Utama (Profil & Kutipan) -->
         <div class="flex flex-col w-full gap-4 lg:gap-[30px]">
@@ -38,8 +50,8 @@
 
         <!-- Wrapper Badge Program (Bawah) -->
         <div class="flex flex-row items-center justify-center w-full mt-6 lg:mt-auto">
-          <div class="flex flex-row items-center justify-center h-[26px] gap-[10px] px-3.5 bg-[#F1EDFD] rounded-[6px] lg:px-[15px]">
-            <span class="max-w-full font-sans font-normal text-xs leading-none text-[#4F2CD7] truncate lg:text-[15px] lg:leading-[20px]" x-text="(alumni.kelas?.kategori?.nama_kategori || alumni.course?.category?.nama_kategori ? (alumni.kelas?.kategori?.nama_kategori || alumni.course?.category?.nama_kategori) + ': ' : '') + getKelasName(alumni)"></span>
+          <div class="flex flex-row items-center justify-center h-[26px] gap-[10px] px-3.5 rounded-[6px] lg:px-[15px]" :class="getBadgeBackground(alumni.kelas?.kategori?.nama_kategori || alumni.course?.category?.name || alumni.course?.category?.nama_kategori)">
+            <span class="max-w-full font-sans font-normal text-xs leading-none text-black truncate lg:text-[15px] lg:leading-[20px]" x-text="((alumni.kelas?.kategori?.nama_kategori || alumni.course?.category?.name || alumni.course?.category?.nama_kategori) ? (alumni.kelas?.kategori?.nama_kategori || alumni.course?.category?.name || alumni.course?.category?.nama_kategori) + ': ' : '') + getKelasName(alumni)"></span>
           </div>
         </div>
 
