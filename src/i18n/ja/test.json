@@ -464,6 +464,8 @@
     "allClassType": "すべてのプログラム",
     "allClassesShort": "すべてのプログラム",
     "searchClassTypePlaceholder": "プログラムを検索中...",
+    "typeLabel": "タイプ",
+    "allTypes": "すべてのタイプ",
     "totalAvailable": "利用可能な総作品数:",
     "projectUnit": "プロジェクト",
     "projectAvailable": "利用可能なプロジェクト",
@@ -2419,6 +2421,8 @@
       "day": "日",
       "month": "ヶ月",
       "quota": "定員",
+      "priceLabel": "受講料",
+      "promo": "割引",
       "fallbackCard1Title": "日本プログラム",
       "fallbackCard1Desc": "語学の基礎から職場の即戦力、そして長期的なキャリアの機会までを網羅した体系的なコース。",
       "fallbackCard2Title": "日本語トレーニング",
@@ -2466,7 +2470,9 @@
       "description": "卒業生がグローバル業界の主要なエンジニアリング職へと転身した軌跡をご覧ください。",
       "footer": "他にも、卒業生による感動的なストーリーが数多くあります。",
       "allStories": "卒業生ストーリーをすべて見る",
-      "badge": "卒業生の声"
+      "badge": "卒業生の声",
+      "emptyTitle": "卒業生はまだいません",
+      "emptyDescription": "このプログラムカテゴリの卒業生の紹介は、登録後にこちらに表示されます。"
     },
     "gallery": {
       "badge": "アカデミーの活動",

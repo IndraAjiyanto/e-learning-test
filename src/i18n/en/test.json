@@ -470,6 +470,8 @@
     "allClassType": "All Program",
     "allClassesShort": "All Program",
     "searchClassTypePlaceholder": "Search program...",
+    "typeLabel": "Type",
+    "allTypes": "All Types",
     "totalAvailable": "Total Projects Available:",
     "projectUnit": "Projects",
     "projectAvailable": "Projects Available",
@@ -2434,6 +2436,8 @@
       "day": "Day",
       "month": "Month",
       "quota": "Quota",
+      "priceLabel": "Program price",
+      "promo": "Sale",
       "fallbackCard1Title": "Japan Program",
       "fallbackCard1Desc": "A structured journey from language fundamentals to workplace readiness and long-term career opportunities.",
       "fallbackCard2Title": "Japanese Language Training",
@@ -2481,7 +2485,9 @@
       "description": "Discover how our graduates transitioned into major engineering roles across the global industry.",
       "footer": "And many more inspiring stories from our alumni",
       "allStories": "See all alumni stories",
-      "badge": "Alumni Success"
+      "badge": "Alumni Success",
+      "emptyTitle": "No Alumni Yet",
+      "emptyDescription": "Alumni stories for this program category will appear here once they are available."
     },
     "gallery": {
       "badge": "Academy in Action",

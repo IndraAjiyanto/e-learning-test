@@ -15,7 +15,7 @@
             </div>
             <div class='space-y-2'>
               <template
-                x-if="selectedKategori === '' && selectedJenisKelas === ''"
+                x-if="selectedKategori === '' && selectedJenisKelas === '' && selectedRole === ''"
               >
                 <div
                   class='text-xs text-gray-500 text-center py-2 bg-white rounded border border-gray-200'
@@ -38,6 +38,12 @@
                 >
                   <span x-text='selectedJenisKelas'></span>
                 </span>
+              </template>
+              <template x-if="selectedRole !== ''">
+                <span
+                  class='block px-3 py-1 text-xs rounded-full bg-gray-100 text-gray-700 font-medium border capitalize'
+                  x-text='selectedRole'
+                ></span>
               </template>
             </div>
           </div>
@@ -243,6 +249,70 @@
                   </div>
                 </div>
               </template>
+            </div>
+          </div>
+
+          <!-- Type Filter -->
+          <div class='mb-5'>
+            <h3 class='text-sm font-semibold text-gray-900 mb-2 flex items-center font-inter'>
+              {{t "test.portfolio.typeLabel"}}
+            </h3>
+            <div
+              class='relative'
+              x-data='{ typeOpen: false }'
+              @click.outside='typeOpen = false'
+              @keydown.escape.window='typeOpen = false'
+            >
+              <div
+                role='combobox'
+                tabindex='0'
+                aria-haspopup='listbox'
+                :aria-expanded='typeOpen'
+                @click='typeOpen = !typeOpen'
+                @keydown.enter.prevent='typeOpen = !typeOpen'
+                @keydown.space.prevent='typeOpen = !typeOpen'
+                class='w-full flex items-center justify-between px-3.5 py-2.5 bg-white text-xs font-medium text-gray-700 rounded-lg border border-gray-300 transition-all cursor-pointer outline-none focus:border-[#003060] focus:ring-1 focus:ring-[#003060]'
+              >
+                <span class='truncate text-left' x-text="selectedRole ? (selectedRole.charAt(0).toUpperCase() + selectedRole.slice(1)) : '{{t "test.portfolio.allTypes"}}'"></span>
+                <i class='fas fa-chevron-down text-xs text-gray-400 transition-transform duration-200 shrink-0 ml-2' :class="typeOpen && 'rotate-180'"></i>
+              </div>
+              <div
+                x-cloak
+                x-show='typeOpen'
+                x-transition.opacity.duration.150ms
+                class='absolute left-0 z-50 mt-1.5 w-full min-w-[220px] max-h-64 overflow-hidden flex flex-col rounded-xl border border-gray-200 bg-white shadow-lg'
+                role='listbox'
+                aria-label='{{t "test.portfolio.typeLabel"}}'
+              >
+                <div class='overflow-y-auto p-1.5 max-h-48 space-y-0.5'>
+                  <div
+                    role='option'
+                    tabindex='0'
+                    :aria-selected="!selectedRole"
+                    @click="typeOpen = false; selectRole('')"
+                    @keydown.enter.prevent="typeOpen = false; selectRole('')"
+                    class='flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs transition'
+                    :class="!selectedRole ? 'bg-[#003060] text-white font-medium' : 'text-gray-700 hover:bg-gray-50'"
+                  >
+                    <span>{{t "test.portfolio.allTypes"}}</span>
+                    <i class='fas fa-check text-xs' x-show='!selectedRole'></i>
+                  </div>
+                  <template x-for='type in allRoles' :key='type'>
+                    <div
+                      role='option'
+                      tabindex='0'
+                      :aria-selected='selectedRole === type'
+                      @click="typeOpen = false; selectRole(type)"
+                      @keydown.enter.prevent="typeOpen = false; selectRole(type)"
+                      class='flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs transition'
+                      :class="selectedRole === type ? 'bg-[#003060] text-white font-medium' : 'text-gray-700 hover:bg-gray-50'"
+                    >
+                      <span class='capitalize' x-text='type'></span>
+                      <i class='fas fa-check text-xs' x-show='selectedRole === type'></i>
+                    </div>
+                  </template>
+                </div>
+              </div>
             </div>
           </div>
 

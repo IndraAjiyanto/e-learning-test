@@ -72,10 +72,12 @@
 </script>
 <div 
   class="px-4 py-4 sm:px-8 sm:py-6"
+  data-portfolio-type-options="{{json portfolioTypeOptions}}"
   x-data="{
     searchQuery: '',
     categoryFilter: 'all',
     classTypeFilter: 'all',
+    roleFilter: 'all',
     sortBy: 'newest',
     categoryOpen: false,
     classTypeOpen: false,
@@ -85,19 +87,27 @@
     showDetail: false,
     selectedPortfolio: null,
     portfolios: [],
+    portfolioTypeOptions: [],
     get categoryOptions() {
       return [...new Set((this.portfolios || []).map(p => p.category).filter(Boolean))].sort();
     },
     get classTypeOptions() {
       return [...new Set((this.portfolios || []).map(p => p.classType).filter(Boolean))].sort();
     },
+    get roleOptions() {
+      return [...new Set([
+        ...(this.portfolioTypeOptions || []),
+        ...(this.portfolios || []).map(p => p.role),
+      ].filter(type => typeof type === 'string' && type))].sort();
+    },
     filteredPortfolios() {
       if (!this.portfolios) return [];
       return this.portfolios.filter(item => {
         const matchCategory = this.categoryFilter === 'all' || this.categoryFilter === item.category;
         const matchClassType = this.classTypeFilter === 'all' || this.classTypeFilter === item.classType;
+        const matchRole = this.roleFilter === 'all' || this.roleFilter === item.role;
         const matchSearch = item.title.toLowerCase().includes(this.searchQuery.toLowerCase()) || item.description.toLowerCase().includes(this.searchQuery.toLowerCase());
-        return matchCategory && matchClassType && matchSearch;
+        return matchCategory && matchClassType && matchRole && matchSearch;
       });
     },
     mapPortfolioItem(p) {
@@ -123,6 +133,9 @@
           : (p.course && p.course.category && p.course.category.name)
             ? p.course.category.name
             : 'Class',
+        role: p.course && p.course.courseType && p.course.courseType.type
+          ? p.course.courseType.type
+          : '',
         category: (p.course && p.course.category && p.course.category.name)
           ? p.course.category.name
           : (p.course && p.course.title)
@@ -177,12 +190,14 @@
       this.searchQuery = '';
       this.categoryFilter = 'all';
       this.classTypeFilter = 'all';
+      this.roleFilter = 'all';
       this.sortBy = 'newest';
     },
     askDeletePortfolio(item) {
       this.deleteTarget = item;
     }
   }"
+  x-init="portfolioTypeOptions = JSON.parse($el.dataset.portfolioTypeOptions || '[]')"
 >
   <!-- LIST PORTOFOLIO VIEW -->
   <div x-show="!showDetail" class="flex flex-col gap-7">
@@ -225,15 +240,16 @@
           <button type="button" @click="resetFilters()" class="font-inter font-medium text-xs text-[#0369A1] hover:underline cursor-pointer flex items-center gap-1"><i class="fa-solid fa-rotate-left"></i> {{t "test.myPortfolio.resetFilters"}}</button>
         </div>
 
-        <div x-show="categoryFilter === 'all' && classTypeFilter === 'all'" class="bg-[#F4F7FC] rounded-lg px-3 py-2 text-center font-inter text-xs text-[#94A3B8]">{{t "test.myPortfolio.noFilters"}}</div>
-        <div x-show="!(categoryFilter === 'all' && classTypeFilter === 'all')" class="flex flex-wrap gap-2">
+        <div x-show="categoryFilter === 'all' && classTypeFilter === 'all' && roleFilter === 'all'" class="bg-[#F4F7FC] rounded-lg px-3 py-2 text-center font-inter text-xs text-[#94A3B8]">{{t "test.myPortfolio.noFilters"}}</div>
+        <div x-show="!(categoryFilter === 'all' && classTypeFilter === 'all' && roleFilter === 'all')" class="flex flex-wrap gap-2">
           <span x-show="categoryFilter !== 'all'" class="inline-flex items-center bg-[#E0F2F9] text-[#0369A1] font-inter text-xs px-2.5 py-1 rounded-full" x-text="categoryFilter"></span>
           <span x-show="classTypeFilter !== 'all'" class="inline-flex items-center bg-[#E0F2F9] text-[#0369A1] font-inter text-xs px-2.5 py-1 rounded-full" x-text="classTypeFilter"></span>
+          <span x-show="roleFilter !== 'all'" class="inline-flex items-center bg-[#E0F2F9] text-[#0369A1] font-inter text-xs px-2.5 py-1 rounded-full capitalize" x-text="roleFilter"></span>
         </div>
 
         <!-- Category (Search List) -->
         <div class="space-y-2">
-          <label class="font-inter font-semibold text-xs text-[#003060] flex items-center gap-1.5"><i class="fa-solid fa-tag"></i> {{t "test.myPortfolio.categoryTittle"}}</label>
+          <label class="font-inter font-semibold text-xs text-[#003060] flex items-center gap-1.5"> {{t "test.myPortfolio.categoryTittle"}}</label>
           
           <div
             class="relative"
@@ -318,7 +334,7 @@
 
         <!-- Class Type (Search List) -->
         <div class="space-y-2">
-          <label class="font-inter font-semibold text-xs text-[#003060] flex items-center gap-1.5"><i class="fa-solid fa-layer-group"></i> {{t "test.myPortfolio.programTypeTittle"}}</label>
+          <label class="font-inter font-semibold text-xs text-[#003060] flex items-center gap-1.5"> {{t "test.myPortfolio.programTypeTittle"}}</label>
           
           <div
             class="relative"
@@ -396,6 +412,70 @@
                 >
                   {{default (t 'test.home.programSection.noTypesFound') 'Tidak ada data ditemukan'}}
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Course Type -->
+        <div class="space-y-2">
+          <label class="font-inter font-semibold text-xs text-[#003060] flex items-center gap-1.5">
+            {{t "test.portfolio.typeLabel"}}
+          </label>
+          <div
+            class="relative"
+            x-data="{ typeOpen: false }"
+            @click.outside="typeOpen = false"
+            @keydown.escape.window="typeOpen = false"
+          >
+            <div
+              role="combobox"
+              tabindex="0"
+              aria-haspopup="listbox"
+              :aria-expanded="typeOpen"
+              @click="typeOpen = !typeOpen"
+              @keydown.enter.prevent="typeOpen = !typeOpen"
+              @keydown.space.prevent="typeOpen = !typeOpen"
+              class="w-full h-11 flex items-center justify-between px-3.5 bg-white text-sm font-medium text-gray-700 rounded-lg border border-[#d4d4d4] transition-all cursor-pointer outline-none focus:border-[#003060] focus:ring-2 focus:ring-[#003060]/20 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]"
+            >
+              <span class="truncate text-left text-sm" x-text="roleFilter === 'all' ? '{{t "test.portfolio.allTypes"}}' : roleFilter"></span>
+              <i class="fas fa-chevron-down text-xs text-gray-400 transition-transform duration-200 shrink-0 ml-2" :class="typeOpen && 'rotate-180'"></i>
+            </div>
+            <div
+              x-cloak
+              x-show="typeOpen"
+              x-transition.opacity.duration.150ms
+              class="absolute left-0 z-50 mt-1.5 w-full min-w-[220px] max-h-64 overflow-hidden flex flex-col rounded-xl border border-[#E5E7EB] bg-white shadow-lg"
+              role="listbox"
+              aria-label="{{t "test.portfolio.typeLabel"}}"
+            >
+              <div class="overflow-y-auto p-1.5 max-h-48 space-y-0.5">
+                <div
+                  role="option"
+                  tabindex="0"
+                  :aria-selected="roleFilter === 'all'"
+                  @click="roleFilter = 'all'; typeOpen = false"
+                  @keydown.enter.prevent="roleFilter = 'all'; typeOpen = false"
+                  class="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs transition"
+                  :class="roleFilter === 'all' ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+                >
+                  <span>{{t "test.portfolio.allTypes"}}</span>
+                  <i class="fas fa-check text-xs" x-show="roleFilter === 'all'"></i>
+                </div>
+                <template x-for="type in roleOptions" :key="type">
+                  <div
+                    role="option"
+                    tabindex="0"
+                    :aria-selected="roleFilter === type"
+                    @click="roleFilter = type; typeOpen = false"
+                    @keydown.enter.prevent="roleFilter = type; typeOpen = false"
+                    class="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left font-inter text-xs transition"
+                    :class="roleFilter === type ? 'bg-[#003060] text-white font-medium' : 'text-[#374151] hover:bg-slate-50'"
+                  >
+                    <span class="capitalize" x-text="type"></span>
+                    <i class="fas fa-check text-xs" x-show="roleFilter === type"></i>
+                  </div>
+                </template>
               </div>
             </div>
           </div>

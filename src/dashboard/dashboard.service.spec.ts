@@ -61,4 +61,31 @@ describe('DashboardService', () => {
     expect(total).toBe(42);
     expect(alumniRepository.count).toHaveBeenCalledTimes(1);
   });
+
+  it('filters portfolios by the course type role', async () => {
+    const queryBuilder = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      leftJoin: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+    };
+    const portfolioRepository = {
+      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+    };
+
+    expect(Reflect.set(service, 'portfolioRepository', portfolioRepository)).toBe(
+      true,
+    );
+
+    await service.findPortfolio({ role: 'HACKER', page: 1, limit: 6 });
+
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      'LOWER(CAST(courseType.type AS text)) = :role',
+      { role: 'hacker' },
+    );
+  });
 });

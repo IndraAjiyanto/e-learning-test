@@ -12,6 +12,7 @@ import { UserCourse } from 'src/entities/user_course.entity';
 import { Score } from 'src/entities/score.entity';
 import { Logbook } from 'src/entities/logbook.entity';
 import { Certificates } from 'src/entities/certificate.entity';
+import { CourseType } from 'src/entities/course_type.entity';
 import { CommonModule } from 'src/common/common.module';
 import { EmailService } from 'src/common/email/email.service';
 
@@ -28,6 +29,7 @@ import { EmailService } from 'src/common/email/email.service';
       UserCourse,
       Score,
       Logbook,
+      CourseType,
     ]),
     CommonModule,
   ],

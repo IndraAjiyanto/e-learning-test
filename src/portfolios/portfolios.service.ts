@@ -538,12 +538,6 @@ export class PortfoliosService {
     });
   }
 
-  async findMyPortfolioCourseTypes(userId: string) {
-    return await this.courseTypeRepository.find({
-      where: { classes: { userCourses: { user: { id: userId } } } },
-    });
-  }
-
   async findAll(
     page: number = 1,
     limit: number = 6,

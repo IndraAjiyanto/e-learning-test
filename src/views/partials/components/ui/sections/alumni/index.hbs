@@ -102,7 +102,19 @@
         dividerClass="h-1 w-[60px]"
     }}
 
-    {{> _alumni_grid gridClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}}
+    {{#if alumni}}
+      {{> _alumni_grid gridClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}}
+    {{else}}
+      <div class="relative z-10 mx-auto flex max-w-[592px] flex-col items-center gap-4 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] px-6 py-10 text-center">
+        <span class="grid size-14 place-items-center rounded-full bg-[#E8F1F8] text-[#003060]">
+          <i class="fa-solid fa-user-group text-xl" aria-hidden="true"></i>
+        </span>
+        <div class="flex flex-col gap-2">
+          <h3 class="font-inter text-lg font-semibold text-[#0B1F3B]">{{t (default emptyTitleKey 'test.alumni.noAlumni')}}</h3>
+          <p class="font-inter text-sm leading-relaxed text-[#6B7280]">{{t (default emptyDescriptionKey 'test.alumni.tryAdjusting')}}</p>
+        </div>
+      </div>
+    {{/if}}
   </div>
 </section>
 
