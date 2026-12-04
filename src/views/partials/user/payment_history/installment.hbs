@@ -122,6 +122,17 @@
                             <span>{{t "test.historyPayment.installment.viewProof"}}</span>
                           </button>
                         </template>
+                        <template x-if="p.status === 'process' && p.xendit_invoice_url">
+                          <a
+                            :href="p.xendit_invoice_url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="px-2.5 py-1 rounded bg-green-600 hover:bg-green-700 text-white font-semibold text-[11px] flex items-center gap-1.5 transition-colors"
+                          >
+                            <i class="fas fa-arrow-up-right-from-square"></i>
+                            <span>{{t "test.transactionDetail.continuePayment"}}</span>
+                          </a>
+                        </template>
                       </div>
                     </template>
                   </div>
@@ -134,6 +145,17 @@
                   <span>{{t "test.historyPayment.installment.paymentUnderReview"}}</span>
                 </div>
                 <p class="text-amber-700 text-xs md:text-sm">{{t "test.historyPayment.installment.spanPaymentUnderReview"}}</p>
+                <template x-if="item.invoice?.xendit_invoice_url">
+                  <a
+                    :href="item.invoice.xendit_invoice_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white px-3 md:px-4 py-2 rounded-lg font-semibold text-xs md:text-sm transition-colors"
+                  >
+                    <i class="fas fa-arrow-up-right-from-square"></i>
+                    <span>{{t "test.transactionDetail.continuePayment"}}</span>
+                  </a>
+                </template>
                 <template x-if="item.file">
                   <button
                     type="button"

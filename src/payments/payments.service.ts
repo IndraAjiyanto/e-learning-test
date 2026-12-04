@@ -1121,6 +1121,7 @@ export class PaymentsService {
                 ? 'approved'
                 : null,
           file: tx?.file || null,
+          xenditInvoiceUrl: tx?.xendit_invoice_url || null,
           canPay,
         };
       });
