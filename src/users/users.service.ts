@@ -17,6 +17,8 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Logbook } from 'src/entities/logbook.entity';
 import { Certificates } from 'src/entities/certificate.entity';
+import { CourseType } from 'src/entities/course_type.entity';
+import { CourseTypeEnum } from 'src/entities/types/course-type-enum';
 import { EmailService } from 'src/common/email/email.service';
 import * as fs from 'fs/promises';
 import { assertStrongPassword } from 'src/common/utils/password.util';
@@ -44,6 +46,9 @@ export class UsersService {
 
     @InjectRepository(Certificates)
     private readonly certificateRepository: Repository<Certificates>,
+
+    @InjectRepository(CourseType)
+    private readonly courseTypeRepository: Repository<CourseType>,
 
     private readonly emailService: EmailService,
   ) {}
@@ -280,6 +285,7 @@ export class UsersService {
           courseType: {
             id: true,
             nameClassesType: true,
+            type: true,
           },
           category: {
             id: true,
@@ -295,6 +301,20 @@ export class UsersService {
       },
       order: { createdAt: 'DESC' },
     });
+  }
+
+  async findPortfolioTypeOptions(): Promise<CourseTypeEnum[]> {
+    const courseTypes = await this.courseTypeRepository.find({
+      select: { type: true },
+    });
+
+    return [
+      ...new Set(
+        courseTypes
+          .map(({ type }) => type)
+          .filter((type): type is CourseTypeEnum => Boolean(type)),
+      ),
+    ];
   }
 
   async findCertificateCourseIds(userId: string): Promise<string[]> {

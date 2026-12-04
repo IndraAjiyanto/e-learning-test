@@ -182,10 +182,10 @@ export class PortfoliosController {
     @Res() res: Response,
     @Param('userId') userId: string,
   ) {
-    const category =
-      await this.portfoliosService.findCategoryMyPortfolio(userId);
-    const courseType =
-      await this.portfoliosService.findMyPortfolioCourseTypes(userId);
+    const [category, courseType] = await Promise.all([
+      this.portfoliosService.findCategoryMyPortfolio(userId),
+      this.portfoliosService.findCourseTypes(),
+    ]);
     // const portfolio = await this.portfoliosService.findByUser(userId);
     res.render('user/myportfolio', {
       user: req.user,

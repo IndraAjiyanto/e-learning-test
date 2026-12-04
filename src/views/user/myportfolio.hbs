@@ -17,12 +17,14 @@
     return {
       allKategori: {{{json category}}},
       allJenisKelas: {{{json courseType}}},
+      allRoles: [],
       filteredKategoriList: [],
       filteredJenisKelasList: [],
       selectedKategori: '',
       selectedJenisKelas: '',
       selectedKategoriId: '',
       selectedJenisKelasId: '',
+      selectedRole: '',
       searchKategoriQuery: '',
       searchJenisKelasQuery: '',
       currentPage: 1,
@@ -42,6 +44,11 @@
             const nameB = this.getByLang(b.nameClassesType, this.lang) || b.nameClassesType || '';
             return String(nameA).localeCompare(String(nameB));
           });
+          this.allRoles = [...new Set(
+            this.allJenisKelas
+              .map(courseType => courseType.type)
+              .filter(role => typeof role === 'string' && role.trim()),
+          )].sort();
         }
         this.filteredKategoriList = [...this.allKategori];
         this.filteredJenisKelasList = [...this.allJenisKelas];
@@ -80,6 +87,7 @@
           params.set('userId', '{{user.id}}');
           if (this.selectedKategoriId) params.set('categoryId', this.selectedKategoriId);
           if (this.selectedJenisKelasId) params.set('course_type_id', this.selectedJenisKelasId);
+          if (this.selectedRole) params.set('role', this.selectedRole);
           params.set('page', this.currentPage);
           params.set('limit', 6);
 
@@ -121,6 +129,12 @@
         await this.fetchPortfolio();
       },
 
+      async selectRole(role) {
+        this.selectedRole = role;
+        this.currentPage = 1;
+        await this.fetchPortfolio();
+      },
+
       async changePage(page) {
         this.currentPage = page;
         await this.fetchPortfolio();
@@ -129,6 +143,7 @@
       async resetFilters() {
         this.selectedKategoriId = '';
         this.selectedJenisKelasId = '';
+        this.selectedRole = '';
         this.selectedKategori = '';
         this.selectedJenisKelas = '';
         this.searchKategoriQuery = '';

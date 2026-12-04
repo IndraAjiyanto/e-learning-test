@@ -266,6 +266,7 @@ export class DashboardService {
     userId?: string | null;
     categoryId?: string | null;
     courseTypeId?: string | null;
+    role?: string | null;
     search?: string | null;
     page?: number;
     limit?: number;
@@ -300,6 +301,11 @@ export class DashboardService {
       qb.andWhere('courseType.id = :courseTypeId', {
         courseTypeId: options.courseTypeId,
       });
+    }
+
+    const role = options?.role?.trim().toLowerCase();
+    if (role) {
+      qb.andWhere('LOWER(CAST(courseType.type AS text)) = :role', { role });
     }
 
     if (options?.search && options.search.trim() !== '') {

@@ -731,15 +731,18 @@ export class UsersController {
   @Get('profile/fragment/portfolio')
   async portfolioFragment(@Req() req: Request, @Res() res: Response) {
     if (!req.user) return res.send('');
-    const portfolio = await this.usersService.findPortfolio(req.user.id);
-    const userWithCourses = await this.usersService.findWithCourses(
-      req.user.id,
-    );
+    const [portfolio, userWithCourses, portfolioTypeOptions] =
+      await Promise.all([
+        this.usersService.findPortfolio(req.user.id),
+        this.usersService.findWithCourses(req.user.id),
+        this.usersService.findPortfolioTypeOptions(),
+      ]);
     return res.render(
       'partials/user/sidebar_user_profile/profile_portfolio/index',
       {
         user: req.user,
         portfolio,
+        portfolioTypeOptions,
         userWithCourses,
         layout: false,
       },

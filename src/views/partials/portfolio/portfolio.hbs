@@ -13,6 +13,9 @@
       <span class='inline-flex items-center px-3 py-1 rounded-full font-inter text-[12px] font-medium leading-none bg-[#F3F3F3] text-gray-700 border border-[#D9D9D9]'>
         <span x-text="appliedCourseTypeName ? appliedCourseTypeName : '{{t "test.portfolio.allClassesShort"}}'"></span>
       </span>
+      <template x-if="appliedRoleName">
+        <span class='inline-flex items-center px-3 py-1 rounded-full font-inter text-[12px] font-medium leading-none bg-[#F3F3F3] text-gray-700 border border-[#D9D9D9]' x-text="appliedRoleName"></span>
+      </template>
       <!-- Search Keyword Chip if active -->
       <template x-if="appliedSearch && appliedSearch.trim() !== ''">
         <span class='inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-inter text-[12px] font-medium leading-none bg-[#F3F3F3] text-[#003060] border border-[#D9D9D9]'>

@@ -5,6 +5,7 @@ import { User } from 'src/entities/user.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Logbook } from 'src/entities/logbook.entity';
 import { Certificates } from 'src/entities/certificate.entity';
+import { CourseType } from 'src/entities/course_type.entity';
 import { EmailService } from 'src/common/email/email.service';
 import { BadRequestException } from '@nestjs/common';
 
@@ -19,6 +20,9 @@ describe('UsersService', () => {
   };
   let certificateRepository: {
     count: jest.Mock;
+  };
+  let courseTypeRepository: {
+    find: jest.Mock;
   };
   let emailService: {
     sendAdminVerificationEmail: jest.Mock;
@@ -35,6 +39,9 @@ describe('UsersService', () => {
     };
     certificateRepository = {
       count: jest.fn().mockResolvedValue(0),
+    };
+    courseTypeRepository = {
+      find: jest.fn().mockResolvedValue([]),
     };
     emailService = {
       sendAdminVerificationEmail: jest.fn(),
@@ -61,6 +68,10 @@ describe('UsersService', () => {
           useValue: certificateRepository,
         },
         {
+          provide: getRepositoryToken(CourseType),
+          useValue: courseTypeRepository,
+        },
+        {
           provide: EmailService,
           useValue: emailService,
         },
@@ -72,6 +83,25 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('returns distinct course type values for the portfolio filter', async () => {
+    courseTypeRepository.find.mockResolvedValue([
+      { type: 'hacker' },
+      { type: 'hipster' },
+      { type: 'hustler' },
+      { type: 'hacker' },
+      { type: null },
+    ]);
+
+    await expect(service.findPortfolioTypeOptions()).resolves.toEqual([
+      'hacker',
+      'hipster',
+      'hustler',
+    ]);
+    expect(courseTypeRepository.find).toHaveBeenCalledWith({
+      select: { type: true },
+    });
   });
 
   describe('getDashboardData', () => {

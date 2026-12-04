@@ -19,14 +19,18 @@
     return {
       allKategori: {{{json category}}} || [],
       allJenisKelas: {{{json courseType}}} || [],
+      allRoles: [],
       draftCategoryId: '',
       draftCourseTypeId: '',
+      draftRole: '',
       draftSearch: '',
       appliedCategoryId: '',
       appliedCourseTypeId: '',
+      appliedRole: '',
       appliedSearch: '',
       appliedCategoryName: '',
       appliedCourseTypeName: '',
+      appliedRoleName: '',
       currentPage: 1,
       totalPages: 1,
       totalItems: 0,
@@ -44,6 +48,11 @@
             const nameB = this.getByLang(b.nameClassesType, this.lang);
             return nameA.localeCompare(nameB);
           });
+          this.allRoles = [...new Set(
+            this.allJenisKelas
+              .map(courseType => courseType.type)
+              .filter(role => typeof role === 'string' && role.trim()),
+          )].sort();
         }
         await this.fetchPortfolio();
       },
@@ -94,7 +103,11 @@
       async applyFilters() {
         this.appliedCategoryId = this.draftCategoryId;
         this.appliedCourseTypeId = this.draftCourseTypeId;
+        this.appliedRole = this.draftRole;
         this.appliedSearch = this.draftSearch;
+        this.appliedRoleName = this.appliedRole
+          ? this.appliedRole.charAt(0).toUpperCase() + this.appliedRole.slice(1)
+          : '';
 
         if (this.appliedCategoryId) {
           const found = this.allKategori.find(k => String(k.id) === String(this.appliedCategoryId));
@@ -117,12 +130,15 @@
       async resetFilters() {
         this.draftCategoryId = '';
         this.draftCourseTypeId = '';
+        this.draftRole = '';
         this.draftSearch = '';
         this.appliedCategoryId = '';
         this.appliedCourseTypeId = '';
+        this.appliedRole = '';
         this.appliedSearch = '';
         this.appliedCategoryName = '';
         this.appliedCourseTypeName = '';
+        this.appliedRoleName = '';
         this.currentPage = 1;
         await this.fetchPortfolio();
       },
@@ -140,6 +156,7 @@
           const params = new URLSearchParams();
           if (this.appliedCategoryId) params.set('categoryId', this.appliedCategoryId);
           if (this.appliedCourseTypeId) params.set('course_type_id', this.appliedCourseTypeId);
+          if (this.appliedRole) params.set('role', this.appliedRole);
           if (this.appliedSearch && this.appliedSearch.trim()) {
             params.set('search', this.appliedSearch.trim());
           }
