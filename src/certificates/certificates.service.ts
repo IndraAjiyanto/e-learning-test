@@ -274,7 +274,95 @@ export class CertificatesService implements OnModuleDestroy {
         },
       );
 
-    return html;
+    return this.injectDynamicNameLayoutScript(html);
+  }
+
+  /**
+   * Menambahkan script penyesuaian posisi elemen deskripsi (`part`) dan judul
+   * program (`wtitle`) agar turun mengikuti tinggi nama peserta jika nama
+   * membungkus ke baris kedua atau lebih, tanpa menggeser informasi sertifikat
+   * maupun tanda tangan.
+   */
+  private injectDynamicNameLayoutScript(html: string): string {
+    const script = `<script>
+      (function () {
+        function adjustNameOverflow() {
+          var nameEl = document.querySelector('[data-role="name"], #name');
+          if (!nameEl) return;
+
+          var cs = getComputedStyle(nameEl);
+          var fontSize = parseFloat(cs.fontSize) || 0;
+          var lineHeight = parseFloat(cs.lineHeight);
+          if (!isFinite(lineHeight) || lineHeight <= 0) {
+            lineHeight = fontSize;
+          }
+          if (!lineHeight) return;
+
+          var delta = nameEl.offsetHeight - lineHeight;
+          if (delta < lineHeight * 0.4) {
+            delta = 0;
+          }
+
+          var isScaled4x = Boolean(nameEl.closest('.tx'));
+          var delta1x = isScaled4x ? delta * 0.25 : delta;
+
+          var targets = document.querySelectorAll(
+            '[data-role="part"], [data-role="wtitle"], #part, #wtitle',
+          );
+          for (var i = 0; i < targets.length; i++) {
+            var el = targets[i];
+            if (!el.dataset.baseTop) {
+              var baseTop = parseFloat(el.style.top || getComputedStyle(el).top);
+              if (!isFinite(baseTop)) continue;
+              el.dataset.baseTop = String(baseTop);
+            }
+            el.style.top = parseFloat(el.dataset.baseTop) + delta + 'px';
+          }
+
+          var ul = document.querySelector('.ul');
+          if (ul) {
+            if (!ul.dataset.baseTop) {
+              var ulBaseTop = parseFloat(ul.style.top || getComputedStyle(ul).top);
+              if (isFinite(ulBaseTop)) {
+                ul.dataset.baseTop = String(ulBaseTop);
+              }
+            }
+            if (ul.dataset.baseTop) {
+              ul.style.top = parseFloat(ul.dataset.baseTop) + delta1x + 'px';
+            }
+          }
+
+          var pxEls = document.querySelectorAll('.L .px');
+          for (var j = 0; j < pxEls.length; j++) {
+            var px = pxEls[j];
+            if (px.style.width === '744px' && px.style.height === '19px') {
+              var barContainer = px.parentElement || px;
+              while (
+                barContainer.parentElement &&
+                barContainer.parentElement.classList &&
+                barContainer.parentElement.classList.contains('L') &&
+                barContainer.parentElement.children.length === 1
+              ) {
+                barContainer = barContainer.parentElement;
+              }
+              barContainer.style.top = delta1x + 'px';
+            }
+          }
+        }
+
+        adjustNameOverflow();
+        addEventListener('load', adjustNameOverflow);
+        addEventListener('resize', adjustNameOverflow);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(adjustNameOverflow);
+        }
+      })();
+    </script>`;
+
+    if (html.includes('</body>')) {
+      return html.replace('</body>', `${script}\n  </body>`);
+    }
+    return `${html}\n${script}`;
   }
 
   private async launchChromium(): Promise<Browser> {

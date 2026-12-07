@@ -10,30 +10,31 @@ import { UserCourse } from '../entities/user_course.entity';
 
 describe('CertificatesService', () => {
   let service: CertificatesService;
+  let userRepo: { findOne: jest.Mock };
+  let courseRepo: { findOne: jest.Mock };
+  let userCourseRepo: { findOne: jest.Mock };
+  let certRepo: { findOne: jest.Mock; save: jest.Mock; create: jest.Mock };
 
   beforeEach(async () => {
+    userRepo = { findOne: jest.fn() };
+    courseRepo = { findOne: jest.fn() };
+    userCourseRepo = { findOne: jest.fn() };
+    certRepo = { findOne: jest.fn(), save: jest.fn(), create: jest.fn() };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CertificatesService,
         {
           provide: getRepositoryToken(Course),
-          useValue: {
-            findOne: jest.fn(),
-          },
+          useValue: courseRepo,
         },
         {
           provide: getRepositoryToken(Certificates),
-          useValue: {
-            findOne: jest.fn(),
-            save: jest.fn(),
-            create: jest.fn(),
-          },
+          useValue: certRepo,
         },
         {
           provide: getRepositoryToken(User),
-          useValue: {
-            findOne: jest.fn(),
-          },
+          useValue: userRepo,
         },
         {
           provide: getRepositoryToken(Biodata),
@@ -49,9 +50,7 @@ describe('CertificatesService', () => {
         },
         {
           provide: getRepositoryToken(UserCourse),
-          useValue: {
-            findOne: jest.fn(),
-          },
+          useValue: userCourseRepo,
         },
       ],
     }).compile();
@@ -61,5 +60,36 @@ describe('CertificatesService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('injects dynamic name overflow layout script in preview HTML', async () => {
+    const longName = 'Muhammad Rizky Pratama Putra Wijaya Kusumawardhana';
+    userRepo.findOne.mockResolvedValue({
+      id: 'user-1',
+      username: 'rizky',
+      biodata: { fullName: longName },
+    });
+    courseRepo.findOne.mockResolvedValue({
+      id: 'course-1',
+      name: 'Fullstack NestJS Bootcamp',
+      method: 'Online',
+      programType: 'bootcamp',
+      category: { name: 'Intensive Bootcamp', type: 'Bootcamp' },
+      courseType: { nameClassesType: 'Excellent' },
+      startDate: new Date('2026-01-01'),
+      startEnd: new Date('2026-03-01'),
+    });
+    userCourseRepo.findOne.mockResolvedValue({ progress: true });
+    certRepo.findOne.mockResolvedValue({
+      id: 'cert-1',
+      noCertificate: 'KSA-KC-0001',
+      createdAt: new Date('2026-03-02'),
+    });
+
+    const html = await service.getPreviewHtml('course-1', 'user-1');
+
+    expect(html).toContain(longName);
+    expect(html).toContain('adjustNameOverflow');
+    expect(html).toContain('[data-role="part"], [data-role="wtitle"], #part, #wtitle');
   });
 });
