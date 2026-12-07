@@ -129,58 +129,50 @@
         {{/if}}
       </div>
 
-      {{#if (eq checkPaid true)}}
-        {{#if (or (and (isNumber promo) (gt promo 0)) (and (isNumber price) (gt price 0)))}}
-          <div class="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DCEBFA] bg-gradient-to-r from-[#F0F7FC] to-white px-3.5 py-3">
-            <div class="flex min-w-0 items-center gap-2.5">
-              <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-[#003060] shadow-sm">
-                <i class="fa-solid fa-tag text-sm"></i>
+      {{!-- price-area --}}
+      <div class="flex min-h-[60px] flex-col justify-center gap-1">
+        {{#if (and (eq checkPaid true) (or (and (isNumber promo) (gt promo 0)) (and (isNumber price) (gt price 0))))}}
+          {{#if (and (isNumber price) (isNumber promo) (gt price promo) (gt promo 0))}}
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-inter text-[13px] font-normal text-[#737373] line-through">{{formatRupiah price}}</span>
+              <span class="rounded-md bg-[#CFE6F5] px-2.5 py-0.5 font-inter text-xs font-bold text-[#003060]">
+                {{t 'test.categoryPaidProgram.program.saving'}} {{discountPercent price promo}}%
               </span>
-              <div class="min-w-0">
-                <p class="font-inter text-[10px] font-semibold uppercase tracking-[0.08em] text-[#6B7280]">{{t 'test.categoryPaidProgram.program.priceLabel'}}</p>
-                <p class="font-inter text-base font-bold leading-6 text-[#003060]">
-                  {{#if (and (isNumber promo) (gt promo 0))}}
-                    {{formatRupiah promo}}
-                  {{else}}
-                    {{formatRupiah price}}
-                  {{/if}}
-                </p>
-              </div>
             </div>
-            {{#if (and (isNumber price) (isNumber promo) (gt price promo) (gt promo 0))}}
-              <div class="flex shrink-0 flex-col items-end gap-1">
-                <span class="font-inter text-xs text-[#9CA3AF] line-through">{{formatRupiah price}}</span>
-                <span class="rounded-full bg-[#D1FAE5] px-2 py-0.5 font-inter text-[10px] font-bold uppercase tracking-wide text-[#047857]">{{t 'test.categoryPaidProgram.program.promo'}}</span>
-              </div>
+          {{/if}}
+          <p class="font-inter text-2xl sm:text-[28px] font-bold leading-[1.15] tracking-[0.01em] text-[#003060]">
+            {{#if (and (isNumber promo) (gt promo 0))}}
+              {{formatNumber promo}}
+            {{else}}
+              {{formatNumber price}}
             {{/if}}
-          </div>
+          </p>
+        {{else}}
+          <p class="font-inter text-2xl sm:text-[28px] font-bold leading-[1.15] tracking-[0.01em] text-[#003060]">
+            {{default (t 'test.categoryFreeProgram.program.free') 'Free'}}
+          </p>
         {{/if}}
-      {{else}}
-        <div class="flex w-full items-center gap-2.5 rounded-xl border border-[#DCEBFA] bg-gradient-to-r from-[#F0F7FC] to-white px-3.5 py-3">
-          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-[#003060] shadow-sm">
-            <i class="fa-solid fa-gift text-sm"></i>
-          </span>
-          <p class="font-inter text-base font-bold leading-6 text-[#003060]">{{default (t 'test.categoryFreeProgram.program.free') 'Free'}}</p>
-        </div>
-      {{/if}}
-
-      {{!-- Description text (Inter 400 14px leading 170% text-[#6B7280]) --}}
-      <p class="font-inter text-[14px] leading-[170%] text-[#6B7280] line-clamp-3">
-        {{description}}
-      </p>
+      </div>
     </div>
 
-    {{!-- bottom-row: Full-width button --}}
-    <div class="mt-5 border-t border-[#F3F4F6] pt-3 w-full">
-      <a
-        href="{{default href (ternary id (concat '/program/' id) '#programs')}}"
-        class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#003060] py-3 px-4 font-inter text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:bg-[#00244a] hover:shadow-md active:scale-[0.99]"
-      >
-        <span>{{default (t 'test.categoryPaidProgram.program.exploreProgram') (default (t 'test.categoryFreeProgram.program.exploreProgram') 'Lihat kelas')}}</span>
-        <svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3 8h10M9 4l4 4-4 4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </a>
+    {{!-- bottom-row: Description + Full-width button --}}
+    <div class="mt-auto flex w-full flex-col gap-4 pt-4">
+      {{!-- Description text (Inter 400 14px leading 170% text-[#6B7280]) --}}
+      <p class="font-inter text-[14px] leading-[170%] text-[#6B7280] line-clamp-3 min-h-[72px]">
+        {{description}}
+      </p>
+
+      <div class="border-t border-[#F3F4F6] pt-3 w-full">
+        <a
+          href="{{default href (ternary id (concat '/program/' id) '#programs')}}"
+          class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#003060] py-3 px-4 font-inter text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:bg-[#00244a] hover:shadow-md active:scale-[0.99]"
+        >
+          <span>{{default (t 'test.categoryPaidProgram.program.exploreProgram') (default (t 'test.categoryFreeProgram.program.exploreProgram') 'Lihat kelas')}}</span>
+          <svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 8h10M9 4l4 4-4 4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+      </div>
     </div>
 
   </div>
