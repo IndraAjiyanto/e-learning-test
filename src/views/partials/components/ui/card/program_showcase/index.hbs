@@ -142,9 +142,9 @@
           {{/if}}
           <p class="font-inter text-2xl sm:text-[28px] font-bold leading-[1.15] tracking-[0.01em] text-[#003060]">
             {{#if (and (isNumber promo) (gt promo 0))}}
-              {{formatNumber promo}}
+              {{formatRupiah promo}}
             {{else}}
-              {{formatNumber price}}
+              {{formatRupiah price}}
             {{/if}}
           </p>
         {{else}}
