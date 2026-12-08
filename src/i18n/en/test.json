@@ -1278,7 +1278,7 @@
       "placeholderLink": "Enter link (e.g., https://example.com)...",
       "spanLink": "Enter a valid URL starting with http:// or https://",
       "uploadImages": "Upload Images",
-      "spanUploadImages": "Allowed: JPG, JPEG, PNG, GIF. Max size: 5MB per image",
+      "spanUploadImages": "Allowed: JPG, JPEG, PNG. Max size: 5MB per image",
       "addImage": "Add Image",
       "createPortfolioButton": "Create Portfolio",
       "cancelButton": "Cancel"
@@ -1297,7 +1297,7 @@
       "existingImage": "Existing Image",
       "saved": "Saved",
       "addNewImages": "Add New Images",
-      "spanUploadImages": "Allowed: JPG, JPEG, PNG, GIF. Max size: 5MB per image",
+      "spanUploadImages": "Allowed: JPG, JPEG, PNG. Max size: 5MB per image",
       "addImage": "Add Image",
       "updatePortfolio": "Update Portfolio",
       "cancel": "Cancel"
@@ -1397,7 +1397,7 @@
       "updatedDesc": "Your changes have been saved.",
       "tryAgain": "Please try again in a moment.",
       "networkError": "The request did not go through. Check your connection and try again.",
-      "invalidType": "use a JPG, PNG, or GIF file",
+      "invalidType": "use a JPG or PNG file",
       "fileTooLarge": "file is larger than 5MB",
       "unreadableImage": "this file could not be read as an image",
       "dimensionError": "px - needs 1900-1920 x 1000-1080"

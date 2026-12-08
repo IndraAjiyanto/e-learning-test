@@ -97,6 +97,13 @@
       history.replaceState({}, '', url);
     });
       this.$watch('searchQuery', () => { this.currentPage = 1; this.fetchKelas(); });
+      window.addEventListener('section-changed', (e) => {
+        if (!e.detail || e.detail.section !== 'learning') return;
+        const nextStatus = (e.detail.status === 'done' || e.detail.status === 'ongoing') ? e.detail.status : 'all';
+        if (this.selectedStatus !== nextStatus) {
+          this.selectedStatus = nextStatus;
+        }
+      });
       await this.fetchKelas();
     },
 

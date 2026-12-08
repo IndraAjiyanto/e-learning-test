@@ -1626,7 +1626,7 @@ export class CoursesService {
   async findCourseFlows(courseId: string) {
     return await this.courseFlowRepository.find({
       where: { course: { id: courseId } },
-      order: { sequence: 'ASC' },
+      order: { createdAt: 'ASC', sequence: 'ASC' },
     });
   }
 
@@ -1645,6 +1645,9 @@ export class CoursesService {
         'participants',
         'courseFlow',
       ],
+      order: {
+        courseFlow: { createdAt: 'ASC', sequence: 'ASC' },
+      },
     });
     if (!course) {
       throw new NotFoundException('Program not found');
@@ -1665,6 +1668,9 @@ export class CoursesService {
         'participants',
         'courseFlow',
       ],
+      order: {
+        courseFlow: { createdAt: 'ASC', sequence: 'ASC' },
+      },
     });
     if (!course) {
       throw new NotFoundException('Program not found');
