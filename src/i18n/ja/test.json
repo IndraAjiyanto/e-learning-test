@@ -1270,7 +1270,7 @@
       "placeholderLink": "リンクを入力（例：https://example.com）...",
       "spanLink": "http:// または https:// で始まる有効なURLを入力",
       "uploadImages": "画像をアップロード",
-      "spanUploadImages": "許可形式：JPG、JPEG、PNG、GIF。最大サイズ：画像あたり5MB",
+      "spanUploadImages": "許可形式：JPG、JPEG、PNG。最大サイズ：画像あたり5MB",
       "addImage": "画像を追加",
       "createPortfolioButton": "ポートフォリオを作成",
       "cancelButton": "キャンセル"
@@ -1289,7 +1289,7 @@
       "existingImage": "既存の画像",
       "saved": "保存済み",
       "addNewImages": "新しい画像を追加",
-      "spanUploadImages": "許可形式：JPG、JPEG、PNG、GIF。最大サイズ：画像あたり5MB",
+      "spanUploadImages": "許可形式：JPG、JPEG、PNG。最大サイズ：画像あたり5MB",
       "addImage": "画像を追加",
       "updatePortfolio": "ポートフォリオを更新",
       "cancel": "キャンセル"
@@ -1389,7 +1389,7 @@
       "updatedDesc": "変更が保存されました。",
       "tryAgain": "しばらくしてからもう一度お試しください。",
       "networkError": "リクエストを処理できませんでした。接続を確認して再試行してください。",
-      "invalidType": "JPG、PNG、またはGIFファイルを使用してください",
+      "invalidType": "JPGまたはPNGファイルを使用してください",
       "fileTooLarge": "ファイルサイズが5MBを超えています",
       "unreadableImage": "このファイルは画像として読み込めませんでした",
       "dimensionError": "px - 1900-1920 x 1000-1080 である必要があります"
