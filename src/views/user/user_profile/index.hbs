@@ -49,6 +49,44 @@
       certificateCourseIds: window.certificateCourseIds || [],
       hasBiodata: window.hasBiodata === true,
       certificateTemplates: window.certificateTemplates || {},
+      isDownloadingCertificate: false,
+      certificateDownloadError: '',
+      async downloadCertificate() {
+        if (!this.activeCourseId || this.isDownloadingCertificate) return;
+        this.isDownloadingCertificate = true;
+        this.certificateDownloadError = '';
+        try {
+          const res = await fetch('/certificates/' + encodeURIComponent(this.activeCourseId) + '/download', {
+            credentials: 'same-origin',
+          });
+          if (res.redirected) {
+            window.location.href = res.url;
+            return;
+          }
+          const contentType = res.headers.get('content-type') || '';
+          if (!res.ok || !contentType.includes('application/pdf')) {
+            const errText = await res.text().catch(() => '');
+            throw new Error(errText || 'Failed to download certificate.');
+          }
+          const blob = await res.blob();
+          const disposition = res.headers.get('content-disposition') || '';
+          const match = disposition.match(/filename="?([^";]+)"?/i);
+          const filename = match ? match[1] : 'certificate-' + this.activeCourseId + '.pdf';
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        } catch (err) {
+          this.certificateDownloadError =
+            (err && err.message) || 'Failed to download certificate.';
+        } finally {
+          this.isDownloadingCertificate = false;
+        }
+      },
       allLogbooks: window.userLogbooks || [],
       logbookSearchInput: '',
       logbookCurrentPage: 1,
@@ -916,15 +954,23 @@
                 </div>
                 <h3 class="font-inter text-lg font-bold text-[#003060]">{{t 'test.startLearning.downloadCertificate'}}</h3>
                 <p class="mt-2 font-inter text-sm leading-6 text-[#718096] max-w-md" x-text="'{{t 'test.startLearning.certificateReadyBody'}}'.replace('%s', activeCourseName)"></p>
-                <a
-                  :href="'/certificates/' + activeCourseId + '/download'"
-                  target="_blank"
-                  rel="noopener"
-                  class="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-6 font-inter text-sm font-semibold text-white no-underline transition-colors hover:bg-[#00254A] sm:w-auto"
+                <button
+                  type="button"
+                  @click="downloadCertificate()"
+                  :disabled="isDownloadingCertificate"
+                  class="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#003060] px-6 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254A] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
-                  <i class="ph ph-download-simple text-base"></i>
-                  {{t 'test.startLearning.downloadCertificate'}}
-                </a>
+                  <i
+                    class="ph text-base"
+                    :class="isDownloadingCertificate ? 'ph-spinner animate-spin' : 'ph-download-simple'"
+                  ></i>
+                  <span x-text="isDownloadingCertificate ? 'Downloading...' : '{{t 'test.startLearning.downloadCertificate'}}'"></span>
+                </button>
+                <p
+                  x-show="certificateDownloadError"
+                  x-text="certificateDownloadError"
+                  class="mt-3 text-center font-inter text-xs text-red-600"
+                ></p>
                 <p class="mt-3 text-center font-inter text-xs text-[#8A98A8]">PDF</p>
               </div>
             </div>

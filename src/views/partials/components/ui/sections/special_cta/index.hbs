@@ -28,12 +28,10 @@
         href="{{#if (or category.contact course.contact)}}{{waLink (default category.contact course.contact)}}{{else}}#programs{{/if}}"
         target="{{#if (or category.contact course.contact)}}_blank{{else}}_self{{/if}}"
         rel="noopener"
-        class="inline-flex items-center justify-center gap-2.5 rounded-full {{#if course.id}}border-[1.5px] border-[#003060] bg-transparent text-[#003060]{{else}}bg-[#003060] text-white{{/if}} px-8 py-3.5 font-inter text-[15px] font-semibold shadow-xs transition-all hover:bg-[#003060]/5 hover:-translate-y-0.5 active:scale-95"
+        class="inline-flex items-center justify-center gap-2.5 rounded-xl px-8 py-3.5 text-base font-semibold shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 {{#if course.id}}border-[1.5px] border-[#003060] bg-transparent text-[#003060] hover:bg-[#003060]/5{{else}}bg-[#003060] text-white hover:bg-[#002244] hover:shadow-md{{/if}}"
       >
         <span>{{default (t 'test.special_program.contact.contact') "Contact Us"}}</span>
-        <svg class="size-4" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <i class="fas fa-arrow-up text-xs" aria-hidden="true"></i>
       </a>
     </div>
   </div>
