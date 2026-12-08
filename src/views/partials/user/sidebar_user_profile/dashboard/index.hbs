@@ -49,7 +49,7 @@
   {{!-- Stat cards --}}
   <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
     {{#each (array
-      (array "fa-book-open"   dashboardStats.ongoingCount   (default (t 'test.dashboard.ongoingCourses')   'Ongoing Courses')   "#E0F2F9" "#0369A1" "learning" "all")
+      (array "fa-book-open"   dashboardStats.ongoingCount   (default (t 'test.dashboard.ongoingCourses')   'Ongoing Courses')   "#E0F2F9" "#0369A1" "learning" "ongoing")
       (array "fa-circle-check" dashboardStats.completedCount (default (t 'test.dashboard.completedCourses') 'Completed Courses') "#DCFCE7" "#16A34A" "learning" "done")
       (array "fa-folder-open" portfolio.length               (default (t 'test.dashboard.portfolioPublished') 'Portfolio Published') "#EDE9FE" "#7C3AED" "portfolio" "all")
     )}}

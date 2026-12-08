@@ -171,9 +171,14 @@
           url.searchParams.set('tab', section);
         }
 
-        if (section === 'learning' && status) {
-          if (status !== 'all') url.searchParams.set('status', status);
-          else url.searchParams.delete('status');
+        const nextLearningStatus =
+          section === 'learning'
+            ? ((status === 'done' || status === 'ongoing') ? status : 'all')
+            : undefined;
+        if (section === 'learning' && nextLearningStatus !== 'all') {
+          url.searchParams.set('status', nextLearningStatus);
+        } else {
+          url.searchParams.delete('status');
         }
         if (section === 'certificate' && this.activeCourseId) {
           url.searchParams.set('tab', 'certificate');
@@ -181,7 +186,9 @@
         }
         history.replaceState({}, '', url);
 
-        window.dispatchEvent(new CustomEvent('section-changed', { detail: { section } }));
+        window.dispatchEvent(new CustomEvent('section-changed', {
+          detail: { section, status: nextLearningStatus },
+        }));
 
         if (this.sidebarFragmentConfig[section] && !this.loadedSidebarSections[section]) {
           this.loadSidebarFragment(section);
