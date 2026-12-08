@@ -53,9 +53,9 @@
       x-data="{ activeIndex: 0 }" 
       class="flex flex-col w-full max-w-[1040px] gap-4 sm:gap-5"
     >
-      {{#if course.courseFlow.length}}
-        {{!-- Dynamic Data dari Database (table course_flow via course.courseFlow) --}}
-        {{#each course.courseFlow}}
+      {{#if course_flows.length}}
+        {{!-- Dynamic Data jika array course_flows dioper langsung (sudah terurut dari service) --}}
+        {{#each course_flows}}
           {{> components/ui/card/curriculum_item/index
               index=@index
               title=(default (getByLang this.title ../lang) (default this.title (concat (default (t 'test.paidProgram.curriculum.modulePrefix') 'Module ') (default this.sequence (add @index 1)))))
@@ -64,9 +64,9 @@
           }}
         {{/each}}
 
-      {{else if course_flows.length}}
-        {{!-- Dynamic Data jika array course_flows dioper langsung --}}
-        {{#each course_flows}}
+      {{else if course.courseFlow.length}}
+        {{!-- Fallback Data dari Database (table course_flow via course.courseFlow) --}}
+        {{#each course.courseFlow}}
           {{> components/ui/card/curriculum_item/index
               index=@index
               title=(default (getByLang this.title ../lang) (default this.title (concat (default (t 'test.paidProgram.curriculum.modulePrefix') 'Module ') (default this.sequence (add @index 1)))))
