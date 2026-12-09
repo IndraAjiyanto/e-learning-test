@@ -74,18 +74,24 @@
             @click="goTo(index)"
           >
             <div 
-              x-data="{ showFullMessage: false }"
+              x-data="{ messageOverflows: false, showFullMessage: false }"
+              x-effect="item.testimonial; $nextTick(() => { messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false })"
+              @resize.window.debounce.150ms="messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false"
               class="relative w-full h-[500px] md:h-[559.45px] p-6 md:p-8 flex flex-col overflow-hidden bg-gradient-to-b from-[#FFFFFF] to-[#E0F2F9] transition-all duration-500 border border-white/60"
               :class="isCenter(index) ? 'rounded-[13.24px]' : 'rounded-[12px]'"
             >
               <span class="text-[50px] md:text-[60px] text-[#0B1F3B] font-serif leading-none mb-2 select-none">❝</span>
-              <p class="line-clamp-5 text-[#333333] font-sans font-[400] text-[16px] md:text-[19.86px] leading-[28px] md:leading-[33.1px] mb-2 flex-1" x-text="item.testimonial"></p>
-              <button
-                type="button"
-                x-show="item.testimonial && item.testimonial.length > 180"
-                @click.stop="showFullMessage = true"
-                class="mb-4 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline"
-              >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
+              <div class="flex min-h-0 flex-1 flex-col gap-2 mb-4">
+                <div class="min-h-0 overflow-hidden">
+                  <p x-ref="message" class="line-clamp-[9] text-[#333333] font-sans font-[400] text-[16px] md:text-[19.86px] leading-[28px] md:leading-[33.1px]" x-text="item.testimonial"></p>
+                </div>
+                <button
+                  type="button"
+                  x-show="messageOverflows"
+                  @click.stop="showFullMessage = true"
+                  class="self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline"
+                >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
+              </div>
               
               <div class="w-full h-px bg-gray-300/60 mb-6"></div>
               
@@ -106,6 +112,7 @@
                   nameExpr='item.name'
                   positionExpr='item.position'
                   messageExpr='item.testimonial'
+                  ratingExpr='Number(item.rating) || 5'
                 }}
               </div>
             </div>

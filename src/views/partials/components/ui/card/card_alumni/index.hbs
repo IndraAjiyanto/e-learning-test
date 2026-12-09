@@ -118,7 +118,7 @@
          return colorMap[categoryName] || 'bg-[#F1F5F9]';
        }
      }"
-     {{#if isDesktop}}x-effect="item.testimonial; $nextTick(() => { messageOverflows = $refs.message.scrollHeight > $refs.message.clientHeight })"{{/if}}
+     {{#if isDesktop}}x-effect="item.testimonial; $nextTick(() => { messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false })" @resize.window.debounce.150ms="messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false"{{/if}}
      class="group relative flex {{#if compact}}h-full{{else}}h-[400px]{{/if}} w-full flex-col items-start {{#if compact}}gap-1{{else}}gap-5{{/if}} overflow-hidden rounded-[20px] border border-[#E2E8F0] bg-gradient-to-r from-white to-[#F1F5F9] {{> _profile_card}} shadow-[0px_12px_32px_-4px_rgba(11,31,59,0.0313726)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#003060]/30 hover:shadow-[0px_16px_40px_-4px_rgba(11,31,59,0.12)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 isolate">
   <svg class="pointer-events-none absolute {{> _profile_decor}} select-none text-[#0B1F3B]/[0.06] transition-colors duration-300 group-hover:text-[#0B1F3B]/10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z"/>
@@ -157,27 +157,30 @@
     Pembungkus tetap `flex-1` supaya ruang sisa kartu diserap di sini dan
     badge tetap menempel di baris paling bawah kartu.
   --}}
-  <div class="relative z-[2] min-h-0 flex-1 overflow-hidden">
-    <p {{#if isDesktop}}x-ref="message"{{/if}} class="text-left font-inter font-normal text-[#0F172A] {{> _profile_quote}} {{#unless compact}}line-clamp-5{{/unless}} {{default quoteClass ''}} break-words"
-       {{#if isDesktop}}x-text="'“' + item.testimonial + '”'"{{/if}}>
-      {{#unless isDesktop}}&ldquo;{{getByLang message lang}}&rdquo;{{/unless}}
-    </p>
-  </div>
+  <div class="relative z-[2] flex min-h-0 flex-1 flex-col gap-2">
+    <div class="min-h-0 overflow-hidden">
+      <p {{#if isDesktop}}x-ref="message"{{/if}} class="text-left font-inter font-normal text-[#0F172A] {{> _profile_quote}} {{#unless compact}}line-clamp-[7]{{/unless}} {{default quoteClass ''}} break-words"
+         {{#if isDesktop}}x-text="'“' + item.testimonial + '”'"{{/if}}>
+        {{#unless isDesktop}}&ldquo;{{getByLang message lang}}&rdquo;{{/unless}}
+      </p>
+    </div>
 
-  {{#if isDesktop}}
-    {{#unless compact}}
-      <button type="button" x-show="messageOverflows || (item.testimonial && item.testimonial.length > 180)" @click.stop="showFullMessage = true"
-              class="relative z-[3] self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
-              >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
-      {{> components/ui/modal/alumni_message
-        isDesktop=true
-        profileExpr="item.photo || '/public/image/orang.png'"
-        nameExpr='item.name'
-        positionExpr='item.position'
-        messageExpr='item.testimonial'
-      }}
-    {{/unless}}
-  {{/if}}
+    {{#if isDesktop}}
+      {{#unless compact}}
+        <button type="button" x-show="messageOverflows" @click.stop="showFullMessage = true"
+                class="relative z-[3] self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
+                >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
+        {{> components/ui/modal/alumni_message
+          isDesktop=true
+          profileExpr="item.photo || '/public/image/orang.png'"
+          nameExpr='item.name'
+          positionExpr='item.position'
+          messageExpr='item.testimonial'
+          ratingExpr='Number(item.rating) || 5'
+        }}
+      {{/unless}}
+    {{/if}}
+  </div>
 
   {{#if isDesktop}}
     <template x-if="item.badge || item.company">
@@ -210,27 +213,32 @@
 {{else}}
 {{!-- ============ VARIANT: STACKED (layout lama) ============ --}}
 <div x-data="{ messageOverflows: false, showFullMessage: false }"
-     {{#if isDesktop}}x-effect="item.testimonial; $nextTick(() => { messageOverflows = $refs.message.scrollHeight > $refs.message.clientHeight })"{{/if}}
+     {{#if isDesktop}}x-effect="item.testimonial; $nextTick(() => { messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false })" @resize.window.debounce.150ms="messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false"{{/if}}
      class="w-full {{#if isDesktop}}h-[460px] p-5 lg:p-8 bg-gradient-to-b from-[#FFFFFF] to-[#E0F2F9] border-white/60{{else}}bg-white rounded-2xl p-6 shadow-[0px_4px_12px_0px_#00000010] border-white/80{{/if}} flex flex-col transition-all duration-500 border rounded-xl overflow-hidden relative">
   <span class="text-[#0B1F3B] font-serif leading-none select-none {{#if isDesktop}}text-4xl lg:text-6xl mb-2{{else}}text-4xl mb-3{{/if}}">&#10077;</span>
 
-  <p {{#if isDesktop}}x-ref="message"{{/if}} class="{{sizeClass 'body'}} font-inter font-normal text-left flex-1 {{#if isDesktop}}text-[#2D2D2D] mb-4 lg:mb-6 line-clamp-5{{else}}text-[#2D2D2D] mb-4 line-clamp-4{{/if}}"
-     {{#if isDesktop}}x-text="item.testimonial"{{/if}}>
-    {{#unless isDesktop}}"{{getByLang message lang}}"{{/unless}}
-  </p>
+  <div class="flex min-h-0 flex-1 flex-col gap-2 {{#if isDesktop}}mb-4 lg:mb-6{{else}}mb-4{{/if}}">
+    <div class="min-h-0 overflow-hidden">
+      <p {{#if isDesktop}}x-ref="message"{{/if}} class="{{sizeClass 'body'}} font-inter font-normal text-left {{#if isDesktop}}text-[#2D2D2D] line-clamp-[7]{{else}}text-[#2D2D2D] line-clamp-4{{/if}}"
+         {{#if isDesktop}}x-text="item.testimonial"{{/if}}>
+        {{#unless isDesktop}}"{{getByLang message lang}}"{{/unless}}
+      </p>
+    </div>
 
-  {{#if isDesktop}}
-    <button type="button" x-show="messageOverflows || (item.testimonial && item.testimonial.length > 180)" @click.stop="showFullMessage = true"
-            class="mb-4 self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
-            >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
-    {{> components/ui/modal/alumni_message
-      isDesktop=true
-      profileExpr="item.photo || '/public/image/orang.png'"
-      nameExpr='item.name'
-      positionExpr='item.position'
-      messageExpr='item.testimonial'
-    }}
-  {{/if}}
+    {{#if isDesktop}}
+      <button type="button" x-show="messageOverflows" @click.stop="showFullMessage = true"
+              class="self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
+              >{{#if (eq lang 'en')}}Read more{{else if (eq lang 'ja')}}続きを読む{{else}}Baca selengkapnya{{/if}}</button>
+      {{> components/ui/modal/alumni_message
+        isDesktop=true
+        profileExpr="item.photo || '/public/image/orang.png'"
+        nameExpr='item.name'
+        positionExpr='item.position'
+        messageExpr='item.testimonial'
+        ratingExpr='Number(item.rating) || 5'
+      }}
+    {{/if}}
+  </div>
 
   <div class="w-full h-px {{#if isDesktop}}bg-gray-300/60 mb-4 lg:mb-6{{else}}bg-slate-200/80 mb-4{{/if}}"></div>
 
