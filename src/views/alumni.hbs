@@ -71,7 +71,7 @@
     <section class="w-full flex flex-col items-center gap-8">
       <div x-show="alumniItems.length > 0" class="w-full grid md:grid-cols-2 xl:grid-cols-3 gap-6">
         <template x-for="alumni in alumniItems" :key="alumni.id">
-          <article x-data="{ messageOverflows: false }" x-effect="getByLang(alumni.message, lang); $nextTick(() => { messageOverflows = $refs.message.scrollHeight > $refs.message.clientHeight })" class="relative h-[400px] rounded-[20px] border border-[#E2E8F0] shadow-[0px_12px_32px_-4px_rgba(11,31,59,0.03)] p-6 sm:p-8 flex flex-col gap-5 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[0px_12px_28px_rgba(11,31,59,0.10)]" style="background: linear-gradient(90deg, #FFFFFF 0%, #F1F5F9 100%);">
+          <article x-data="{ messageOverflows: false }" x-effect="getByLang(alumni.message, lang); $nextTick(() => { messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false })" @resize.window.debounce.150ms="messageOverflows = $refs.message ? $refs.message.scrollHeight > $refs.message.clientHeight : false" class="relative h-[400px] rounded-[20px] border border-[#E2E8F0] shadow-[0px_12px_32px_-4px_rgba(11,31,59,0.03)] p-6 sm:p-8 flex flex-col gap-5 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[0px_12px_28px_rgba(11,31,59,0.10)]" style="background: linear-gradient(90deg, #FFFFFF 0%, #F1F5F9 100%);">
             <!-- Decorative Quote -->
             <span class="font-inter absolute right-6 top-4 text-8xl font-extrabold text-[#0B1F3B] opacity-5 select-none pointer-events-none">&ldquo;</span>
 
@@ -97,17 +97,21 @@
             </div>
 
             <!-- Quote -->
-            <p x-ref="message" class="relative line-clamp-5 flex-1 text-sm leading-relaxed text-[#0F172A]">
-              &ldquo;<span x-text="getByLang(alumni.message, lang)"></span>&rdquo;
-            </p>
+            <div class="relative flex min-h-0 flex-1 flex-col gap-2">
+              <div class="min-h-0 overflow-hidden">
+                <p x-ref="message" class="line-clamp-[7] text-sm leading-relaxed text-[#0F172A]">
+                  &ldquo;<span x-text="getByLang(alumni.message, lang)"></span>&rdquo;
+                </p>
+              </div>
 
-            <button
-              type="button"
-              x-show="messageOverflows || getByLang(alumni.message, lang).length > 180"
-              @click="openMessage(alumni)"
-              class="self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
-              x-text="lang === 'en' ? 'Read more' : lang === 'ja' ? '続きを読む' : 'Baca selengkapnya'"
-            ></button>
+              <button
+                type="button"
+                x-show="messageOverflows"
+                @click="openMessage(alumni)"
+                class="self-start text-sm font-semibold text-[#003060] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#003060]/50"
+                x-text="lang === 'en' ? 'Read more' : lang === 'ja' ? '続きを読む' : 'Baca selengkapnya'"
+              ></button>
+            </div>
 
             <!-- Badge -->
             <div class="relative mt-auto">
@@ -160,6 +164,10 @@
           <div class="min-w-0">
             <h2 id="alumni-message-title" class="truncate text-lg font-bold text-[#0F172A]" x-text="selectedAlumni ? getByLang(selectedAlumni.name, lang) : ''"></h2>
             <p class="mt-1 truncate text-sm text-[#475569]" x-text="selectedAlumni ? getByLang(selectedAlumni.currentPosition, lang) : ''"></p>
+            {{> components/ui/star_rating/index
+              expr='getRating(selectedAlumni)'
+              class='mt-1.5'
+              size='size-4' }}
           </div>
         </div>
         <button

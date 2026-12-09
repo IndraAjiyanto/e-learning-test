@@ -27,6 +27,17 @@
               class="mt-1 truncate text-sm text-[#475569]"
               {{#if isDesktop}}x-text="{{{positionExpr}}}"{{/if}}
             >{{#unless isDesktop}}{{position}}{{/unless}}</p>
+            {{#if isDesktop}}
+              {{> components/ui/star_rating/index
+                expr=(default ratingExpr '5')
+                class='mt-1.5'
+                size='size-4' }}
+            {{else}}
+              {{> components/ui/star_rating/index
+                value=(default rating '5')
+                class='mt-1.5'
+                size='size-4' }}
+            {{/if}}
           </div>
         </div>
         <button
