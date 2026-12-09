@@ -30,8 +30,8 @@
 {{#if href}}
 <a
   href="{{href}}"
-  class="flex h-full min-w-0 w-full items-center justify-center gap-1.5 whitespace-normal rounded-none border-0 border-b-[3px] px-1.5 py-3 text-center font-inter text-xs leading-tight transition-all duration-300
-    lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:whitespace-nowrap lg:rounded-xl lg:border lg:border-[#E5E7EB] lg:px-3 lg:py-2 lg:text-left lg:text-sm
+  class="flex h-full min-w-0 w-full flex-col items-center justify-center gap-1.5 whitespace-normal rounded-none border-0 border-b-[3px] px-1.5 py-3 text-center font-inter text-xs leading-tight transition-all duration-300
+    lg:h-auto lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:whitespace-nowrap lg:rounded-xl lg:border lg:border-[#E5E7EB] lg:px-3 lg:py-2 lg:text-left lg:text-sm
     lg:hover:-translate-y-1 lg:hover:shadow-[0px_12px_28px_rgba(11,31,59,0.10)]
     {{#if active}}border-b-[#003060] bg-[#E0F2F9] font-semibold text-[#003060] lg:border-[#E5E7EB] lg:bg-[#E0F2F9] lg:text-[#003060]{{else}}border-b-transparent bg-transparent font-medium text-[#0B1F3B] lg:bg-white lg:text-[#374151]{{/if}}"
 >
@@ -44,8 +44,8 @@
   :class="activeSection === '{{section}}'
     ? 'border-b-[#003060] bg-[#E0F2F9] font-semibold text-[#003060] lg:border-[#E5E7EB] lg:bg-[#E0F2F9] lg:text-[#003060]'
     : 'border-b-transparent bg-transparent font-medium text-[#0B1F3B] lg:bg-white lg:text-[#374151]'"
-  class="flex h-full min-w-0 w-full items-center justify-center gap-1.5 whitespace-normal rounded-none border-0 border-b-[3px] px-1.5 py-3 text-center font-inter text-xs leading-tight transition-all duration-300
-    lg:h-auto lg:w-full lg:justify-start lg:gap-3 lg:whitespace-nowrap lg:rounded-xl lg:border lg:border-[#E5E7EB] lg:px-3 lg:py-2 lg:text-left lg:text-sm
+  class="flex h-full min-w-0 w-full flex-col items-center justify-center gap-1.5 whitespace-normal rounded-none border-0 border-b-[3px] px-1.5 py-3 text-center font-inter text-xs leading-tight transition-all duration-300
+    lg:h-auto lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:whitespace-nowrap lg:rounded-xl lg:border lg:border-[#E5E7EB] lg:px-3 lg:py-2 lg:text-left lg:text-sm
     lg:hover:-translate-y-1 lg:hover:shadow-[0px_12px_28px_rgba(11,31,59,0.10)]"
 >
   {{> _navItemInner}}
