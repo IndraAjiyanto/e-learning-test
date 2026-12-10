@@ -24,6 +24,7 @@ export class CertificatesController {
         courseId,
         req.user.id,
       );
+      res.setHeader('Cache-Control', 'private, max-age=300');
       return res.type('html').send(html);
     } catch (error: unknown) {
       const status =

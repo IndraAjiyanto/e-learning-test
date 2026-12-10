@@ -1039,17 +1039,19 @@ export class UserActivityService {
 
       return raw.map((r) => {
         const userCount = Number(r.userCount) || 0;
-        const categoryMax = Number(r.categoryMax) || 0;
+        const quota = r.quota === null ? null : Number(r.quota);
         const percentage =
-          categoryMax > 0 ? Math.round((userCount / categoryMax) * 100) : 0;
+          quota !== null && quota > 0
+            ? Math.max(0, Math.min(100, Math.round((userCount / quota) * 100)))
+            : 0;
         return {
           id: r.id,
           name: r.name,
           categoryId: r.categoryId,
           categoryName: r.categoryName || 'Program LMS',
           userCount,
-          quota: r.quota === null ? null : Number(r.quota),
-          percentage: userCount > 0 ? Math.max(percentage, 6) : 0,
+          quota,
+          percentage,
           rank: Number(r.rank) || 1,
         };
       });

@@ -1,7 +1,7 @@
 {{#if (eq jenis_file 'pdf')}}
-  <div class='py-10'>
-    <div class='max-w-2xl mx-auto px-6 py-10 bg-white rounded-xl shadow-lg'>
-      <h2 class='text-2xl font-bold mb-6 text-gray-900'>Edit PDF Material</h2>
+  <div class='py-8 sm:py-10 px-4 sm:px-6'>
+    <div class='max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 bg-white rounded-xl shadow-lg'>
+      <h2 class='text-xl sm:text-2xl font-bold mb-6 text-gray-900'>Edit PDF Material</h2>
 
       <form
         action='/learning-material/pdf/{{materi.id}}?_method=PATCH'
@@ -169,9 +169,9 @@
   </div>
 
 {{else if (eq jenis_file 'ppt')}}
-  <div class='py-10'>
-    <div class='max-w-2xl mx-auto px-6 py-10 bg-white rounded-xl shadow-lg'>
-      <h2 class='text-2xl font-bold mb-6 text-gray-900'>Edit PPT Material</h2>
+  <div class='py-8 sm:py-10 px-4 sm:px-6'>
+    <div class='max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 bg-white rounded-xl shadow-lg'>
+      <h2 class='text-xl sm:text-2xl font-bold mb-6 text-gray-900'>Edit PPT Material</h2>
 
       <form
         action='/learning-material/ppt/{{materi.id}}?_method=PATCH'
@@ -298,9 +298,9 @@
   </div>
 
 {{else if (eq jenis_file 'video')}}
-  <div class='py-10'>
-    <div class='max-w-2xl mx-auto px-6 py-10 bg-white rounded-xl shadow-lg'>
-      <h2 class='text-2xl font-bold mb-6 text-gray-900'>Edit Video Material</h2>
+  <div class='py-8 sm:py-10 px-4 sm:px-6'>
+    <div class='max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 bg-white rounded-xl shadow-lg'>
+      <h2 class='text-xl sm:text-2xl font-bold mb-6 text-gray-900'>Edit Video Material</h2>
 
       <form
         action='/learning-material/video/{{materi.id}}?_method=PATCH'

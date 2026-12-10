@@ -28,6 +28,13 @@ export class CertificatesService implements OnModuleDestroy {
   private activePdfRenders = 0;
   private readonly pdfQueue: (() => void)[] = [];
   private static readonly MAX_CONCURRENT_PDF_RENDERS = 2;
+  private readonly templateCache = new Map<string, string>();
+  private readonly templateLoadPromises = new Map<string, Promise<string>>();
+  private readonly pendingCertificateCreations = new Map<
+    string,
+    Promise<Certificates>
+  >();
+  private certificateIssueQueue: Promise<void> = Promise.resolve();
 
   constructor(
     @InjectRepository(Course)
@@ -140,6 +147,12 @@ export class CertificatesService implements OnModuleDestroy {
     return this.escapeHtml(value || 'Program').replace(/\s+/g, '<br>');
   }
 
+  private formatCourseMethod(value?: string | null): string {
+    const trimmed = value?.trim();
+    if (!trimmed) return 'Online';
+    return this.escapeHtml(trimmed.charAt(0).toUpperCase() + trimmed.slice(1));
+  }
+
   private formatDate(date?: Date | string | null): string {
     if (!date) return '';
     const d = new Date(date);
@@ -151,22 +164,112 @@ export class CertificatesService implements OnModuleDestroy {
     }).format(d);
   }
 
+  private async getTemplateHtml(templatePath: string): Promise<string> {
+    const cached = this.templateCache.get(templatePath);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const inFlight = this.templateLoadPromises.get(templatePath);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const loadPromise = fs.promises
+      .readFile(templatePath, 'utf8')
+      .then((rawHtml) => {
+        const prepared = this.injectDynamicNameLayoutScript(rawHtml);
+        this.templateCache.set(templatePath, prepared);
+        return prepared;
+      })
+      .finally(() => {
+        this.templateLoadPromises.delete(templatePath);
+      });
+
+    this.templateLoadPromises.set(templatePath, loadPromise);
+    return loadPromise;
+  }
+
+  private async runSerializedCertificateIssue<T>(
+    task: () => Promise<T>,
+  ): Promise<T> {
+    let release!: () => void;
+    const prev = this.certificateIssueQueue;
+    this.certificateIssueQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await prev;
+    try {
+      return await task();
+    } finally {
+      release();
+    }
+  }
+
+  private async ensureIssuedCertificate(
+    existing: Certificates | null,
+    user: User,
+    course: Course,
+  ): Promise<Certificates> {
+    if (existing?.noCertificate) {
+      return existing;
+    }
+
+    const key = `${user.id}:${course.id}`;
+    const inFlight = this.pendingCertificateCreations.get(key);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const creationPromise = this.runSerializedCertificateIssue(async () => {
+      const latest = await this.certificatesRepository.findOne({
+        where: { user: { id: user.id }, course: { id: course.id } },
+      });
+      if (latest?.noCertificate) {
+        return latest;
+      }
+
+      if (!latest) {
+        const created = this.certificatesRepository.create({
+          noCertificate: await this.nextCertificateNumber(),
+          certificate: null as unknown as string,
+          user,
+          course,
+        });
+        return this.certificatesRepository.save(created);
+      }
+
+      latest.noCertificate = await this.nextCertificateNumber();
+      return this.certificatesRepository.save(latest);
+    }).finally(() => {
+      this.pendingCertificateCreations.delete(key);
+    });
+
+    this.pendingCertificateCreations.set(key, creationPromise);
+    return creationPromise;
+  }
+
   async getPreviewHtml(courseId: string, userId: string): Promise<string> {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: ['biodata'],
-    });
+    const [user, course, userCourse, existingCertificate] = await Promise.all([
+      this.userRepository.findOne({
+        where: { id: userId },
+        relations: ['biodata'],
+      }),
+      this.courseRepository.findOne({
+        where: { id: courseId },
+        relations: ['category', 'courseType'],
+      }),
+      this.userCourseRepository.findOne({
+        where: { user: { id: userId }, course: { id: courseId } },
+      }),
+      this.certificatesRepository.findOne({
+        where: { user: { id: userId }, course: { id: courseId } },
+      }),
+    ]);
+
     if (!user) throw new NotFoundException('user not found');
-
-    const course = await this.courseRepository.findOne({
-      where: { id: courseId },
-      relations: ['category', 'courseType'],
-    });
     if (!course) throw new NotFoundException('course not found');
-
-    const userCourse = await this.userCourseRepository.findOne({
-      where: { user: { id: userId }, course: { id: courseId } },
-    });
     if (!userCourse) {
       throw new ForbiddenException('You are not enrolled in this program.');
     }
@@ -176,17 +279,13 @@ export class CertificatesService implements OnModuleDestroy {
       );
     }
 
-    let certificate = await this.certificatesRepository.findOne({
-      where: { user: { id: userId }, course: { id: courseId } },
-    });
-
     if (!user.biodata?.fullName?.trim()) {
       throw new BadRequestException(
         'Complete your biodata before opening the certificate.',
       );
     }
 
-    const isAlreadyIssued = Boolean(certificate?.noCertificate);
+    const isAlreadyIssued = Boolean(existingCertificate?.noCertificate);
 
     // Jika sertifikat belum pernah diterbitkan sebelumnya, wajibkan upload portfolio terlebih dahulu.
     // Jika sertifikat sudah pernah terbit resmi (memiliki noCertificate), sertifikat tetap sah dan dapat dilihat.
@@ -201,18 +300,11 @@ export class CertificatesService implements OnModuleDestroy {
       }
     }
 
-    if (!certificate) {
-      certificate = this.certificatesRepository.create({
-        noCertificate: await this.nextCertificateNumber(),
-        certificate: null as unknown as string,
-        user,
-        course,
-      });
-      certificate = await this.certificatesRepository.save(certificate);
-    } else if (!certificate.noCertificate) {
-      certificate.noCertificate = await this.nextCertificateNumber();
-      certificate = await this.certificatesRepository.save(certificate);
-    }
+    const certificate = await this.ensureIssuedCertificate(
+      existingCertificate,
+      user,
+      course,
+    );
 
     const templatePath = path.join(
       process.cwd(),
@@ -236,7 +328,7 @@ export class CertificatesService implements OnModuleDestroy {
       course.category?.name || 'Program',
     );
     const categoryType = this.escapeHtml(course.category?.type || 'Bootcamp');
-    const courseMethod = this.escapeHtml(course.method || 'Online');
+    const courseMethod = this.formatCourseMethod(course.method);
     const courseName = this.escapeHtml(course.name || 'Program');
     const classType = this.escapeHtml(
       course.courseType?.nameClassesType || 'Excellent',
@@ -245,10 +337,10 @@ export class CertificatesService implements OnModuleDestroy {
       user.biodata?.fullName?.trim() || user.username || 'Participant',
     );
     const certificateNumber = this.escapeHtml(certificate.noCertificate);
-    let html = fs.readFileSync(templatePath, 'utf8');
+    const templateHtml = await this.getTemplateHtml(templatePath);
     let programLabelIndex = 0;
 
-    html = html
+    return templateHtml
       .replace('No. KSA-KC-[0000]', `No. ${certificateNumber}`)
       .replace('Participant Full Name', fullName)
       .replace('[Bootcamp Track Name]', courseName)
@@ -273,8 +365,6 @@ export class CertificatesService implements OnModuleDestroy {
           return `${openingTag}${label}${closingTag}`;
         },
       );
-
-    return this.injectDynamicNameLayoutScript(html);
   }
 
   /**

@@ -1,5 +1,5 @@
 <div
-  class='py-10'
+  class='py-8 sm:py-10 px-4 sm:px-6'
   x-data="{ // Form validation states
   formData: {
     content: { id: `{{award.content.id}}`, en: `{{award.content.en}}`, ja: `{{award.content.ja}}` },
@@ -51,8 +51,8 @@
   @input='recomputeDirty()'
   @change='recomputeDirty()'
 >
-  <div class='max-w-2xl mx-auto px-6 py-10 bg-white rounded-xl shadow-lg'>
-    <h2 class='text-2xl font-semibold mb-6 text-gray-900'>Edit Award</h2>
+  <div class='max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 bg-white rounded-xl shadow-lg'>
+    <h2 class='text-xl sm:text-2xl font-semibold mb-6 text-gray-900'>Edit Award</h2>
 
     <form
       action='/award/{{award.id}}?_method=PATCH'

@@ -93,7 +93,7 @@ describe('UserActivityService dashboard metrics', () => {
         categoryName: 'Category A',
         userCount: 9,
         quota: 20,
-        percentage: 100,
+        percentage: 45,
         rank: 1,
       },
       {
@@ -103,7 +103,7 @@ describe('UserActivityService dashboard metrics', () => {
         categoryName: 'Category A',
         userCount: 5,
         quota: 10,
-        percentage: 56,
+        percentage: 50,
         rank: 2,
       },
       {
@@ -113,7 +113,7 @@ describe('UserActivityService dashboard metrics', () => {
         categoryName: 'Category B',
         userCount: 4,
         quota: null,
-        percentage: 100,
+        percentage: 0,
         rank: 1,
       },
     ]);
