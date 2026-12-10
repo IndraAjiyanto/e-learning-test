@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import { isEmail } from 'class-validator';
 import { User } from '../entities/user.entity';
 import { UsersService } from 'src/users/users.service';
 import { CreateUserDto } from 'src/users/dto/create-user.dto';
@@ -177,6 +178,14 @@ export class AuthService {
 
     if (createUserDto.password !== createUserDto.confirm_password) {
       throw new BadRequestException('Password does not match');
+    }
+
+    // No global ValidationPipe, so the DTO's @IsEmail is not enforced: a blank
+    // email used to be saved and then fail in nodemailer ("No recipients defined").
+    createUserDto.email =
+      typeof createUserDto.email === 'string' ? createUserDto.email.trim() : '';
+    if (!isEmail(createUserDto.email)) {
+      throw new BadRequestException('A valid email address is required');
     }
 
     const existingUser = await this.userRepository.findOne({

@@ -373,7 +373,6 @@ export class CertificatesService implements OnModuleDestroy {
       '--disable-gpu',
       '--no-first-run',
       '--no-zygote',
-      '--single-process',
       '--hide-scrollbars',
       '--mute-audio',
     ];
@@ -446,7 +445,15 @@ export class CertificatesService implements OnModuleDestroy {
           if (sparticuzPath && fs.existsSync(sparticuzPath)) {
             return await playwrightChromium.launch({
               executablePath: sparticuzPath,
-              args: [...(sparticuzModule.args || []), ...commonArgs],
+              // --single-process is meant for Lambda; on a long-lived shared browser it
+              // crashes when one of several contexts closes ("Target page, context or
+              // browser has been closed").
+              args: [
+                ...(sparticuzModule.args || []).filter(
+                  (arg) => arg !== '--single-process',
+                ),
+                ...commonArgs,
+              ],
               headless: true,
             });
           }
@@ -528,25 +535,56 @@ export class CertificatesService implements OnModuleDestroy {
     );
   }
 
+  private isBrowserGoneError(err: unknown): boolean {
+    const message = err instanceof Error ? err.message : String(err);
+    return /has been closed|Target crashed|Browser closed|disconnected/i.test(
+      message,
+    );
+  }
+
+  private async resetBrowser(browser: Browser): Promise<void> {
+    if (this.sharedBrowser === browser) {
+      this.sharedBrowser = null;
+    }
+    await browser.close().catch(() => undefined);
+  }
+
+  private async renderPdfOnce(browser: Browser, html: string): Promise<Buffer> {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.setContent(html, { waitUntil: 'load' });
+      await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
+      const pdf = await page.pdf({
+        format: 'A4',
+        landscape: true,
+        printBackground: true,
+        preferCSSPageSize: true,
+        margin: { top: '0', right: '0', bottom: '0', left: '0' },
+      });
+      return Buffer.from(pdf);
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  }
+
   async renderCertificatePdf(html: string): Promise<Buffer> {
     await this.acquirePdfRenderSlot();
     try {
       const browser = await this.getBrowser();
-      const context = await browser.newContext();
       try {
-        const page = await context.newPage();
-        await page.setContent(html, { waitUntil: 'load' });
-        await page.evaluate(() => document.fonts?.ready).catch(() => undefined);
-        const pdf = await page.pdf({
-          format: 'A4',
-          landscape: true,
-          printBackground: true,
-          preferCSSPageSize: true,
-          margin: { top: '0', right: '0', bottom: '0', left: '0' },
-        });
-        return Buffer.from(pdf);
-      } finally {
-        await context.close().catch(() => undefined);
+        return await this.renderPdfOnce(browser, html);
+      } catch (err) {
+        if (!this.isBrowserGoneError(err)) {
+          throw err;
+        }
+        // The shared browser died: relaunch it and retry once.
+        console.warn(
+          '[CertificatesService] Browser closed during render, relaunching:',
+          err instanceof Error ? err.message : err,
+        );
+        await this.resetBrowser(browser);
+        return await this.renderPdfOnce(await this.getBrowser(), html);
       }
     } finally {
       this.releasePdfRenderSlot();
