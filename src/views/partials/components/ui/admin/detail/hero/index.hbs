@@ -29,7 +29,7 @@
   <div class='w-full flex flex-col lg:flex-row gap-[20px] justify-start items-start'>
 
     {{!-- Cover 500x264 --}}
-    <div class='box-border w-[500px] shrink-0 h-[264px] flex flex-row gap-0 justify-center items-center bg-[#F8F9FA] [outline:1px_solid_#D9D9D9] [outline-offset:-0.5px] rounded-[8px] overflow-hidden'>
+    <div class='box-border w-full lg:w-[500px] shrink-0 h-[200px] sm:h-[264px] flex flex-row gap-0 justify-center items-center bg-[#F8F9FA] [outline:1px_solid_#D9D9D9] [outline-offset:-0.5px] rounded-[8px] overflow-hidden'>
       {{#if course.image}}
       <img src='{{course.image}}' alt='Cover {{course.name}}' class='w-full h-full object-cover' />
       {{else}}

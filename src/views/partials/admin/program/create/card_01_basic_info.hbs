@@ -6,10 +6,10 @@
 <div class='flex flex-col gap-[16px] w-full'>
 
   {{!-- Cover + Name/Group Row --}}
-  <div class='flex flex-row gap-[16px] w-full'>
+  <div class='flex flex-col md:flex-row gap-[16px] w-full'>
 
     {{!-- Cover Upload --}}
-    <div class='w-[363px] shrink-0'
+    <div class='w-full md:w-[363px] shrink-0'
       x-data="{
         previewUrl: null,
         oldPhoto: {{#if course}}'{{course.image}}'{{else}}null{{/if}},

@@ -1,14 +1,14 @@
-<div class="max-w-5xl mx-auto px-6 py-10 space-y-12">
-  <h2 class="text-2xl font-bold mb-6">Session Materials</h2>
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 sm:space-y-12">
+  <h2 class="text-xl sm:text-2xl font-bold mb-6">Session Materials</h2>
 
-  <div class="bg-white rounded-xl shadow-lg p-6">
+  <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
     <h3 class="text-lg font-semibold mb-4">PDF Materials</h3>
     {{#if materipdf.length}}
     <ul class="space-y-2">
       {{#each materipdf}}
-      <li class="flex justify-between items-center bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
-        <span class="text-gray-800">{{title}}</span>
-        <div class="flex space-x-2">
+      <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
+        <span class="text-gray-800 break-words">{{title}}</span>
+        <div class="flex flex-wrap gap-2 shrink-0">
           <a href="/learning-material/{{id}}/download" 
              class="bg-gray-900 text-white px-3 py-1 rounded-lg shadow hover:bg-gray-700 transition">Download</a>
           <form action="/learning-material/{{id}}/{{../id}}?_method=DELETE" method="post" class="inline">
@@ -25,14 +25,14 @@
     {{/if}}
   </div>
 
-  <div class="bg-white rounded-xl shadow-lg p-6">
+  <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
     <h3 class="text-lg font-semibold mb-4">Video Materials</h3>
     {{#if materivideo.length}}
     <ul class="space-y-2">
       {{#each materivideo}}
-      <li class="flex justify-between items-center bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
-        <span class="text-gray-800">{{title}}</span>
-        <div class="flex space-x-2">
+      <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
+        <span class="text-gray-800 break-words">{{title}}</span>
+        <div class="flex flex-wrap gap-2 shrink-0">
           <a href="/learning-material/{{id}}/download" 
              class="bg-gray-900 text-white px-3 py-1 rounded-lg shadow hover:bg-gray-700 transition">Download</a>
           <form action="/learning-material/{{id}}/{{../id}}?_method=DELETE" method="post" class="inline">
@@ -49,14 +49,14 @@
     {{/if}}
   </div>
 
-  <div class="bg-white rounded-xl shadow-lg p-6">
+  <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
     <h3 class="text-lg font-semibold mb-4">PPT Materials</h3>
     {{#if materippt.length}}
     <ul class="space-y-2">
       {{#each materippt}}
-      <li class="flex justify-between items-center bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
-        <span class="text-gray-800">{{title}}</span>
-        <div class="flex space-x-2">
+      <li class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-gray-50 p-3 rounded-lg shadow-sm hover:bg-gray-100 transition">
+        <span class="text-gray-800 break-words">{{title}}</span>
+        <div class="flex flex-wrap gap-2 shrink-0">
           <a href="/learning-material/{{id}}/download" 
              class="bg-gray-900 text-white px-3 py-1 rounded-lg shadow hover:bg-gray-700 transition">Download</a>
           <form action="/learning-material/{{id}}/{{../id}}?_method=DELETE" method="post" class="inline">
@@ -74,9 +74,9 @@
   </div>
 
   <div>
-    <h2 class="text-2xl font-bold mb-6">Add Material</h2>
+    <h2 class="text-xl sm:text-2xl font-bold mb-6">Add Material</h2>
     <div x-data="{ tab: 'pdf' }" class="space-y-6">
-      <div class="flex space-x-4">
+      <div class="flex flex-wrap gap-2 sm:gap-4">
         <button @click="tab = 'pdf'" 
                 :class="tab === 'pdf' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'" 
                 class="px-4 py-2 rounded-lg shadow transition">PDF</button>

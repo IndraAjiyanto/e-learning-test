@@ -5,7 +5,7 @@
   Data: { user, mentor_logbook (MentorLogbook + user + biodata + session.weeks.course) }
   Header Navy #003060 + 2-Column Layout (Left 560px cards, Right 348px cards).
 --}}
-<div class='py-10 px-6'>
+<div class='py-8 sm:py-10 px-4 sm:px-6'>
   <div class='max-w-[1052px] mx-auto flex flex-col gap-[24px] w-full'>
 
     {{!-- Top Navigation & Action Row --}}
@@ -36,19 +36,19 @@
     <div class='box-border w-full h-fit flex flex-col justify-start items-stretch rounded-[20px] overflow-hidden shadow-[0px_4px_20px_0px_rgba(0,0,0,0.06)]'>
 
       {{!-- Header Navy Banner --}}
-      <div class='box-border w-full h-[98px] shrink-0 flex flex-row gap-[20px] p-[20px_28px] justify-between items-center bg-[#003060] rounded-t-[20px]'>
+      <div class='box-border w-full min-h-[82px] sm:h-[98px] shrink-0 flex flex-row gap-[20px] p-4 sm:p-[20px_28px] justify-between items-center bg-[#003060] rounded-t-[20px]'>
         <div class='flex-1 min-w-0 flex flex-col gap-[4px] justify-center items-start'>
-          <h1 class='text-[28px]/[1.21] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#FFFFFF] font-inter font-bold tracking-[-1px] text-left'>
+          <h1 class='text-xl sm:text-[28px]/[1.21] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#FFFFFF] font-inter font-bold tracking-[-0.5px] sm:tracking-[-1px] text-left'>
             Mentor Logbook Details
           </h1>
-          <p class='text-[16px]/[1.25] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#F3F3F3] font-inter font-medium text-left'>
+          <p class='text-sm sm:text-[16px]/[1.25] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#F3F3F3] font-inter font-medium text-left'>
             {{default mentor_logbook.session.weeks.course.name 'Detailed progress overview'}}
           </p>
         </div>
       </div>
 
       {{!-- Body Container --}}
-      <div class='box-border w-full h-fit flex flex-col gap-[14px] p-[24px_28px] justify-start items-stretch bg-[#FFFFFF] border border-[#D9D9D9] border-t-0 rounded-b-[20px]'>
+      <div class='box-border w-full h-fit flex flex-col gap-[14px] p-4 sm:p-[24px_28px] justify-start items-stretch bg-[#FFFFFF] border border-[#D9D9D9] border-t-0 rounded-b-[20px]'>
 
         <div class='w-full h-fit flex flex-col lg:flex-row gap-[16px] justify-start items-start'>
 

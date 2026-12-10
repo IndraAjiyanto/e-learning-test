@@ -8,7 +8,7 @@
 <div class='flex flex-col gap-[16px] w-full'>
 
   {{!-- Time & Registration Deadline Row --}}
-  <div class='flex flex-row gap-[16px] w-full'>
+  <div class='grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-row gap-[16px] w-full'>
     <div class='flex-1' x-show='!paidClass'>
       {{#> components/ui/admin/form/form-field label="Time Start*" for="time_start" errorId="time_start_error"}}
         <div class='box-border w-full shrink-0 h-[44px] flex flex-row gap-[8px] p-[10px_14px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#D4D4D4] [outline-offset:-0.5px] rounded-[8px]'
@@ -52,7 +52,7 @@
   </div>
 
   {{!-- Month / Day / Start Date / End Date Row --}}
-  <div class='flex flex-row gap-[16px] w-full'>
+  <div class='grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-row gap-[16px] w-full'>
     <div class='flex-1' x-show='paidClass'>
       {{#> components/ui/admin/form/form-field label="Month*" for="month" errorId="month_error"}}
         <div class='box-border w-full shrink-0 h-[44px] flex flex-row gap-[8px] p-[10px_14px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#D4D4D4] [outline-offset:-0.5px] rounded-[8px]'

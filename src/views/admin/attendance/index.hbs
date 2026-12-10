@@ -1,15 +1,15 @@
-<div class="max-w-5xl mx-auto px-6 py-10 pt-28" x-data="{ search: '' }">
-  <div class="flex justify-between items-center mb-6">
-    <h2 class="text-3xl font-bold text-center text-gray-800">Attendance List</h2>
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 pt-20 sm:pt-28" x-data="{ search: '' }">
+  <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
+    <h2 class="text-2xl sm:text-3xl font-bold text-left sm:text-center text-gray-800">Attendance List</h2>
 
-    <div class="flex items-center gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
       <input 
         type="text" 
         placeholder="Search attendance..." 
         x-model="search"
-        class="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-900"
+        class="w-full sm:w-auto border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-900"
       />
-      <a href="/attendance/create" class="bg-gray-900 text-white px-4 py-2 rounded-lg shadow hover:bg-gray-600 transition">
+      <a href="/attendance/create" class="w-full sm:w-auto text-center bg-gray-900 text-white px-4 py-2 rounded-lg shadow hover:bg-gray-600 transition whitespace-nowrap">
         Add Attendance
       </a>
     </div>
