@@ -1,6 +1,6 @@
 {{!-- 
   Komponen: Pagination
-  Lokasi: src/views/partials/components/alumni/pagination.hbs
+  Lokasi: src/views/partials/components/ui/pagination/index.hbs
 
   Props:
   - currentPage  : Expression Alpine untuk halaman aktif
@@ -8,43 +8,82 @@
   - onPageChange : Nama method Alpine untuk mengganti halaman
 --}}
 
-<div
+<nav
+  aria-label="Pagination"
   x-cloak
   x-show="{{totalPages}} > 1"
-  class="flex items-center justify-center gap-2 mt-auto pt-10 lg:gap-3"
+  x-data="{
+    getVisiblePages() {
+      const total = Number({{totalPages}}) || 0;
+      const current = Math.min(Math.max(1, Number({{currentPage}}) || 1), total);
+      if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      if (current <= 4) {
+        return [1, 2, 3, 4, 5, '...', total];
+      }
+      if (current >= total - 3) {
+        return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+      }
+      return [1, '...', current - 1, current, current + 1, '...', total];
+    }
+  }"
+  class="flex flex-col items-center gap-3 mt-auto pt-10"
 >
+  <div class="flex items-center justify-center gap-1.5 sm:gap-2">
 
-  <!-- Previous -->
-  <button
-    type="button"
-    @click="{{onPageChange}}(Math.max(1, {{currentPage}} - 1))"
-    :disabled="{{currentPage}} === 1"
-    class="flex size-9 items-center justify-center text-gray-700 bg-white border border-gray-300 rounded-full shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed lg:size-[52px]"
-  >
-    <i class="fas fa-chevron-left text-xs lg:text-base"></i>
-  </button>
-
-  <!-- Page Numbers -->
-  <template x-for="page in {{totalPages}}" :key="page">
+    <!-- Previous -->
     <button
       type="button"
-      @click="{{onPageChange}}(page)"
-      class="flex size-9 items-center justify-center font-sans font-semibold text-xs border rounded-full shadow-sm transition lg:size-[52px] lg:text-base"
-      :class="{{currentPage}} === page
-        ? 'bg-[#0B1F3B] text-white border-[#0B1F3B]'
-        : 'text-[#0B1F3B] bg-white border-[#0B1F3B] hover:bg-[#0B1F3B]/10'"
-      x-text="page"
-    ></button>
-  </template>
+      aria-label="Previous page"
+      @click="{{onPageChange}}(Math.max(1, {{currentPage}} - 1))"
+      :disabled="{{currentPage}} <= 1"
+      class="flex size-9 sm:size-10 lg:size-11 shrink-0 items-center justify-center text-gray-700 bg-white border border-gray-300 rounded-full shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      <i class="fas fa-chevron-left text-xs sm:text-sm"></i>
+    </button>
 
-  <!-- Next -->
-  <button
-    type="button"
-    @click="{{onPageChange}}(Math.min({{totalPages}}, {{currentPage}} + 1))"
-    :disabled="{{currentPage}} === {{totalPages}}"
-    class="flex size-9 items-center justify-center text-gray-700 bg-white border border-gray-300 rounded-full shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed lg:size-[52px]"
-  >
-    <i class="fas fa-chevron-right text-xs lg:text-base"></i>
-  </button>
+    <!-- Compact Mobile Indicator (< sm) -->
+    <span class="flex sm:hidden items-center px-3 text-xs font-semibold text-[#0B1F3B] whitespace-nowrap">
+      Page <span class="mx-1" x-text="{{currentPage}}"></span> of <span class="ml-1" x-text="{{totalPages}}"></span>
+    </span>
 
-</div>
+    <!-- Windowed Page Numbers (sm+) -->
+    <div class="hidden sm:flex items-center gap-1.5 lg:gap-2">
+      <template x-for="(item, idx) in getVisiblePages()" :key="idx">
+        <div>
+          <template x-if="item === '...'">
+            <span
+              class="flex size-10 lg:size-11 shrink-0 items-center justify-center text-sm font-semibold text-gray-400 select-none"
+              aria-hidden="true"
+            >...</span>
+          </template>
+          <template x-if="item !== '...'">
+            <button
+              type="button"
+              @click="{{onPageChange}}(item)"
+              :aria-current="{{currentPage}} === item ? 'page' : false"
+              class="flex min-w-10 h-10 lg:min-w-11 lg:h-11 px-2 shrink-0 items-center justify-center font-sans font-semibold text-xs lg:text-sm border rounded-full shadow-sm transition"
+              :class="{{currentPage}} === item
+                ? 'bg-[#0B1F3B] text-white border-[#0B1F3B]'
+                : 'text-[#0B1F3B] bg-white border-gray-300 hover:border-[#0B1F3B] hover:bg-[#0B1F3B]/10'"
+              x-text="item"
+            ></button>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    <!-- Next -->
+    <button
+      type="button"
+      aria-label="Next page"
+      @click="{{onPageChange}}(Math.min({{totalPages}}, {{currentPage}} + 1))"
+      :disabled="{{currentPage}} >= {{totalPages}}"
+      class="flex size-9 sm:size-10 lg:size-11 shrink-0 items-center justify-center text-gray-700 bg-white border border-gray-300 rounded-full shadow-sm transition hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      <i class="fas fa-chevron-right text-xs sm:text-sm"></i>
+    </button>
+
+  </div>
+</nav>
