@@ -63,7 +63,7 @@
               type="button"
               @click="{{onPageChange}}(item)"
               :aria-current="{{currentPage}} === item ? 'page' : false"
-              class="flex min-w-10 h-10 lg:min-w-11 lg:h-11 px-2 shrink-0 items-center justify-center font-sans font-semibold text-xs lg:text-sm border rounded-full shadow-sm transition"
+              class="flex size-10 lg:size-11 shrink-0 items-center justify-center font-sans font-semibold text-xs lg:text-sm border rounded-full shadow-sm transition"
               :class="{{currentPage}} === item
                 ? 'bg-[#0B1F3B] text-white border-[#0B1F3B]'
                 : 'text-[#0B1F3B] bg-white border-gray-300 hover:border-[#0B1F3B] hover:bg-[#0B1F3B]/10'"
