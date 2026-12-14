@@ -770,6 +770,11 @@
     color: #003060;
     font-weight: 600;
   }
+
+  #overviewDetail .ka-audio-player,
+  #overviewDetail audio {
+    margin: 12px 0;
+  }
 </style>
 
 <script>
@@ -778,9 +783,9 @@
   var OVERVIEW_ALLOWED_TAGS = [
     'P','BR','B','STRONG','I','EM','U','S','MARK','SMALL','SUB','SUP','SPAN','DIV',
     'H1','H2','H3','H4','H5','H6','UL','OL','LI','A','BLOCKQUOTE','PRE','CODE','HR',
-    'FIGURE','FIGCAPTION','IMG','TABLE','THEAD','TBODY','TR','TH','TD'
+    'FIGURE','FIGCAPTION','IMG','AUDIO','TABLE','THEAD','TBODY','TR','TH','TD'
   ];
-  var OVERVIEW_ALLOWED_ATTRS = ['href','src','alt','title','colspan','rowspan','class'];
+  var OVERVIEW_ALLOWED_ATTRS = ['href','src','alt','title','controls','preload','colspan','rowspan','class'];
 
   function sanitizeOverviewHtml(html) {
     // DOMParser menghasilkan dokumen inert: script tidak jalan, resource tidak di-fetch.

@@ -72,6 +72,8 @@ import { SyllabusModule } from './syllabus/syllabus.module';
 import { FinalAssignmentModule } from './final_assignment/final_assignment.module';
 import { SearchModule } from './search/search.module';
 import { BulkDeleteModule } from './bulk_delete/bulk-delete.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
+import { MaintenanceMiddleware } from './maintenance/maintenance.middleware';
 import path from 'path';
 
 @Module({
@@ -157,6 +159,7 @@ import path from 'path';
     FinalAssignmentModule,
     SearchModule,
     BulkDeleteModule,
+    MaintenanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
@@ -202,6 +205,11 @@ export class AppModule {
 
     consumer
       .apply(FooterMiddleware)
+      .exclude({ path: '/invoice/webhook/xendit', method: RequestMethod.POST })
+      .forRoutes('*');
+
+    consumer
+      .apply(MaintenanceMiddleware)
       .exclude({ path: '/invoice/webhook/xendit', method: RequestMethod.POST })
       .forRoutes('*');
   }

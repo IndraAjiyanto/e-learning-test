@@ -1,0 +1,339 @@
+{{!--
+  Component: Quiz Question Media Helpers (Admin) — L0 Alpine mixin & FE validation
+  Path: components/ui/admin/form/question-media-script.hbs
+  Used by: admin/questions/create.hbs, admin/questions/edit.hbs
+--}}
+<script>
+  window.quizMediaConfig = {
+    MAX_IMAGE_BYTES: 5 * 1024 * 1024,
+    MAX_AUDIO_BYTES: 20 * 1024 * 1024,
+    IMAGE_MIME_TYPES: ['image/jpeg', 'image/jpg', 'image/png'],
+    IMAGE_EXTENSIONS: ['.jpg', '.jpeg', '.png'],
+    AUDIO_MIME_MAP: {
+      'audio/aac': ['.aac'],
+      'audio/mp4': ['.m4a', '.mp4'],
+      'audio/mpeg': ['.mp3'],
+      'audio/mp3': ['.mp3'],
+      'audio/ogg': ['.oga', '.ogg'],
+      'audio/wav': ['.wav'],
+      'audio/wave': ['.wav'],
+      'audio/webm': ['.webm'],
+      'audio/x-m4a': ['.m4a'],
+      'audio/x-wav': ['.wav'],
+    },
+    AUDIO_EXTENSIONS: ['.aac', '.m4a', '.mp4', '.mp3', '.oga', '.ogg', '.wav', '.webm'],
+  };
+
+  window.formatQuizMediaSize = function (bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  };
+
+  window.validateQuizMediaFile = function (file, kind) {
+    if (!file) return { valid: false, message: 'No file selected.' };
+    const cfg = window.quizMediaConfig;
+    const name = String(file.name || '');
+    const dotIdx = name.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? name.slice(dotIdx).toLowerCase() : '';
+    const mime = String(file.type || '').split(';')[0].trim().toLowerCase();
+
+    if (file.size <= 0) {
+      return {
+        valid: false,
+        message: kind === 'image' ? 'The image file is empty.' : 'The audio file is empty.',
+      };
+    }
+
+    if (kind === 'image') {
+      const mimeOk = !mime || cfg.IMAGE_MIME_TYPES.includes(mime);
+      const extOk = cfg.IMAGE_EXTENSIONS.includes(ext);
+      if (!mimeOk || !extOk) {
+        return {
+          valid: false,
+          message: 'Invalid image format. Only JPG, JPEG, and PNG files are allowed.',
+        };
+      }
+      if (file.size > cfg.MAX_IMAGE_BYTES) {
+        return {
+          valid: false,
+          message: `Image size (${window.formatQuizMediaSize(file.size)}) exceeds the 5 MB limit.`,
+        };
+      }
+      return { valid: true };
+    }
+
+    const allowedExtsForMime = mime ? cfg.AUDIO_MIME_MAP[mime] : cfg.AUDIO_EXTENSIONS;
+    if (!allowedExtsForMime || !allowedExtsForMime.includes(ext)) {
+      return {
+        valid: false,
+        message: 'Invalid audio format. Upload MP3, WAV, OGG, M4A, AAC, or WEBM audio.',
+      };
+    }
+    if (file.size > cfg.MAX_AUDIO_BYTES) {
+      return {
+        valid: false,
+        message: `Voice note size (${window.formatQuizMediaSize(file.size)}) exceeds the 20 MB limit.`,
+      };
+    }
+    return { valid: true };
+  };
+
+  window.quizQuestionMediaMixin = function () {
+    return {
+      questionPreviewUrl: null,
+      questionImageName: '',
+      questionImageSize: '',
+      questionImageError: '',
+      questionImageDragging: false,
+
+      audioPreviewUrl: null,
+      questionAudioName: '',
+      questionAudioSize: '',
+      questionAudioError: '',
+      questionAudioDragging: false,
+
+      optionImagePreviewA: null,
+      optionImagePreviewB: null,
+      optionImagePreviewC: null,
+      optionImagePreviewD: null,
+      optionImageNameA: '',
+      optionImageNameB: '',
+      optionImageNameC: '',
+      optionImageNameD: '',
+      optionImageSizeA: '',
+      optionImageSizeB: '',
+      optionImageSizeC: '',
+      optionImageSizeD: '',
+      optionImageErrorA: '',
+      optionImageErrorB: '',
+      optionImageErrorC: '',
+      optionImageErrorD: '',
+      optionImageDraggingA: false,
+      optionImageDraggingB: false,
+      optionImageDraggingC: false,
+      optionImageDraggingD: false,
+
+      optionAudioPreviewA: null,
+      optionAudioPreviewB: null,
+      optionAudioPreviewC: null,
+      optionAudioPreviewD: null,
+      optionAudioNameA: '',
+      optionAudioNameB: '',
+      optionAudioNameC: '',
+      optionAudioNameD: '',
+      optionAudioSizeA: '',
+      optionAudioSizeB: '',
+      optionAudioSizeC: '',
+      optionAudioSizeD: '',
+      optionAudioErrorA: '',
+      optionAudioErrorB: '',
+      optionAudioErrorC: '',
+      optionAudioErrorD: '',
+      optionAudioDraggingA: false,
+      optionAudioDraggingB: false,
+      optionAudioDraggingC: false,
+      optionAudioDraggingD: false,
+
+      _notifyMediaError(title, message) {
+        if (typeof window.showErrorToast === 'function') {
+          window.showErrorToast(title, message);
+        }
+      },
+
+      _assignDroppedFile(inputEl, file) {
+        if (!inputEl || !file || typeof DataTransfer === 'undefined') return;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        inputEl.files = dt.files;
+      },
+
+      _applyQuestionImage(file) {
+        if (!file) return;
+        const check = window.validateQuizMediaFile(file, 'image');
+        if (!check.valid) {
+          this.questionImageError = check.message;
+          if (this.$refs.questionFile) this.$refs.questionFile.value = '';
+          this._notifyMediaError('Invalid Question Image', check.message);
+          return;
+        }
+        this.questionImageError = '';
+        if (this.questionPreviewUrl) URL.revokeObjectURL(this.questionPreviewUrl);
+        this.questionPreviewUrl = URL.createObjectURL(file);
+        this.questionImageName = file.name;
+        this.questionImageSize = window.formatQuizMediaSize(file.size);
+        if ('removeQuestionImage' in this) this.removeQuestionImage = false;
+      },
+
+      handleFileChange(event) {
+        const file = event.target.files?.[0];
+        if (file) this._applyQuestionImage(file);
+      },
+
+      handleFileDrop(event) {
+        this.questionImageDragging = false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file) return;
+        this._assignDroppedFile(this.$refs.questionFile, file);
+        this._applyQuestionImage(file);
+      },
+
+      questionClearFile() {
+        if (this.questionPreviewUrl) URL.revokeObjectURL(this.questionPreviewUrl);
+        this.questionPreviewUrl = null;
+        this.questionImageName = '';
+        this.questionImageSize = '';
+        this.questionImageError = '';
+        if ('questionOldPhoto' in this) this.questionOldPhoto = null;
+        if ('removeQuestionImage' in this) this.removeQuestionImage = true;
+        if (this.$refs.questionFile) this.$refs.questionFile.value = '';
+      },
+
+      _applyQuestionAudio(file) {
+        if (!file) return;
+        const check = window.validateQuizMediaFile(file, 'audio');
+        if (!check.valid) {
+          this.questionAudioError = check.message;
+          if (this.$refs.audioFile) this.$refs.audioFile.value = '';
+          this._notifyMediaError('Invalid Question Voice Note', check.message);
+          return;
+        }
+        this.questionAudioError = '';
+        if (this.audioPreviewUrl) URL.revokeObjectURL(this.audioPreviewUrl);
+        this.audioPreviewUrl = URL.createObjectURL(file);
+        this.questionAudioName = file.name;
+        this.questionAudioSize = window.formatQuizMediaSize(file.size);
+        if ('removeQuestionAudio' in this) this.removeQuestionAudio = false;
+      },
+
+      handleAudioChange(event) {
+        const file = event.target.files?.[0];
+        if (file) this._applyQuestionAudio(file);
+      },
+
+      handleAudioDrop(event) {
+        this.questionAudioDragging = false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file) return;
+        this._assignDroppedFile(this.$refs.audioFile, file);
+        this._applyQuestionAudio(file);
+      },
+
+      clearAudioFile() {
+        if (this.audioPreviewUrl) URL.revokeObjectURL(this.audioPreviewUrl);
+        this.audioPreviewUrl = null;
+        this.questionAudioName = '';
+        this.questionAudioSize = '';
+        this.questionAudioError = '';
+        if ('questionOldAudio' in this) this.questionOldAudio = null;
+        if ('removeQuestionAudio' in this) this.removeQuestionAudio = true;
+        if (this.$refs.audioFile) this.$refs.audioFile.value = '';
+      },
+
+      _applyAnswerImage(file, letter) {
+        if (!file) return;
+        const check = window.validateQuizMediaFile(file, 'image');
+        const input = this.$refs[`answerImage${letter}`];
+        if (!check.valid) {
+          this[`optionImageError${letter}`] = check.message;
+          if (input) input.value = '';
+          this._notifyMediaError(`Invalid Option ${letter} Image`, check.message);
+          return;
+        }
+        this[`optionImageError${letter}`] = '';
+        const previewKey = `optionImagePreview${letter}`;
+        if (this[previewKey]) URL.revokeObjectURL(this[previewKey]);
+        this[previewKey] = URL.createObjectURL(file);
+        this[`optionImage${letter}`] = true;
+        this[`optionImageName${letter}`] = file.name;
+        this[`optionImageSize${letter}`] = window.formatQuizMediaSize(file.size);
+        if (`removeOptionImage${letter}` in this) this[`removeOptionImage${letter}`] = false;
+      },
+
+      handleAnswerImageChange(event, letter) {
+        const file = event.target.files?.[0];
+        if (file) this._applyAnswerImage(file, letter);
+      },
+
+      handleAnswerImageDrop(event, letter) {
+        this[`optionImageDragging${letter}`] = false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file) return;
+        this._assignDroppedFile(this.$refs[`answerImage${letter}`], file);
+        this._applyAnswerImage(file, letter);
+      },
+
+      clearAnswerImage(letter) {
+        const previewKey = `optionImagePreview${letter}`;
+        if (this[previewKey]) URL.revokeObjectURL(this[previewKey]);
+        this[previewKey] = null;
+        this[`optionImage${letter}`] = null;
+        this[`optionImageName${letter}`] = '';
+        this[`optionImageSize${letter}`] = '';
+        this[`optionImageError${letter}`] = '';
+        if (`removeOptionImage${letter}` in this) this[`removeOptionImage${letter}`] = true;
+        const input = this.$refs[`answerImage${letter}`];
+        if (input) input.value = '';
+      },
+
+      _applyAnswerAudio(file, letter) {
+        if (!file) return;
+        const check = window.validateQuizMediaFile(file, 'audio');
+        const input = this.$refs[`answerAudio${letter}`];
+        if (!check.valid) {
+          this[`optionAudioError${letter}`] = check.message;
+          if (input) input.value = '';
+          this._notifyMediaError(`Invalid Option ${letter} Voice Note`, check.message);
+          return;
+        }
+        this[`optionAudioError${letter}`] = '';
+        const previewKey = `optionAudioPreview${letter}`;
+        if (this[previewKey]) URL.revokeObjectURL(this[previewKey]);
+        this[previewKey] = URL.createObjectURL(file);
+        if (`optionAudio${letter}` in this) this[`optionAudio${letter}`] = true;
+        this[`optionAudioName${letter}`] = file.name;
+        this[`optionAudioSize${letter}`] = window.formatQuizMediaSize(file.size);
+        if (`removeOptionAudio${letter}` in this) this[`removeOptionAudio${letter}`] = false;
+      },
+
+      handleAnswerAudioChange(event, letter) {
+        const file = event.target.files?.[0];
+        if (file) this._applyAnswerAudio(file, letter);
+      },
+
+      handleAnswerAudioDrop(event, letter) {
+        this[`optionAudioDragging${letter}`] = false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file) return;
+        this._assignDroppedFile(this.$refs[`answerAudio${letter}`], file);
+        this._applyAnswerAudio(file, letter);
+      },
+
+      clearAnswerAudio(letter) {
+        const previewKey = `optionAudioPreview${letter}`;
+        if (this[previewKey]) URL.revokeObjectURL(this[previewKey]);
+        this[previewKey] = null;
+        if (`optionAudio${letter}` in this) this[`optionAudio${letter}`] = null;
+        this[`optionAudioName${letter}`] = '';
+        this[`optionAudioSize${letter}`] = '';
+        this[`optionAudioError${letter}`] = '';
+        if (`removeOptionAudio${letter}` in this) this[`removeOptionAudio${letter}`] = true;
+        const input = this.$refs[`answerAudio${letter}`];
+        if (input) input.value = '';
+      },
+
+      hasOptionMedia(letter) {
+        const hasImg = Boolean(
+          this[`optionImagePreview${letter}`] ||
+            (this[`optionImage${letter}`] && !this[`removeOptionImage${letter}`]),
+        );
+        const hasAud = Boolean(
+          this[`optionAudioPreview${letter}`] ||
+            (this[`optionAudio${letter}`] && !this[`removeOptionAudio${letter}`]),
+        );
+        return hasImg || hasAud;
+      },
+    };
+  };
+</script>

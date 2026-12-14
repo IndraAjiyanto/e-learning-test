@@ -23,6 +23,8 @@ import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
 import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
+import { ValidateAudioInterceptor } from 'src/common/interceptors/validate-audio.interceptor';
+import { ValidateAudio } from 'src/common/decorators/validate-audio.decorator';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
@@ -73,6 +75,25 @@ export class PortfoliosController {
       );
       res.redirect('/portfolios');
     }
+  }
+
+  @Roles('user')
+  @Post('upload-audio')
+  @UseInterceptors(
+    FileInterceptor('audio', multerConfigMemoryOnly),
+    ValidateAudioInterceptor,
+  )
+  @ValidateAudio({ folder: 'portfolio/temp' })
+  uploadAudio(@Res() res: Response, @Req() req: Request) {
+    const audioUrl = (req.body as { uploadedAudioUrls?: string[] })
+      ?.uploadedAudioUrls?.[0];
+    if (!audioUrl) {
+      return res.status(400).json({
+        success: 0,
+        message: 'Audio upload failed',
+      });
+    }
+    return res.json({ success: 1, file: { url: audioUrl } });
   }
 
   @Roles('user')

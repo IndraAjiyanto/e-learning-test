@@ -14,9 +14,9 @@
   var OVERVIEW_ALLOWED_TAGS = [
     'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'MARK', 'SMALL', 'SUB', 'SUP', 'SPAN', 'DIV',
     'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'A', 'BLOCKQUOTE', 'PRE', 'CODE', 'HR',
-    'FIGURE', 'FIGCAPTION', 'IMG', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'
+    'FIGURE', 'FIGCAPTION', 'IMG', 'AUDIO', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'
   ];
-  var OVERVIEW_ALLOWED_ATTRS = ['href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'class', 'style'];
+  var OVERVIEW_ALLOWED_ATTRS = ['href', 'src', 'alt', 'title', 'controls', 'preload', 'colspan', 'rowspan', 'class', 'style'];
 
   function sanitizeOverviewHtml(html) {
     // DOMParser menghasilkan dokumen inert: script tidak jalan, resource tidak di-fetch.
@@ -60,6 +60,12 @@
           .map(function (op) {
             if (typeof op.insert === 'string') return op.insert.replace(/\n/g, '<br>');
             if (op.insert && op.insert.image) return '<p><img src="' + op.insert.image + '" alt="image" class="max-w-full rounded-lg"/></p>';
+            if (op.insert && op.insert.audio) {
+              var audioSrc = typeof op.insert.audio === 'object' ? op.insert.audio.url : op.insert.audio;
+              if (audioSrc && String(audioSrc).indexOf('/asset/') === 0) {
+                return '<p><audio class="ql-audio-embed" controls preload="metadata" src="' + String(audioSrc).replace(/"/g, '&quot;') + '"></audio></p>';
+              }
+            }
             return '';
           })
           .join('');

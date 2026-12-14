@@ -20,6 +20,12 @@ export class Answer {
   @Column()
   answer: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  image: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  audio: string | null;
+
   @Column({ default: false })
   isCorrect: boolean;
 

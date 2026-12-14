@@ -18,10 +18,9 @@ import { Request, Response } from 'express';
 import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { QuizService } from 'src/quiz/quiz.service';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
-import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
-import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
+import { QuestionMediaInterceptor } from './interceptors/question-media.interceptor';
 import { SessionService } from 'src/sessions/session.service';
 import { AnswersService } from 'src/answers/answers.service';
 import { UserAnswersService } from 'src/user_answers/user_answers.service';
@@ -40,22 +39,50 @@ export class QuestionsController {
   @Roles('admin', 'super_admin')
   @Post(':quizId')
   @UseInterceptors(
-    FileInterceptor('image', multerConfigMemoryOnly),
-    ValidateImageInterceptor,
+    FileFieldsInterceptor(
+      [
+        { name: 'image', maxCount: 1 },
+        { name: 'audio', maxCount: 1 },
+        { name: 'answerImageA', maxCount: 1 },
+        { name: 'answerImageB', maxCount: 1 },
+        { name: 'answerImageC', maxCount: 1 },
+        { name: 'answerImageD', maxCount: 1 },
+        { name: 'answerAudioA', maxCount: 1 },
+        { name: 'answerAudioB', maxCount: 1 },
+        { name: 'answerAudioC', maxCount: 1 },
+        { name: 'answerAudioD', maxCount: 1 },
+      ],
+      multerConfigMemoryOnly,
+    ),
+    QuestionMediaInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'quiz_question',
-  })
   async create(
     @Res() res: Response,
     @Req() req: Request,
     @Body() createQuestionDto: CreateQuestionDto,
     @Param('quizId') quizId: string,
   ) {
+    let questionSaved = false;
     try {
       if (await this.quizService.hasAttempts(quizId)) {
+        const uploaded = req.body as {
+          uploadedImageUrls?: string[];
+          uploadedAudioUrls?: string[];
+          uploadedAnswerImageUrls?: Array<string | null>;
+          uploadedAnswerAudioUrls?: Array<string | null>;
+        };
+        await Promise.all(
+          [
+            ...(uploaded.uploadedImageUrls || []),
+            ...(uploaded.uploadedAudioUrls || []),
+            ...(uploaded.uploadedAnswerImageUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+            ...(uploaded.uploadedAnswerAudioUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+          ].map((url) => this.questionsService.deleteFile(url)),
+        );
         flashToastError(
           req,
           'Cannot Add Question',
@@ -64,15 +91,23 @@ export class QuestionsController {
         return res.redirect(`/quiz/${quizId}`);
       }
       createQuestionDto.quizId = quizId;
-      createQuestionDto.image = (
-        req.body as { uploadedImageUrls?: string[] }
-      )?.uploadedImageUrls?.[0];
+      const uploaded = req.body as {
+        uploadedImageUrls?: string[];
+        uploadedAudioUrls?: string[];
+        uploadedAnswerImageUrls?: Array<string | null>;
+        uploadedAnswerAudioUrls?: Array<string | null>;
+      };
+      createQuestionDto.image = uploaded.uploadedImageUrls?.[0];
+      createQuestionDto.audio = uploaded.uploadedAudioUrls?.[0];
 
       const questions = await this.questionsService.create(createQuestionDto);
+      questionSaved = true;
       for (let i = 0; i < createQuestionDto.options.length; i++) {
         await this.answersService.create({
           questionsId: questions['id'],
           answer: createQuestionDto.options[i],
+          image: uploaded.uploadedAnswerImageUrls?.[i] ?? null,
+          audio: uploaded.uploadedAnswerAudioUrls?.[i] ?? null,
           is_correct: i === Number(createQuestionDto.answers),
         });
       }
@@ -84,6 +119,26 @@ export class QuestionsController {
       );
       return res.redirect(`/quiz/${quizId}`);
     } catch (err: unknown) {
+      const uploaded = req.body as {
+        uploadedImageUrls?: string[];
+        uploadedAudioUrls?: string[];
+        uploadedAnswerImageUrls?: Array<string | null>;
+        uploadedAnswerAudioUrls?: Array<string | null>;
+      };
+      if (!questionSaved) {
+        await Promise.all(
+          [
+            ...(uploaded.uploadedImageUrls || []),
+            ...(uploaded.uploadedAudioUrls || []),
+            ...(uploaded.uploadedAnswerImageUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+            ...(uploaded.uploadedAnswerAudioUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+          ].map((url) => this.questionsService.deleteFile(url)),
+        );
+      }
       flashToastError(
         req,
         'Failed to Create Question',
@@ -138,14 +193,23 @@ export class QuestionsController {
   @Roles('admin', 'super_admin')
   @Patch(':questionId/:quizId')
   @UseInterceptors(
-    FileInterceptor('image', multerConfigMemoryOnly),
-    ValidateImageInterceptor,
+    FileFieldsInterceptor(
+      [
+        { name: 'image', maxCount: 1 },
+        { name: 'audio', maxCount: 1 },
+        { name: 'answerImageA', maxCount: 1 },
+        { name: 'answerImageB', maxCount: 1 },
+        { name: 'answerImageC', maxCount: 1 },
+        { name: 'answerImageD', maxCount: 1 },
+        { name: 'answerAudioA', maxCount: 1 },
+        { name: 'answerAudioB', maxCount: 1 },
+        { name: 'answerAudioC', maxCount: 1 },
+        { name: 'answerAudioD', maxCount: 1 },
+      ],
+      multerConfigMemoryOnly,
+    ),
+    QuestionMediaInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'quiz_question',
-  })
   async update(
     @Param('questionId') questionId: string,
     @Param('quizId') quizId: string,
@@ -153,20 +217,92 @@ export class QuestionsController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    let questions: Awaited<ReturnType<QuestionsService['findOne']>>;
+    let updateSaved = false;
     try {
-      const questions = await this.questionsService.findOne(questionId);
-      if (
-        (req.body as { uploadedImageUrls?: string[] })?.uploadedImageUrls
-          ?.length
-      ) {
-        updateQuestionDto.image =
-          (req.body as { uploadedImageUrls?: string[] })
-            ?.uploadedImageUrls?.[0] || '';
-        if (questions.image) {
-          await this.questionsService.deleteFile(questions.image);
-        }
+      questions = await this.questionsService.findOne(questionId);
+      const body = req.body as {
+        uploadedImageUrls?: string[];
+        uploadedAudioUrls?: string[];
+        uploadedAnswerImageUrls?: Array<string | null>;
+        uploadedAnswerAudioUrls?: Array<string | null>;
+        removeImage?: string;
+        removeAudio?: string;
+        removeAnswerImageA?: string;
+        removeAnswerImageB?: string;
+        removeAnswerImageC?: string;
+        removeAnswerImageD?: string;
+        removeAnswerAudioA?: string;
+        removeAnswerAudioB?: string;
+        removeAnswerAudioC?: string;
+        removeAnswerAudioD?: string;
+      };
+      const uploadedImage = body.uploadedImageUrls?.[0];
+      const uploadedAudio = body.uploadedAudioUrls?.[0];
+
+      if (uploadedImage) {
+        updateQuestionDto.image = uploadedImage;
+      } else if (body.removeImage === 'true') {
+        updateQuestionDto.image = null;
       }
-      await this.questionsService.update(questionId, updateQuestionDto);
+      if (uploadedAudio) {
+        updateQuestionDto.audio = uploadedAudio;
+      } else if (body.removeAudio === 'true') {
+        updateQuestionDto.audio = null;
+      }
+
+      const removeAnswerImages: Record<string, string | undefined> = {
+        A: body.removeAnswerImageA,
+        B: body.removeAnswerImageB,
+        C: body.removeAnswerImageC,
+        D: body.removeAnswerImageD,
+      };
+      const answerImages = ['A', 'B', 'C', 'D'].map((letter, index) => {
+        const uploadedUrl = body.uploadedAnswerImageUrls?.[index];
+        const removeImage = removeAnswerImages[letter] === 'true';
+        return uploadedUrl || removeImage ? uploadedUrl ?? null : undefined;
+      });
+      const removeAnswerAudios: Record<string, string | undefined> = {
+        A: body.removeAnswerAudioA,
+        B: body.removeAnswerAudioB,
+        C: body.removeAnswerAudioC,
+        D: body.removeAnswerAudioD,
+      };
+      const answerAudios = ['A', 'B', 'C', 'D'].map((letter, index) => {
+        const uploadedUrl = body.uploadedAnswerAudioUrls?.[index];
+        const removeAudio = removeAnswerAudios[letter] === 'true';
+        return uploadedUrl || removeAudio ? uploadedUrl ?? null : undefined;
+      });
+
+      await this.questionsService.update(
+        questionId,
+        updateQuestionDto,
+        answerImages,
+        answerAudios,
+      );
+      updateSaved = true;
+      if (questions.image && updateQuestionDto.image !== undefined) {
+        await this.questionsService.deleteFile(questions.image);
+      }
+      if (questions.audio && updateQuestionDto.audio !== undefined) {
+        await this.questionsService.deleteFile(questions.audio);
+      }
+      await Promise.all(
+        questions.answers
+          .filter(
+            (answer, index) =>
+              answer.image && answerImages[index] !== undefined,
+          )
+          .map((answer) => this.questionsService.deleteFile(answer.image!)),
+      );
+      await Promise.all(
+        questions.answers
+          .filter(
+            (answer, index) =>
+              answer.audio && answerAudios[index] !== undefined,
+          )
+          .map((answer) => this.questionsService.deleteFile(answer.audio!)),
+      );
       flashToast(
         req,
         'Changes Saved',
@@ -174,6 +310,26 @@ export class QuestionsController {
       );
       res.redirect(`/quiz/${quizId}`);
     } catch (error: unknown) {
+      const body = req.body as {
+        uploadedImageUrls?: string[];
+        uploadedAudioUrls?: string[];
+        uploadedAnswerImageUrls?: Array<string | null>;
+        uploadedAnswerAudioUrls?: Array<string | null>;
+      };
+      if (!updateSaved) {
+        await Promise.all(
+          [
+            ...(body.uploadedImageUrls || []),
+            ...(body.uploadedAudioUrls || []),
+            ...(body.uploadedAnswerImageUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+            ...(body.uploadedAnswerAudioUrls || []).filter(
+              (url): url is string => Boolean(url),
+            ),
+          ].map((url) => this.questionsService.deleteFile(url)),
+        );
+      }
       flashToastError(
         req,
         'Failed to Update Question',
@@ -205,6 +361,21 @@ export class QuestionsController {
       if (questions.image) {
         await this.questionsService.deleteFile(questions.image);
       }
+      if (questions.audio) {
+        await this.questionsService.deleteFile(questions.audio);
+      }
+      await Promise.all(
+        questions.answers
+          .map((answer) => answer.image)
+          .filter((url): url is string => Boolean(url))
+          .map((url) => this.questionsService.deleteFile(url)),
+      );
+      await Promise.all(
+        questions.answers
+          .map((answer) => answer.audio)
+          .filter((url): url is string => Boolean(url))
+          .map((url) => this.questionsService.deleteFile(url)),
+      );
       await this.questionsService.remove(questionId);
       flashToast(
         req,

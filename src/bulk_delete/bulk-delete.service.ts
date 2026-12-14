@@ -403,7 +403,12 @@ export class BulkDeleteService {
         if (answers.length > 0) {
           await answerRepo.remove(answers);
         }
-        filesToClean.push(...questions.map((q) => q.image));
+        filesToClean.push(
+          ...answers.flatMap((answer) => [answer.image, answer.audio]),
+        );
+        filesToClean.push(
+          ...questions.flatMap((question) => [question.image, question.audio]),
+        );
       }
 
       // Safety check khusus Assignment / Task
@@ -850,6 +855,11 @@ export class BulkDeleteService {
             'Cannot delete all questions because participants have already attempted quizzes.',
           );
         }
+        const answerRepo = manager.getRepository(Answer);
+        const answers = await answerRepo.find({ select: ['image', 'audio'] });
+        filesToClean.push(
+          ...answers.flatMap((answer) => [answer.image, answer.audio]),
+        );
         await manager
           .createQueryBuilder()
           .delete()

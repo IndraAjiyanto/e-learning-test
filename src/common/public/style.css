@@ -684,3 +684,548 @@ body {
   margin-top: 0.5rem !important;
   margin-bottom: 0.5rem !important;
 }
+
+/* ==========================================================================
+   Themed Custom Audio Player (Kesatria Academy #003060 / #E4F1F7)
+   ========================================================================== */
+.ka-audio-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid #D9E5F0;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  padding: 10px 14px;
+  box-shadow: 0 1px 2px rgba(0, 48, 96, 0.05);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  font-family: 'Inter', sans-serif;
+  box-sizing: border-box;
+}
+.ka-audio-player:hover {
+  border-color: #BFD3E5;
+  box-shadow: 0 2px 6px rgba(0, 48, 96, 0.08);
+}
+.ka-audio-player.is-playing {
+  border-color: #003060;
+  background: #F4F9FD;
+}
+.ka-audio-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background-color: #003060;
+  color: #FFFFFF;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 4px rgba(0, 48, 96, 0.18);
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+.ka-audio-play-btn:hover {
+  background-color: #002244;
+}
+.ka-audio-play-btn:active {
+  transform: scale(0.95);
+}
+.ka-audio-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.ka-audio-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ka-audio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: #003060;
+}
+.ka-audio-badge svg {
+  color: #055C90;
+  flex-shrink: 0;
+}
+.ka-audio-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ka-audio-time {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #525252;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ka-audio-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #DCEAF5;
+  cursor: pointer;
+  touch-action: none;
+}
+.ka-audio-track:focus-visible {
+  outline: 2px solid #003060;
+  outline-offset: 2px;
+}
+.ka-audio-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0%;
+  border-radius: 9999px;
+  background-color: #003060;
+  pointer-events: none;
+}
+.ka-audio-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: #003060;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 48, 96, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform 120ms ease;
+}
+.ka-audio-track:hover .ka-audio-thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+.ka-audio-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  color: #525252;
+  border: 1px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.ka-audio-mute-btn:hover {
+  background-color: #E4F1F7;
+  color: #003060;
+}
+.ka-audio-mute-btn.is-muted {
+  color: #DC2626;
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+}
+
+/* Native audio inside Quill contenteditable editor */
+.quill-editor-container .ql-editor audio.ql-audio-embed {
+  display: block;
+  width: min(100%, 520px);
+  height: 44px;
+  margin: 10px 0;
+  border-radius: 10px;
+  border: 1px solid #D9E5F0;
+  background-color: #F4F7FC;
+  padding: 2px;
+  color-scheme: light;
+}
+.quill-editor-container .ql-editor audio.ql-audio-embed::-webkit-media-controls-panel {
+  background-color: #F4F7FC;
+}
+
+/* ==========================================================================
+   Quill Editor Themed Voice Upload Modal & Recording Bar (#003060 / #E4F1F7)
+   ========================================================================== */
+.ql-toolbar.ql-snow button.ql-audio,
+.ql-toolbar.ql-snow button.ql-record-audio {
+  border-radius: 6px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.ql-toolbar.ql-snow button.ql-audio:hover,
+.ql-toolbar.ql-snow button.ql-record-audio:hover {
+  background-color: #E4F1F7 !important;
+  color: #003060 !important;
+}
+.ql-toolbar.ql-snow button.ql-record-audio.ql-recording {
+  background-color: #FEE2E2 !important;
+  color: #DC2626 !important;
+}
+
+.ka-rec-bar[hidden] {
+  display: none !important;
+}
+.ka-rec-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: #FEF2F2;
+  border-bottom: 1px solid #FECACA;
+  font-family: 'Inter', sans-serif;
+}
+.ka-rec-bar.is-uploading {
+  background-color: #F4F7FC;
+  border-bottom-color: #CFE6F5;
+}
+.ka-rec-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ka-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #DC2626;
+  animation: ka-rec-pulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.ka-rec-bar.is-uploading .ka-rec-dot {
+  background-color: #003060;
+}
+@keyframes ka-rec-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+.ka-rec-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: #991B1B;
+}
+.ka-rec-bar.is-uploading .ka-rec-status {
+  color: #003060;
+}
+.ka-rec-timer {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #DC2626;
+  background-color: #FFFFFF;
+  border: 1px solid #FECACA;
+  border-radius: 9999px;
+  padding: 1px 8px;
+}
+.ka-rec-limit {
+  font-size: 11px;
+  color: #718096;
+}
+.ka-rec-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ka-rec-cancel {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #D4D4D4;
+  background-color: #FFFFFF;
+  color: #404040;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-rec-cancel:hover:not(:disabled) {
+  background-color: #F5F5F5;
+}
+.ka-rec-stop {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #003060;
+  background-color: #003060;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-rec-stop:hover:not(:disabled) {
+  background-color: #002244;
+}
+.ka-rec-stop:disabled,
+.ka-rec-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ka-voice-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(10, 10, 10, 0.65);
+  backdrop-filter: blur(4px);
+  font-family: 'Inter', sans-serif;
+}
+.ka-voice-modal {
+  width: 100%;
+  max-width: 500px;
+  background-color: #FFFFFF;
+  border: 1px solid #D9D9D9;
+  border-radius: 16px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.ka-voice-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #E5E5E5;
+  background-color: #F8FAFC;
+}
+.ka-voice-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ka-voice-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: #E4F1F7;
+  color: #003060;
+  flex-shrink: 0;
+}
+.ka-voice-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #003060;
+}
+.ka-voice-modal-subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: #718096;
+}
+.ka-voice-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #718096;
+  cursor: pointer;
+}
+.ka-voice-modal-close:hover {
+  background-color: #E5E7EB;
+  color: #171717;
+}
+.ka-voice-modal-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ka-voice-dropzone[hidden],
+.ka-voice-preview-card[hidden],
+.ka-voice-error[hidden] {
+  display: none !important;
+}
+.ka-voice-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 20px;
+  border-radius: 12px;
+  border: 1.5px dashed #CBD5E1;
+  background-color: #F8FAFC;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.ka-voice-dropzone:hover,
+.ka-voice-dropzone.is-dragging {
+  border-color: #003060;
+  background-color: #EAF4FB;
+}
+.ka-voice-dropzone.has-error {
+  border-color: #FCA5A5;
+  background-color: rgba(254, 242, 242, 0.5);
+}
+.ka-voice-dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: #E4F1F7;
+  color: #003060;
+}
+.ka-voice-dropzone-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #003060;
+}
+.ka-voice-dropzone-hint {
+  margin: 0;
+  font-size: 11px;
+  color: #718096;
+}
+.ka-voice-dropzone-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #BFD3E5;
+  background-color: #FFFFFF;
+  color: #003060;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ka-voice-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #D9E5F0;
+  background-color: #F8FAFC;
+}
+.ka-voice-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ka-voice-preview-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ka-voice-preview-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #171717;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ka-voice-preview-size {
+  font-size: 11px;
+  color: #718096;
+}
+.ka-voice-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ka-voice-btn-change {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #D4D4D4;
+  background-color: #FFFFFF;
+  color: #003060;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-voice-btn-change:hover {
+  background-color: #F5F5F5;
+}
+.ka-voice-btn-remove {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #FCA5A5;
+  background-color: #FEF2F2;
+  color: #EF4444;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-voice-btn-remove:hover {
+  background-color: #FEE2E2;
+}
+.ka-voice-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #FECACA;
+  background-color: #FEF2F2;
+  color: #DC2626;
+  font-size: 12px;
+  line-height: 18px;
+}
+.ka-voice-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #E5E5E5;
+  background-color: #F8FAFC;
+}
+.ka-voice-btn-cancel {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #D4D4D4;
+  background-color: #FFFFFF;
+  color: #003060;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-voice-btn-cancel:hover:not(:disabled) {
+  background-color: #F5F5F5;
+}
+.ka-voice-btn-insert {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 1px solid #003060;
+  background-color: #003060;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ka-voice-btn-insert:hover:not(:disabled) {
+  background-color: #002244;
+}
+.ka-voice-btn-insert:disabled,
+.ka-voice-btn-cancel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
