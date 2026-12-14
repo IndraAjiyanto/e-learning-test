@@ -11,6 +11,7 @@ import { CommonModule } from 'src/common/common.module';
 import { SessionsModule } from 'src/sessions/session.module';
 import { AnswersModule } from 'src/answers/answers.module';
 import { UserAnswersModule } from 'src/user_answers/user_answers.module';
+import { QuestionMediaInterceptor } from './interceptors/question-media.interceptor';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { UserAnswersModule } from 'src/user_answers/user_answers.module';
     CommonModule,
   ],
   controllers: [QuestionsController],
-  providers: [QuestionsService],
+  providers: [QuestionsService, QuestionMediaInterceptor],
   exports: [QuestionsService],
 })
 export class QuestionsModule {}

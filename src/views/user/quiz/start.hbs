@@ -134,6 +134,15 @@ document.addEventListener("DOMContentLoaded", function(){
     const form = document.querySelector('#formSubmit');
     const radios = document.querySelectorAll("input[type='radio']");
 
+    form?.addEventListener('play', (event) => {
+        const playingAudio = event.target;
+        if (!(playingAudio instanceof HTMLAudioElement)) return;
+
+        form.querySelectorAll('audio').forEach((audio) => {
+            if (audio !== playingAudio) audio.pause();
+        });
+    }, true);
+
     // 1. Bersihkan cache kuis dari user lain di browser ini (isolasi privasi)
     const currentPrefix = `quiz_${currentQuizId}_user_${currentUserId}_`;
     const quizPrefix = `quiz_${currentQuizId}_user_`;
@@ -233,6 +242,12 @@ document.addEventListener("DOMContentLoaded", function(){
                 });
                 window.addEventListener('quiz:answers-loaded', () => {
                     this.updateAnsweredStatus();
+                });
+                this.$watch('currentQuestion', () => {
+                    this.$el.querySelectorAll('audio').forEach((audio) => {
+                        audio.pause();
+                        audio.currentTime = 0;
+                    });
                 });
                 this.updateAnsweredStatus();
             },

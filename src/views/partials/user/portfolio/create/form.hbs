@@ -117,7 +117,7 @@
             <template x-for='(upload, idx) in imageUploads' :key='upload.id'>
               <div class='flex h-[52px] w-full items-center justify-between gap-3 rounded-[8px] border border-[#D4D4D4] bg-white px-3 hover:shadow-sm'>
                 <div class='flex min-w-0 items-center gap-3'>
-                  <label class='flex-shrink-0 cursor-pointer rounded-[6px] bg-[#0B1F3B1A] px-3.5 py-1.5 font-inter text-sm font-medium text-black transition-colors hover:bg-slate-200'>
+                  <label class='flex-shrink-0 cursor-pointer rounded-[6px] border border-[#BFD3E5] bg-[#EAF4FB] px-3.5 py-1.5 font-inter text-sm font-semibold text-[#003060] transition-colors hover:bg-[#DCEAF5]'>
                     {{t 'test.myPortfolio.modal.chooseFile'}}
                     <input type='file' name='image' class='hidden' accept='image/jpeg,image/jpg,image/png' @change='handleFile($event, idx)'>
                   </label>

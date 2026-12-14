@@ -86,6 +86,12 @@ window.addEventListener("load", function(){
                                 </div>
                                 {{/if}}
 
+                                {{#if audio}}
+                                <div>
+                                    <audio src="{{audio}}" controls preload="metadata" data-audio-label="Question Voice Note" class="w-full"></audio>
+                                </div>
+                                {{/if}}
+
                                 <!-- Question Text -->
                                 <p class="font-semibold text-[#171717] text-lg leading-relaxed">
                                     {{questionText}}
@@ -102,19 +108,29 @@ window.addEventListener("load", function(){
                             {{#each answers}}
 
                             <label
-                                class="flex items-start sm:items-center p-3 sm:p-4 border border-[#E5E5E5] rounded-xl cursor-pointer hover:bg-[#FAFAFA] hover:border-[#D4D4D4] transition-all duration-200 group/option"
+                                class="flex items-start p-3 sm:p-4 border border-[#E5E5E5] rounded-xl cursor-pointer hover:bg-[#FAFAFA] hover:border-[#D4D4D4] transition-all duration-200 group/option"
                             >
 
                                 <input
                                     type="radio"
                                     name="q-{{../id}}"
                                     value="{{id}}"
-                                    class="w-5 h-5 radio border-[#D4D4D4] checked:text-[#404040] checked:bg-white"
+                                    class="mt-0.5 w-5 h-5 radio border-[#D4D4D4] checked:text-[#404040] checked:bg-white"
                                 >
 
-                                <span class="ml-4 text-slate-800 font-medium group-hover/option:text-[#171717] transition-colors">
-                                    {{answer}}
-                                </span>
+                                <div class="ml-4 min-w-0 flex-1 text-slate-800 font-medium group-hover/option:text-[#171717] transition-colors">
+                                    {{#if answer}}<div>{{answer}}</div>{{/if}}
+                                    {{#if image}}
+                                    <div class="mt-2 inline-flex rounded-lg border border-[#E5E5E5] bg-white p-1.5">
+                                        <img src="{{image}}" alt="Answer option image" class="max-h-48 max-w-full rounded object-contain">
+                                    </div>
+                                    {{/if}}
+                                    {{#if audio}}
+                                    <div class="mt-2">
+                                        <audio src="{{audio}}" controls preload="metadata" data-audio-label="Answer Voice Note" class="w-full"></audio>
+                                    </div>
+                                    {{/if}}
+                                </div>
 
                             </label>
 
@@ -468,6 +484,15 @@ document.addEventListener("DOMContentLoaded", function(){
     const form = document.querySelector('#formSubmit');
     const radios = document.querySelectorAll("input[type='radio']");
 
+    form?.addEventListener('play', (event) => {
+        const playingAudio = event.target;
+        if (!(playingAudio instanceof HTMLAudioElement)) return;
+
+        form.querySelectorAll('audio').forEach((audio) => {
+            if (audio !== playingAudio) audio.pause();
+        });
+    }, true);
+
     radios.forEach(radio => {
 
         const savedValue = localStorage.getItem(radio.name);
@@ -511,6 +536,13 @@ function quiz() {
                     this.updateAnsweredStatus();
                 }
 
+            });
+
+            this.$watch('currentQuestion', () => {
+                this.$el.querySelectorAll('audio').forEach((audio) => {
+                    audio.pause();
+                    audio.currentTime = 0;
+                });
             });
 
             this.updateAnsweredStatus();

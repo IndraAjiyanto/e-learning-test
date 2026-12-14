@@ -70,6 +70,47 @@ class CustomVideo extends BaseVideo {
   }
 }
 
+function normalizeAudioUrl(url) {
+  const cleanUrl = String(url || '').trim();
+  return cleanUrl.startsWith('/asset/') ? cleanUrl : '';
+}
+
+function escapeHtmlAttribute(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const BaseAudio = Quill.import('blots/embed');
+class CustomAudio extends BaseAudio {
+  static blotName = 'audio';
+  static tagName = 'audio';
+  static className = 'ql-audio-embed';
+
+  static create(value) {
+    const node = super.create();
+    const url = normalizeAudioUrl(
+      typeof value === 'object' && value !== null ? value.url : value,
+    );
+    node.setAttribute('controls', '');
+    node.setAttribute('preload', 'metadata');
+    if (url) node.setAttribute('src', url);
+    return node;
+  }
+
+  static value(node) {
+    return normalizeAudioUrl(node.getAttribute('src'));
+  }
+
+  html() {
+    const url = normalizeAudioUrl(this.domNode.getAttribute('src'));
+    if (!url) return '';
+    return `<audio class="ql-audio-embed" controls preload="metadata" src="${escapeHtmlAttribute(url)}"></audio>`;
+  }
+}
+
 Quill.register(
   {
     'attributors/style/lineHeight': LineHeightStyle,
@@ -77,6 +118,7 @@ Quill.register(
     'formats/lineHeight': LineHeightStyle,
     'formats/line-height': LineHeightStyle,
     'formats/video': CustomVideo,
+    'formats/audio': CustomAudio,
     'modules/tableUI': QuillTableUI,
   },
   true,
@@ -193,6 +235,92 @@ export function editorJsBlocksToHtml(raw) {
   return typeof parsed === 'string' ? parsed : '';
 }
 
+const MAX_EDITOR_AUDIO_BYTES = 20 * 1024 * 1024;
+const MAX_EDITOR_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const EDITOR_AUDIO_MIME_MAP = {
+  'audio/aac': ['.aac'],
+  'audio/mp4': ['.m4a', '.mp4'],
+  'audio/mpeg': ['.mp3'],
+  'audio/mp3': ['.mp3'],
+  'audio/ogg': ['.oga', '.ogg'],
+  'audio/wav': ['.wav'],
+  'audio/wave': ['.wav'],
+  'audio/webm': ['.webm'],
+  'audio/x-m4a': ['.m4a'],
+  'audio/x-wav': ['.wav'],
+};
+const EDITOR_AUDIO_EXTENSIONS = ['.aac', '.m4a', '.mp4', '.mp3', '.oga', '.ogg', '.wav', '.webm'];
+
+function formatEditorFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getFileExtension(filename) {
+  const name = String(filename || '');
+  const idx = name.lastIndexOf('.');
+  return idx >= 0 ? name.slice(idx).toLowerCase() : '';
+}
+
+function validateEditorAudioFile(file) {
+  if (!file) return { valid: false, message: 'No audio file selected.' };
+  if (file.size <= 0) return { valid: false, message: 'The audio file is empty.' };
+  const ext = getFileExtension(file.name);
+  const mime = String(file.type || '').split(';')[0].trim().toLowerCase();
+  const allowedExts = mime ? EDITOR_AUDIO_MIME_MAP[mime] : EDITOR_AUDIO_EXTENSIONS;
+  if (!allowedExts || !allowedExts.includes(ext)) {
+    return {
+      valid: false,
+      message: 'Invalid audio format. Upload MP3, WAV, OGG, M4A, AAC, or WEBM audio.',
+    };
+  }
+  if (file.size > MAX_EDITOR_AUDIO_BYTES) {
+    return {
+      valid: false,
+      message: `Audio file (${formatEditorFileSize(file.size)}) exceeds the 20 MB limit.`,
+    };
+  }
+  return { valid: true };
+}
+
+function validateEditorImageFile(file, uploadUrl) {
+  if (!file) return { valid: false, message: 'No image file selected.' };
+  if (file.size <= 0) return { valid: false, message: 'The image file is empty.' };
+  const isPortfolio = String(uploadUrl || '').includes('/portfolio/');
+  const allowedMimes = isPortfolio
+    ? ['image/jpeg', 'image/jpg', 'image/png']
+    : ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+  const allowedExts = isPortfolio
+    ? ['.jpg', '.jpeg', '.png']
+    : ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+  const ext = getFileExtension(file.name);
+  const mime = String(file.type || '').split(';')[0].trim().toLowerCase();
+  if ((mime && !allowedMimes.includes(mime)) || !allowedExts.includes(ext)) {
+    return {
+      valid: false,
+      message: isPortfolio
+        ? 'Format gambar tidak didukung. Gunakan JPG, JPEG, atau PNG.'
+        : 'Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.',
+    };
+  }
+  if (file.size > MAX_EDITOR_IMAGE_BYTES) {
+    return {
+      valid: false,
+      message: `Ukuran gambar (${formatEditorFileSize(file.size)}) melebihi batas maksimal 10 MB.`,
+    };
+  }
+  return { valid: true };
+}
+
+function formatRecordingTimer(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
 /**
  * Factory inisialisasi Quill
  */
@@ -222,7 +350,7 @@ export function createQuillEditor(holder, options = {}) {
     [{ script: 'sub' }, { script: 'super' }],
     [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
     [{ direction: 'rtl' }, { align: [] }],
-    ['link', 'image', 'video', 'formula', 'table'],
+    ['link', 'image', 'video', 'audio', 'record-audio', 'formula', 'table'],
     ['clean'],
   ];
 
@@ -239,6 +367,10 @@ export function createQuillEditor(holder, options = {}) {
     modules,
   });
   el.__quill = quill;
+  const imageUploadUrl = options.uploadUrl || '/program/upload-image';
+  const audioUploadUrl =
+    options.audioUploadUrl ||
+    imageUploadUrl.replace(/\/upload-image(?:\?.*)?$/, '/upload-audio');
 
   const toolbar = quill.getModule('toolbar');
   if (toolbar) {
@@ -265,16 +397,334 @@ export function createQuillEditor(holder, options = {}) {
     }
   }
 
-  if (options.uploadUrl) {
-    const toolbar = quill.getModule('toolbar');
+  if (toolbar && toolbar.container) {
+    const audioButton = toolbar.container.querySelector('.ql-audio');
+    const recordButton = toolbar.container.querySelector('.ql-record-audio');
+    const micIcon =
+      '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11a2.25 2.25 0 0 0 2.25-2.25v-4.5a2.25 2.25 0 0 0-4.5 0v4.5A2.25 2.25 0 0 0 9 11Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.25 8.75a3.75 3.75 0 0 0 7.5 0M9 12.5v2.25m-2.25 0h4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    const stopIcon =
+      '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="4" width="10" height="10" rx="1" fill="currentColor"/></svg>';
+
+    if (audioButton) {
+      audioButton.innerHTML =
+        '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3.5v8.25a2.25 2.25 0 1 1-1.5-2.12V5l7.5-1.5v6.75a2.25 2.25 0 1 1-1.5-2.12V2L7 3.5Z" fill="currentColor"/></svg>';
+      audioButton.title = 'Upload voice note';
+      audioButton.setAttribute('aria-label', 'Upload voice note');
+    }
+
+    const setRecordingState = (isRecording) => {
+      if (!recordButton) return;
+      recordButton.innerHTML = isRecording ? stopIcon : micIcon;
+      recordButton.title = isRecording
+        ? 'Stop recording'
+        : 'Record voice note';
+      recordButton.setAttribute('aria-label', recordButton.title);
+      recordButton.classList.toggle('ql-recording', isRecording);
+    };
+    setRecordingState(false);
+
+    const showAudioError = (message) => {
+      if (typeof window.showErrorToast === 'function') {
+        window.showErrorToast('Voice note', message);
+      } else {
+        alert(message);
+      }
+    };
+
+    const showImageError = (message) => {
+      if (typeof window.showErrorToast === 'function') {
+        window.showErrorToast('Gagal Mengunggah Gambar', message);
+      } else if (typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(
+          new CustomEvent('toast:error', {
+            detail: { title: 'Gagal Mengunggah Gambar', description: message },
+          }),
+        );
+      } else {
+        alert(message);
+      }
+    };
+
+    const uploadAudio = async (file) => {
+      const check = validateEditorAudioFile(file);
+      if (!check.valid) {
+        showAudioError(check.message);
+        return false;
+      }
+
+      const formData = new FormData();
+      formData.append('audio', file);
+
+      try {
+        const response = await fetch(audioUploadUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: formData,
+        });
+        const result = await response.json().catch(() => null);
+        const url =
+          result?.file?.url ||
+          result?.url ||
+          result?.uploadedAudioUrls?.[0];
+
+        if (!response.ok || !url) {
+          throw new Error(
+            result?.message ||
+              'Voice note upload failed. Use a supported audio format under 20 MB.',
+          );
+        }
+
+        const range = quill.getSelection(true) || {
+          index: quill.getLength(),
+        };
+        quill.insertEmbed(range.index, 'audio', url, 'user');
+        quill.setSelection(range.index + 1);
+        return true;
+      } catch (error) {
+        showAudioError(
+          error instanceof Error
+            ? error.message
+            : 'Voice note upload failed. Please try again.',
+        );
+        return false;
+      }
+    };
+
+    const openAudioUploadModal = () => {
+      const savedRange = quill.getSelection() || { index: quill.getLength() };
+      let selectedFile = null;
+      let previewUrl = null;
+      let isUploading = false;
+
+      const backdrop = document.createElement('div');
+      backdrop.className = 'ka-voice-modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="ka-voice-modal" role="dialog" aria-modal="true" aria-labelledby="ka-voice-modal-title">
+          <div class="ka-voice-modal-header">
+            <div class="ka-voice-modal-title-wrap">
+              <span class="ka-voice-modal-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="22"></line>
+                </svg>
+              </span>
+              <div>
+                <h3 id="ka-voice-modal-title" class="ka-voice-modal-title">Upload Voice Note</h3>
+                <p class="ka-voice-modal-subtitle">Attach an audio recording to your content</p>
+              </div>
+            </div>
+            <button type="button" class="ka-voice-modal-close" aria-label="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+          <div class="ka-voice-modal-body">
+            <input type="file" class="ka-voice-modal-file-input" accept="audio/aac,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/webm,.aac,.m4a,.mp3,.oga,.ogg,.wav,.webm" hidden />
+            <div class="ka-voice-dropzone" tabindex="0" role="button" aria-label="Choose audio file">
+              <span class="ka-voice-dropzone-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </span>
+              <p class="ka-voice-dropzone-title">Drag &amp; Drop your voice note here or click to browse</p>
+              <p class="ka-voice-dropzone-hint">MP3, WAV, OGG, M4A, AAC, or WEBM &middot; Max 20 MB</p>
+              <span class="ka-voice-dropzone-btn">Choose Audio File</span>
+            </div>
+            <div class="ka-voice-preview-card" hidden>
+              <div class="ka-voice-preview-top">
+                <div class="ka-voice-preview-meta">
+                  <span class="ka-voice-preview-name"></span>
+                  <span class="ka-voice-preview-size"></span>
+                </div>
+                <div class="ka-voice-preview-actions">
+                  <button type="button" class="ka-voice-btn-change">Change</button>
+                  <button type="button" class="ka-voice-btn-remove">Remove</button>
+                </div>
+              </div>
+              <div class="ka-voice-preview-player-slot"></div>
+            </div>
+            <div class="ka-voice-error" hidden></div>
+          </div>
+          <div class="ka-voice-modal-footer">
+            <button type="button" class="ka-voice-btn-cancel">Cancel</button>
+            <button type="button" class="ka-voice-btn-insert" disabled>Insert Voice Note</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(backdrop);
+
+      const fileInput = backdrop.querySelector('.ka-voice-modal-file-input');
+      const dropzone = backdrop.querySelector('.ka-voice-dropzone');
+      const previewCard = backdrop.querySelector('.ka-voice-preview-card');
+      const previewName = backdrop.querySelector('.ka-voice-preview-name');
+      const previewSize = backdrop.querySelector('.ka-voice-preview-size');
+      const playerSlot = backdrop.querySelector('.ka-voice-preview-player-slot');
+      const errorBox = backdrop.querySelector('.ka-voice-error');
+      const closeBtn = backdrop.querySelector('.ka-voice-modal-close');
+      const cancelBtn = backdrop.querySelector('.ka-voice-btn-cancel');
+      const insertBtn = backdrop.querySelector('.ka-voice-btn-insert');
+      const changeBtn = backdrop.querySelector('.ka-voice-btn-change');
+      const removeBtn = backdrop.querySelector('.ka-voice-btn-remove');
+
+      const cleanup = () => {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        document.removeEventListener('keydown', onKeyDown);
+        backdrop.remove();
+      };
+
+      const onKeyDown = (event) => {
+        if (event.key === 'Escape' && !isUploading) cleanup();
+      };
+      document.addEventListener('keydown', onKeyDown);
+
+      const setError = (msg) => {
+        if (!errorBox) return;
+        if (msg) {
+          errorBox.textContent = msg;
+          errorBox.hidden = false;
+          dropzone.classList.add('has-error');
+        } else {
+          errorBox.textContent = '';
+          errorBox.hidden = true;
+          dropzone.classList.remove('has-error');
+        }
+      };
+
+      const clearSelection = () => {
+        selectedFile = null;
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = null;
+        }
+        if (fileInput) fileInput.value = '';
+        if (playerSlot) playerSlot.innerHTML = '';
+        previewCard.hidden = true;
+        dropzone.hidden = false;
+        insertBtn.disabled = true;
+      };
+
+      const selectFile = (file) => {
+        if (!file) return;
+        const check = validateEditorAudioFile(file);
+        if (!check.valid) {
+          clearSelection();
+          setError(check.message);
+          return;
+        }
+        setError('');
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        selectedFile = file;
+        previewUrl = URL.createObjectURL(file);
+        previewName.textContent = file.name;
+        previewSize.textContent = formatEditorFileSize(file.size);
+        if (playerSlot) {
+          playerSlot.innerHTML = '';
+          const audioEl = document.createElement('audio');
+          audioEl.controls = true;
+          audioEl.preload = 'metadata';
+          audioEl.src = previewUrl;
+          audioEl.dataset.audioLabel = file.name;
+          playerSlot.appendChild(audioEl);
+          if (typeof window.initThemedAudioPlayers === 'function') {
+            window.initThemedAudioPlayers(playerSlot);
+          }
+        }
+        dropzone.hidden = true;
+        previewCard.hidden = false;
+        insertBtn.disabled = false;
+      };
+
+      dropzone.addEventListener('click', () => fileInput?.click());
+      dropzone.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          fileInput?.click();
+        }
+      });
+      dropzone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropzone.classList.add('is-dragging');
+      });
+      dropzone.addEventListener('dragleave', (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-dragging');
+      });
+      dropzone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropzone.classList.remove('is-dragging');
+        const file = event.dataTransfer?.files?.[0];
+        if (file) selectFile(file);
+      });
+
+      fileInput?.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) selectFile(file);
+      });
+
+      changeBtn?.addEventListener('click', () => fileInput?.click());
+      removeBtn?.addEventListener('click', () => {
+        setError('');
+        clearSelection();
+      });
+
+      closeBtn?.addEventListener('click', () => {
+        if (!isUploading) cleanup();
+      });
+      cancelBtn?.addEventListener('click', () => {
+        if (!isUploading) cleanup();
+      });
+      backdrop.addEventListener('click', (event) => {
+        if (event.target === backdrop && !isUploading) cleanup();
+      });
+
+      insertBtn?.addEventListener('click', async () => {
+        if (!selectedFile || isUploading) return;
+        isUploading = true;
+        insertBtn.disabled = true;
+        cancelBtn.disabled = true;
+        insertBtn.textContent = 'Uploading...';
+        quill.setSelection(savedRange);
+        const ok = await uploadAudio(selectedFile);
+        isUploading = false;
+        if (ok) {
+          cleanup();
+        } else {
+          insertBtn.disabled = false;
+          cancelBtn.disabled = false;
+          insertBtn.textContent = 'Insert Voice Note';
+        }
+      });
+    };
+
     if (toolbar) {
-      toolbar.addHandler('image', () => {
+      if (options.uploadUrl) toolbar.addHandler('image', () => {
         const input = document.createElement('input');
         input.setAttribute('type', 'file');
-        input.setAttribute('accept', 'image/jpeg,image/png,image/jpg,image/gif,image/webp');
+        const isPortfolio = String(options.uploadUrl || '').includes('/portfolio/');
+        input.setAttribute(
+          'accept',
+          isPortfolio
+            ? 'image/jpeg,image/png,image/jpg'
+            : 'image/jpeg,image/png,image/jpg,image/gif,image/webp',
+        );
         input.onchange = async () => {
           const file = input.files && input.files[0];
           if (!file) return;
+
+          const check = validateEditorImageFile(file, options.uploadUrl);
+          if (!check.valid) {
+            showImageError(check.message);
+            return;
+          }
 
           const formData = new FormData();
           formData.append('image', file);
@@ -305,36 +755,235 @@ export function createQuillEditor(holder, options = {}) {
                   ? 'Sesi login telah berakhir. Silakan login kembali.'
                   : 'Gagal mengunggah gambar. Pastikan format JPG/PNG/WEBP/GIF dan ukuran file di bawah 10MB.');
               console.error('Upload failed:', result || res.statusText);
-              if (typeof window.showErrorToast === 'function') {
-                window.showErrorToast('Gagal Mengunggah Gambar', errorMsg);
-              } else if (typeof window.dispatchEvent === 'function') {
-                window.dispatchEvent(
-                  new CustomEvent('toast:error', {
-                    detail: { title: 'Gagal Mengunggah Gambar', description: errorMsg },
-                  }),
-                );
-              } else {
-                alert(errorMsg);
-              }
+              showImageError(errorMsg);
             }
           } catch (err) {
             console.error('Upload error:', err);
-            const fallbackMsg =
-              'Terjadi kesalahan koneksi saat mengunggah gambar. Silakan periksa koneksi atau coba lagi.';
-            if (typeof window.showErrorToast === 'function') {
-              window.showErrorToast('Gagal Mengunggah Gambar', fallbackMsg);
-            } else if (typeof window.dispatchEvent === 'function') {
-              window.dispatchEvent(
-                new CustomEvent('toast:error', {
-                  detail: { title: 'Gagal Mengunggah Gambar', description: fallbackMsg },
-                }),
-              );
-            } else {
-              alert(fallbackMsg);
-            }
+            showImageError(
+              'Terjadi kesalahan koneksi saat mengunggah gambar. Silakan periksa koneksi atau coba lagi.',
+            );
           }
         };
         input.click();
+      });
+
+      toolbar.addHandler('audio', () => {
+        openAudioUploadModal();
+      });
+
+      let mediaRecorder = null;
+      let audioStream = null;
+      let recordingChunks = [];
+      let recordingError = '';
+      let discardRecording = false;
+      let recordingTimerId = null;
+      let recordingSeconds = 0;
+
+      const recBar = document.createElement('div');
+      recBar.className = 'ka-rec-bar';
+      recBar.hidden = true;
+      recBar.innerHTML = `
+        <div class="ka-rec-bar-left">
+          <span class="ka-rec-dot"></span>
+          <span class="ka-rec-status">Recording voice note</span>
+          <span class="ka-rec-timer">00:00</span>
+          <span class="ka-rec-limit">&middot; Max 20 MB</span>
+        </div>
+        <div class="ka-rec-bar-actions">
+          <button type="button" class="ka-rec-cancel">Cancel</button>
+          <button type="button" class="ka-rec-stop">Stop &amp; Insert</button>
+        </div>
+      `;
+      toolbar.container.insertAdjacentElement('afterend', recBar);
+
+      const recStatusEl = recBar.querySelector('.ka-rec-status');
+      const recTimerEl = recBar.querySelector('.ka-rec-timer');
+      const recCancelBtn = recBar.querySelector('.ka-rec-cancel');
+      const recStopBtn = recBar.querySelector('.ka-rec-stop');
+
+      const stopRecordingTimer = () => {
+        if (recordingTimerId) {
+          clearInterval(recordingTimerId);
+          recordingTimerId = null;
+        }
+      };
+
+      const resetRecordingBar = () => {
+        stopRecordingTimer();
+        recordingSeconds = 0;
+        if (recTimerEl) recTimerEl.textContent = '00:00';
+        if (recStatusEl) recStatusEl.textContent = 'Recording voice note';
+        if (recStopBtn) {
+          recStopBtn.disabled = false;
+          recStopBtn.textContent = 'Stop & Insert';
+        }
+        if (recCancelBtn) recCancelBtn.disabled = false;
+        recBar.classList.remove('is-uploading');
+        recBar.hidden = true;
+      };
+
+      recStopBtn?.addEventListener('click', () => {
+        if (mediaRecorder?.state === 'recording') {
+          discardRecording = false;
+          mediaRecorder.stop();
+        }
+      });
+
+      recCancelBtn?.addEventListener('click', () => {
+        if (mediaRecorder?.state === 'recording') {
+          discardRecording = true;
+          mediaRecorder.stop();
+        } else {
+          resetRecordingBar();
+        }
+      });
+
+      toolbar.addHandler('record-audio', () => {
+        if (mediaRecorder?.state === 'recording') {
+          discardRecording = false;
+          mediaRecorder.stop();
+          return;
+        }
+
+        if (!window.isSecureContext) {
+          showAudioError('Microphone recording requires HTTPS or localhost.');
+          return;
+        }
+        if (
+          !navigator.mediaDevices?.getUserMedia ||
+          typeof MediaRecorder === 'undefined'
+        ) {
+          showAudioError(
+            'This browser does not support microphone recording.',
+          );
+          return;
+        }
+
+        const startRecording = async () => {
+          try {
+            audioStream = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+            });
+            const formats = [
+              'audio/webm;codecs=opus',
+              'audio/webm',
+              'audio/mp4',
+              'audio/ogg',
+            ];
+            const mimeType = formats.find((type) =>
+              typeof MediaRecorder.isTypeSupported === 'function' &&
+              MediaRecorder.isTypeSupported(type),
+            );
+            mediaRecorder = mimeType
+              ? new MediaRecorder(audioStream, { mimeType })
+              : new MediaRecorder(audioStream);
+            recordingChunks = [];
+            recordingError = '';
+            discardRecording = false;
+            recordingSeconds = 0;
+
+            mediaRecorder.ondataavailable = (event) => {
+              if (event.data.size > 0) recordingChunks.push(event.data);
+              const size = recordingChunks.reduce(
+                (total, chunk) => total + chunk.size,
+                0,
+              );
+              if (size > MAX_EDITOR_AUDIO_BYTES) {
+                recordingError = 'Recording exceeds the 20 MB limit.';
+                mediaRecorder?.stop();
+              }
+            };
+            mediaRecorder.onerror = () => {
+              recordingError =
+                'Recording failed. Check microphone access and try again.';
+              mediaRecorder?.stop();
+            };
+            mediaRecorder.onstop = async () => {
+              const recorder = mediaRecorder;
+              const chunks = recordingChunks;
+              const wasDiscarded = discardRecording;
+              const recordedType = (
+                recorder?.mimeType ||
+                chunks[0]?.type ||
+                mimeType ||
+                'audio/webm'
+              )
+                .split(';')[0]
+                .toLowerCase();
+              const blob = new Blob(chunks, { type: recordedType });
+              audioStream?.getTracks().forEach((track) => track.stop());
+              audioStream = null;
+              mediaRecorder = null;
+              recordingChunks = [];
+              discardRecording = false;
+              setRecordingState(false);
+              stopRecordingTimer();
+
+              if (wasDiscarded) {
+                resetRecordingBar();
+                return;
+              }
+              if (recordingError) {
+                resetRecordingBar();
+                showAudioError(recordingError);
+                recordingError = '';
+                return;
+              }
+              if (!blob.size) {
+                resetRecordingBar();
+                showAudioError('No audio was recorded. Please try again.');
+                return;
+              }
+
+              const extension =
+                recordedType === 'audio/mp4'
+                  ? 'm4a'
+                  : recordedType === 'audio/ogg'
+                    ? 'ogg'
+                    : recordedType === 'audio/aac'
+                      ? 'aac'
+                      : 'webm';
+              const file = new File([blob], `voice-note.${extension}`, {
+                type: recordedType,
+              });
+
+              recBar.classList.add('is-uploading');
+              if (recStatusEl) recStatusEl.textContent = 'Uploading voice note...';
+              if (recStopBtn) {
+                recStopBtn.disabled = true;
+                recStopBtn.textContent = 'Uploading...';
+              }
+              if (recCancelBtn) recCancelBtn.disabled = true;
+
+              await uploadAudio(file);
+              resetRecordingBar();
+            };
+            mediaRecorder.start(1000);
+            setRecordingState(true);
+            recBar.hidden = false;
+            if (recTimerEl) recTimerEl.textContent = '00:00';
+            recordingTimerId = setInterval(() => {
+              recordingSeconds += 1;
+              if (recTimerEl) {
+                recTimerEl.textContent = formatRecordingTimer(recordingSeconds);
+              }
+            }, 1000);
+          } catch (error) {
+            audioStream?.getTracks().forEach((track) => track.stop());
+            audioStream = null;
+            mediaRecorder = null;
+            setRecordingState(false);
+            resetRecordingBar();
+            showAudioError(
+              error instanceof DOMException &&
+                error.name === 'NotAllowedError'
+                ? 'Microphone access was denied. Allow access and try again.'
+                : 'Unable to start recording. Check microphone access.',
+            );
+          }
+        };
+
+        void startRecording();
       });
     }
   }

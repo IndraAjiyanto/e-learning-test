@@ -1,4 +1,10 @@
-import { IsArray, IsNumber, IsString, IsUUID } from 'class-validator';
+import {
+  IsArray,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 
 export class CreateQuestionDto {
   @IsString()
@@ -11,8 +17,13 @@ export class CreateQuestionDto {
   @IsString({ each: true })
   options: string[];
 
+  @IsOptional()
   @IsString()
-  image?: string;
+  image?: string | null;
+
+  @IsOptional()
+  @IsString()
+  audio?: string | null;
 
   @IsNumber()
   answers: number;

@@ -23,6 +23,8 @@ export class AnswersService {
 
     const answers = this.answerRepository.create({
       answer: createAnswerDto.answer,
+      image: createAnswerDto.image,
+      audio: createAnswerDto.audio,
       isCorrect: createAnswerDto.is_correct,
       question: questions,
     });

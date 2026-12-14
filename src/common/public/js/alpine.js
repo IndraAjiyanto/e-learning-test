@@ -2,6 +2,10 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import * as SessionUnlock from './sessionUnlock';
 import { formatWa, waLink } from '../../helpers/wa.helper';
+import { initThemedAudioPlayers, startThemedAudioObserver } from './audioPlayer';
+
+window.initThemedAudioPlayers = initThemedAudioPlayers;
+startThemedAudioObserver();
 
 // Isomorphic WA helper — single source of truth (src/common/helpers/wa.helper.ts)
 // SSR: Handlebars {{formatWa}}, CSR: $formatWa / window.formatWa

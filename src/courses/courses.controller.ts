@@ -39,6 +39,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
 import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
 import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
+import { ValidateAudio } from 'src/common/decorators/validate-audio.decorator';
+import { ValidateAudioInterceptor } from 'src/common/interceptors/validate-audio.interceptor';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
 import { FinalAssignmentService } from 'src/final_assignment/final_assignment.service';
@@ -180,6 +182,25 @@ export class CoursesController {
         message: error instanceof Error ? error.message : 'Image upload failed',
       });
     }
+  }
+
+  @Roles('admin', 'super_admin', 'user')
+  @Post('upload-audio')
+  @UseInterceptors(
+    FileInterceptor('audio', multerConfigMemoryOnly),
+    ValidateAudioInterceptor,
+  )
+  @ValidateAudio({ folder: 'course' })
+  uploadAudio(@Res() res: Response, @Req() req: Request) {
+    const audioUrl = (req.body as { uploadedAudioUrls?: string[] })
+      ?.uploadedAudioUrls?.[0];
+    if (!audioUrl) {
+      return res.status(400).json({
+        success: 0,
+        message: 'Audio upload failed',
+      });
+    }
+    return res.json({ success: 1, file: { url: audioUrl } });
   }
 
   @Roles('admin', 'super_admin', 'user')

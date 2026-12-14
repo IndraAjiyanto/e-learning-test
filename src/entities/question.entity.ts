@@ -20,8 +20,11 @@ export class Question {
   @Column()
   questionText: string;
 
-  @Column({ nullable: true })
-  image?: string;
+  @Column({ type: 'varchar', nullable: true })
+  image?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  audio?: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -17,6 +17,8 @@ import { QuizProgress } from 'src/entities/quiz_progress.entity';
 import { SessionProgress } from 'src/entities/session_progress.entity';
 import { UserAnswer } from 'src/entities/user_answer.entity';
 import { Syllabus } from 'src/entities/syllabus.entity';
+import * as fs from 'fs/promises';
+import * as path from 'path';
 
 @Injectable()
 export class QuizService {
@@ -408,22 +410,64 @@ export class QuizService {
     // ON DELETE CASCADE (skema lama, synchronize:false), dan
     // repository.remove() hanya cascade ke relasi yang ter-load.
     // Tanpa ini, hapus quiz yang sudah ada questions/scores-nya -> 500.
-    await this.quizRepository.manager.transaction(async (em) => {
-      const questions = await em.find(Question, {
-        where: { quiz: { id: quizId } },
-        select: ['id'],
-      });
-      const questionIds = questions.map((q) => q.id);
-      if (questionIds.length > 0) {
-        await em.delete(UserAnswer, {
-          question: { id: In(questionIds) },
+    const mediaToDelete = await this.quizRepository.manager.transaction(
+      async (em) => {
+        const questions = await em.find(Question, {
+          where: { quiz: { id: quizId } },
+          select: ['id', 'image', 'audio'],
         });
-        await em.delete(Answer, { question: { id: In(questionIds) } });
-        await em.delete(Question, { id: In(questionIds) });
+        const questionIds = questions.map((q) => q.id);
+        const answerImages =
+          questionIds.length > 0
+            ? await em.find(Answer, {
+                where: { question: { id: In(questionIds) } },
+                select: ['image', 'audio'],
+              })
+            : [];
+        if (questionIds.length > 0) {
+          await em.delete(UserAnswer, {
+            question: { id: In(questionIds) },
+          });
+          await em.delete(Answer, { question: { id: In(questionIds) } });
+          await em.delete(Question, { id: In(questionIds) });
+        }
+        await em.delete(Score, { quiz: { id: quizId } });
+        await em.delete(QuizProgress, { quiz: { id: quizId } });
+        await em.delete(Quiz, { id: quizId });
+        return [
+          ...questions.flatMap((question) => [question.image, question.audio]),
+          ...answerImages.flatMap((answer) => [answer.image, answer.audio]),
+        ];
+      },
+    );
+
+    await Promise.all(
+      mediaToDelete
+        .filter((url): url is string => Boolean(url))
+        .map((url) => this.deleteQuestionMedia(url)),
+    );
+  }
+
+  private async deleteQuestionMedia(url: string): Promise<void> {
+    if (
+      !url.startsWith('/asset/quiz_question/') &&
+      !url.startsWith('/asset/quiz_answer/')
+    ) {
+      return;
+    }
+
+    const publicPath = path.resolve(process.cwd(), 'public');
+    const filePath = path.resolve(publicPath, url.replace(/^[/\\]+/, ''));
+    if (!filePath.startsWith(`${publicPath}${path.sep}`)) {
+      throw new Error('Invalid question media path');
+    }
+
+    try {
+      await fs.unlink(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
       }
-      await em.delete(Score, { quiz: { id: quizId } });
-      await em.delete(QuizProgress, { quiz: { id: quizId } });
-      await em.delete(Quiz, { id: quizId });
-    });
+    }
   }
 }

@@ -35,6 +35,7 @@ export class QuestionsService {
     const questions = this.questionRepository.create({
       questionText: createQuestionDto.questionText,
       image: createQuestionDto.image,
+      audio: createQuestionDto.audio,
       quiz: quiz,
     });
     return await this.questionRepository.save(questions);
@@ -58,14 +59,24 @@ export class QuestionsService {
     return questions;
   }
 
-  async update(questionId: string, updateQuestionDto: UpdateQuestionDto) {
+  async update(
+    questionId: string,
+    updateQuestionDto: UpdateQuestionDto,
+    answerImages?: Array<string | null | undefined>,
+    answerAudios?: Array<string | null | undefined>,
+  ) {
     const questions = await this.findOne(questionId);
     if (!questions) {
       throw new NotFoundException('Question not found');
     }
 
     questions.questionText = updateQuestionDto.questionText;
-    questions.image = updateQuestionDto.image;
+    if (updateQuestionDto.image !== undefined) {
+      questions.image = updateQuestionDto.image;
+    }
+    if (updateQuestionDto.audio !== undefined) {
+      questions.audio = updateQuestionDto.audio;
+    }
 
     const oldAnswers = await this.answerRepository.find({
       where: { question: { id: questionId } },
@@ -86,6 +97,12 @@ export class QuestionsService {
     oldAnswers.forEach((answer, index) => {
       answer.answer = updateQuestionDto.answer[index];
       answer.isCorrect = Number(updateQuestionDto.answers) === index;
+      if (answerImages?.[index] !== undefined) {
+        answer.image = answerImages[index] ?? null;
+      }
+      if (answerAudios?.[index] !== undefined) {
+        answer.audio = answerAudios[index] ?? null;
+      }
     });
 
     return await this.answerRepository.save(oldAnswers);
@@ -109,12 +126,18 @@ export class QuestionsService {
   async deleteFile(url: string) {
     if (!url) return;
 
-    try {
-      const filePath = path.join(process.cwd(), 'public', url);
+    const publicPath = path.resolve(process.cwd(), 'public');
+    const filePath = path.resolve(publicPath, url.replace(/^[/\\]+/, ''));
+    if (!filePath.startsWith(`${publicPath}${path.sep}`)) {
+      throw new BadRequestException('Invalid question media path');
+    }
 
+    try {
       await fs.unlink(filePath);
-    } catch {
-      // ignore
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
+      }
     }
   }
 }
