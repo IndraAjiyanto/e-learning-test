@@ -17,17 +17,17 @@
     {{!-- ========================================== --}}
     {{!-- METRICS (8 STATISTIC CARDS)               --}}
     {{!-- ========================================== --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 w-full">
       
       {{!-- Metric Card 1: Registered Users (Role User) - Teal --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#E6FFFA] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#E6FFFA] rounded-[12px]">
             <svg class="w-5 h-5 text-[#0D9488]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6FFFA] text-[#0D9488]">Role User</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#E6FFFA] text-[#0D9488]">Role User</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-registered-users" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalRegisteredUsers}}{{totalRegisteredUsers}}{{else if summary.totalRegisteredUsers}}{{summary.totalRegisteredUsers}}{{else}}0{{/if}}</span>
@@ -37,13 +37,13 @@
 
       {{!-- Metric Card: Admin Accounts --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#F5F5F4] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#F5F5F4] rounded-[12px]">
             <svg class="w-5 h-5 text-[#57534E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F4] text-[#57534E]">Role Admin</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#F5F5F4] text-[#57534E]">Role Admin</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-admins" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{summary.totalAdmins}}</span>
@@ -53,13 +53,13 @@
 
       {{!-- Metric Card: Super Admin Accounts --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FEE2E2] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#FEE2E2] rounded-[12px]">
             <svg class="w-5 h-5 text-[#DC2626]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEE2E2] text-[#DC2626]">Role Super Admin</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#FEE2E2] text-[#DC2626]">Role Super Admin</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-super-admins" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{summary.totalSuperAdmins}}</span>
@@ -69,13 +69,13 @@
 
       {{!-- Metric Card 2: Enrolled Users - Emerald Green --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#ECFCCB] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#ECFCCB] rounded-[12px]">
             <svg class="w-5 h-5 text-[#65A30D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFCCB] text-[#65A30D]">Enrolled</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#ECFCCB] text-[#65A30D]">Enrolled</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-enrolled-users" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalEnrolledUsers}}{{totalEnrolledUsers}}{{else if summary.totalEnrolledUsers}}{{summary.totalEnrolledUsers}}{{else}}0{{/if}}</span>
@@ -85,13 +85,13 @@
 
       {{!-- Metric Card 3: Total Portfolios - Rose Pink --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FCE7F3] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#FCE7F3] rounded-[12px]">
             <svg class="w-5 h-5 text-[#DB2777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FCE7F3] text-[#DB2777]">Portfolios</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#FCE7F3] text-[#DB2777]">Portfolios</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-portfolios" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalPortfolios}}{{totalPortfolios}}{{else if summary.totalPortfolios}}{{summary.totalPortfolios}}{{else}}0{{/if}}</span>
@@ -101,13 +101,13 @@
 
       {{!-- Metric Card 4: Total User Logins - Royal Blue (Matches Participant Activity Chart) --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#EAF1FF] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#EAF1FF] rounded-[12px]">
             <svg class="w-5 h-5 text-[#396FE8]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EAF1FF] text-[#396FE8]">Online</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#EAF1FF] text-[#396FE8]">Online</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-user-login" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalUserLogin}}{{totalUserLogin}}{{else if summary.totalUserLogin}}{{summary.totalUserLogin}}{{else if activeUsers}}{{activeUsers}}{{else}}0{{/if}}</span>
@@ -117,13 +117,13 @@
 
       {{!-- Metric Card 5: Active Learners - Purple (Matches Participant Activity Chart) --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#F0ECFF] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#F0ECFF] rounded-[12px]">
             <svg class="w-5 h-5 text-[#7B61D9]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F0ECFF] text-[#7B61D9]">Learning</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#F0ECFF] text-[#7B61D9]">Learning</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-active-user-learn" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if activeUserLearn}}{{activeUserLearn}}{{else if summary.activeUserLearn}}{{summary.activeUserLearn}}{{else if learningList.length}}{{learningList.length}}{{else}}0{{/if}}</span>
@@ -133,13 +133,13 @@
 
       {{!-- Metric Card 6: Total Mentor Logins - Amber (Matches Participant Activity Chart) --}}
       <div class="card bg-white shadow-[0_8px_30px_rgba(35,57,93,0.07)] hover:shadow-[0_8px_30px_rgba(35,57,93,0.12)] transition-shadow rounded-[20px] p-5 lg:p-6 w-full flex-col gap-4">
-        <div class="flex flex-row justify-between items-center w-full h-[44px]">
-          <div class="flex justify-center items-center w-[44px] h-[44px] bg-[#FFF5E3] rounded-[12px]">
+        <div class="flex flex-row flex-wrap justify-between items-center gap-2 w-full min-h-[44px]">
+          <div class="flex justify-center items-center w-[44px] h-[44px] shrink-0 bg-[#FFF5E3] rounded-[12px]">
             <svg class="w-5 h-5 text-[#F2A43A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
           </div>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF5E3] text-[#F2A43A]">Mentor</span>
+          <span class="ml-auto max-w-full shrink-0 whitespace-normal px-2.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-tight bg-[#FFF5E3] text-[#F2A43A]">Mentor</span>
         </div>
         <div class="flex flex-col items-start gap-1 font-inter">
           <span id="stat-total-mentor-login" class="text-[34px] lg:text-[38px] font-bold leading-tight text-[#132238]">{{#if totalMentorLogin}}{{totalMentorLogin}}{{else if summary.totalMentorLogin}}{{summary.totalMentorLogin}}{{else if activeMentors}}{{activeMentors}}{{else}}0{{/if}}</span>
