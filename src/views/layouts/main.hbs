@@ -137,6 +137,7 @@
       {{else}}
     {{> sidebar}}
     <div class="js-admin-main-content lg:ml-[319px] min-h-screen">
+      {{> components/ui/maintenance_banner/index adminShell=true}}
       <main class="min-h-screen">
         {{{ body }}}  
       </main>
@@ -149,6 +150,7 @@
     </main>
     {{else}}
     {{> navbar}}
+    {{> components/ui/maintenance_banner/index}}
     <main class="min-h-screen">
       {{{ body }}}
     </main>

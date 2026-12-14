@@ -1,0 +1,678 @@
+{{!--
+  Halaman: Jadwal Maintenance — Super Admin
+  Lokasi: src/views/super_admin/maintenance/index.hbs
+  Level: L4 Page
+
+  Data: GET /maintenance -> { maintenance, startTimeInput, endTimeInput, savedSchedule, previewNotice }
+--}}
+<div class='min-h-screen bg-[#f3f3f3] px-4 py-8 sm:px-[34px] sm:py-[42px]'>
+  <div class='mx-auto flex w-full max-w-[1052px] flex-col gap-7'>
+
+    <div class='flex flex-col gap-1'>
+      {{> components/ui/super_admin/page_header/index
+        title='Jadwal Maintenance'
+      }}
+
+      {{> components/ui/super_admin/description/index
+        text='Atur pemberitahuan jadwal pemeliharaan sistem agar pengunjung, User, dan Admin mengetahui tanggal dan jam pelaksanaan maintenance.'
+      }}
+    </div>
+
+    {{!-- Kartu Status Ringkas & Quick Toggle --}}
+    <section class='flex flex-col gap-5 rounded-xl border border-[#d9d9d9] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center sm:justify-between'>
+      <div class='flex items-start gap-4'>
+        <span
+          class='flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-8 {{#if maintenance.isActive}}border-[#F0F7FD] bg-[#E4F1F7] text-[#003060]{{else}}border-[#f5f5f5] bg-[#efefef] text-[#718096]{{/if}}'
+          aria-hidden='true'
+        >
+          <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round' class='h-5 w-5'>
+            <path d='M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5' />
+            <path d='M16 2v4' />
+            <path d='M8 2v4' />
+            <path d='M3 10h5' />
+            <path d='M17.5 17.5 16 16.3V14' />
+            <circle cx='16' cy='16' r='6' />
+          </svg>
+        </span>
+
+        <div class='flex flex-col gap-1.5'>
+          <div class='flex flex-wrap items-center gap-2'>
+            <h2 class='font-inter text-base font-semibold leading-6 text-[#003060]'>
+              Status Pemberitahuan
+            </h2>
+
+            {{#if maintenance.isActive}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f0fdf4] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#22c55e]'></span>
+                Aktif (Tampil ke Pengunjung, User &amp; Admin)
+              </span>
+            {{else}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f5f5f5] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#718096]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#718096]'></span>
+                Nonaktif
+              </span>
+            {{/if}}
+
+            {{#if (and maintenance.isActive savedSchedule.isPast)}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#fffbeb] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#b45309]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#d97706]'></span>
+                Jadwal sudah lewat — perbarui atau nonaktifkan
+              </span>
+            {{/if}}
+          </div>
+
+          {{#if savedSchedule.hasSchedule}}
+            <div class='flex flex-wrap items-center gap-2 pt-0.5'>
+              <span class='inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 font-inter text-xs font-medium text-[#003060]'>
+                <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#055C90]' aria-hidden='true'>
+                  <rect width='18' height='18' x='3' y='4' rx='2' />
+                  <path d='M16 2v4M8 2v4M3 10h18' />
+                </svg>
+                <span>{{savedSchedule.formattedDate}}</span>
+              </span>
+              <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-1 font-inter text-xs font-semibold text-[#003060]'>
+                <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#055C90]' aria-hidden='true'>
+                  <circle cx='12' cy='12' r='10' />
+                  <path d='M12 6v6l4 2' />
+                </svg>
+                <span>{{savedSchedule.formattedTime}}</span>
+              </span>
+            </div>
+          {{/if}}
+
+          <p class='font-inter text-xs leading-5 text-[#718096]'>
+            {{#if maintenance.updatedBy}}
+              Terakhir diperbarui oleh <span class='font-medium text-[#404040]'>{{maintenance.updatedBy}}</span>
+              {{#if maintenance.updatedAt}}pada {{formatDateShort maintenance.updatedAt 'id'}}{{/if}}
+            {{else}}
+              Belum ada jadwal yang tersimpan. Tentukan tanggal dan jam rencana maintenance pada form di bawah.
+            {{/if}}
+          </p>
+        </div>
+      </div>
+
+      <form
+        action='/maintenance/toggle'
+        method='post'
+        x-data='{ loading: false }'
+        @submit='loading = true'
+        class='shrink-0'
+      >
+        <input type='hidden' name='isActive' value='{{#if maintenance.isActive}}false{{else}}true{{/if}}' />
+        {{#if maintenance.isActive}}
+          {{> components/ui/super_admin/form/button
+            type='submit'
+            variant='danger-soft'
+            label='Nonaktifkan Banner'
+            loading=true
+            loadingLabel='Memproses...'
+            class='w-full sm:w-auto'
+          }}
+        {{else if savedSchedule.hasSchedule}}
+          {{> components/ui/super_admin/form/button
+            type='submit'
+            variant='primary'
+            label='Aktifkan Pemberitahuan'
+            loading=true
+            loadingLabel='Memproses...'
+            class='w-full sm:w-auto'
+          }}
+        {{else}}
+          {{> components/ui/super_admin/form/button
+            type='button'
+            variant='secondary'
+            label='Atur Jadwal di Bawah'
+            onclick="document.getElementById('startDate')?.focus()"
+            class='w-full sm:w-auto'
+          }}
+        {{/if}}
+      </form>
+    </section>
+
+    {{!-- Form Utama Konfigurasi Maintenance --}}
+    <form
+      action='/maintenance'
+      method='post'
+      novalidate
+      x-data='maintenancePage()'
+      @submit.prevent='submitForm($event)'
+      class='flex flex-col gap-5'
+    >
+      {{!-- Nilai gabungan untuk backend DTO (startTime & endTime format YYYY-MM-DDTHH:mm WIB) --}}
+      <input type='hidden' name='startTime' :value='combinedStartTime()' />
+      <input type='hidden' name='endTime' :value='combinedEndTime()' />
+
+      {{!-- Card 01: Jadwal Pelaksanaan --}}
+      {{#> components/ui/super_admin/form/section_card
+        id='section-schedule'
+        number='01'
+        title='Jadwal Pelaksanaan Maintenance'
+      }}
+        {{!-- Preset Jadwal Terencana --}}
+        <div class='flex flex-col gap-2.5 rounded-lg border border-[#e5e7eb] bg-[#fafafa] p-3.5'>
+          <div class='flex flex-wrap items-center justify-between gap-2'>
+            <span class='font-inter text-xs font-semibold uppercase tracking-wide text-[#003060]'>
+              Preset Jadwal Cepat (WIB)
+            </span>
+            <span class='font-inter text-xs text-[#718096]'>
+              Pilih waktu rencana maintenance atau isi manual di bawah
+            </span>
+          </div>
+
+          <div class='flex flex-wrap items-center gap-2'>
+            <button
+              type='button'
+              @click='applyNightPreset(0, 22, 0, 60)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
+            >
+              Malam Ini (22:00 - 23:00)
+            </button>
+            <button
+              type='button'
+              @click='applyNightPreset(1, 0, 0, 120)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
+            >
+              Dini Hari Besok (00:00 - 02:00)
+            </button>
+            <button
+              type='button'
+              @click='applyNightPreset(1, 22, 0, 60)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
+            >
+              Besok Malam (22:00 - 23:00)
+            </button>
+            <span class='hidden h-4 w-px bg-[#d4d4d4] sm:inline-block'></span>
+            <button
+              type='button'
+              @click='applyDuration(30)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
+            >
+              Durasi 30 Menit
+            </button>
+            <button
+              type='button'
+              @click='applyDuration(60)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
+            >
+              Durasi 1 Jam
+            </button>
+            <button
+              type='button'
+              @click='applyDuration(120)'
+              class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
+            >
+              Durasi 2 Jam
+            </button>
+          </div>
+        </div>
+
+        <div class='grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2'>
+          {{> components/ui/super_admin/form/text_field
+            id='startDate'
+            name='startDate'
+            field='startDate'
+            label='Tanggal Mulai Maintenance'
+            type='date'
+            icon='calendar'
+            hint='Tanggal rencana pelaksanaan maintenance.'
+            required=true
+          }}
+
+          {{> components/ui/super_admin/form/text_field
+            id='startClock'
+            name='startClock'
+            field='startClock'
+            label='Jam Mulai (WIB)'
+            type='time'
+            icon='clock'
+            hint='Pukul dimulainya pemeliharaan sistem.'
+            required=true
+          }}
+
+          {{> components/ui/super_admin/form/text_field
+            id='endDate'
+            name='endDate'
+            field='endDate'
+            label='Tanggal Selesai (Opsional)'
+            type='date'
+            icon='calendar'
+            hint='Kosongkan atau samakan jika selesai di hari yang sama.'
+          }}
+
+          {{> components/ui/super_admin/form/text_field
+            id='endClock'
+            name='endClock'
+            field='endClock'
+            label='Perkiraan Jam Selesai (WIB)'
+            type='time'
+            icon='clock'
+            hint='Estimasi waktu layanan kembali normal.'
+          }}
+        </div>
+      {{/components/ui/super_admin/form/section_card}}
+
+      {{!-- Card 02: Konten Pemberitahuan --}}
+      {{#> components/ui/super_admin/form/section_card
+        id='section-content'
+        number='02'
+        title='Konten Pemberitahuan'
+      }}
+        {{> components/ui/super_admin/form/text_field
+          id='title'
+          name='title'
+          field='title'
+          label='Judul Pemberitahuan'
+          type='text'
+          maxlength=255
+          placeholder='Contoh: Pemberitahuan Jadwal Maintenance'
+          hint='Judul singkat yang tampil di banner pemberitahuan.'
+          required=true
+        }}
+
+        {{> components/ui/super_admin/form/text_field
+          id='message'
+          name='message'
+          field='message'
+          label='Pesan Informasi ke Pengguna'
+          multiline=true
+          heightClass='h-28'
+          placeholder='Jelaskan rencana pemeliharaan, tanggal & jam, serta imbauan agar pengguna bersiap sebelum waktu tersebut...'
+          hint='Pesan ini tampil untuk pengunjung publik, User, dan Admin.'
+        }}
+      {{/components/ui/super_admin/form/section_card}}
+
+      {{!-- Card 03: Pratinjau Tampilan Banner --}}
+      {{#> components/ui/super_admin/form/section_card
+        id='section-preview'
+        number='03'
+        title='Pratinjau Tampilan Banner'
+      }}
+        <p class='font-inter text-sm leading-5 text-[#718096]'>
+          Tampilan banner di bawah ini menyesuaikan secara langsung dengan tanggal, jam, dan pesan yang Anda isi.
+        </p>
+
+        <div class='overflow-hidden rounded-xl border border-[#d9d9d9] bg-[#f8fafc]'>
+          {{!-- Chrome bar tiruan --}}
+          <div class='flex items-center justify-between border-b border-[#e5e7eb] bg-white px-4 py-2.5'>
+            <div class='flex items-center gap-1.5'>
+              <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
+              <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
+              <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
+            </div>
+            <span class='font-inter text-[11px] font-medium text-[#718096]'>
+              Tampilan Banner di Atas Halaman
+            </span>
+            <span class='w-10'></span>
+          </div>
+
+          {{!-- Banner persis seperti maintenance_banner/index.hbs --}}
+          <div class='border-b border-[#68BBE3]/30 bg-gradient-to-r from-[#003060] via-[#04457B] to-[#055C90] px-4 py-3 text-white sm:px-6'>
+            <div class='flex items-start justify-between gap-3 sm:items-center sm:gap-4'>
+              <div class='flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-3.5'>
+                <span
+                  class='mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white/15 bg-white/10 text-[#68BBE3] sm:mt-0'
+                  aria-hidden='true'
+                >
+                  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-5 w-5'>
+                    <path d='M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5' />
+                    <path d='M16 2v4' />
+                    <path d='M8 2v4' />
+                    <path d='M3 10h5' />
+                    <path d='M17.5 17.5 16 16.3V14' />
+                    <circle cx='16' cy='16' r='6' />
+                  </svg>
+                </span>
+
+                <div class='flex min-w-0 flex-1 flex-col gap-1'>
+                  <div class='flex flex-wrap items-center gap-x-2 gap-y-1.5'>
+                    <span class='inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-inter text-[11px] font-semibold leading-4 text-[#92400E]'>
+                      <span class='h-1.5 w-1.5 rounded-full bg-[#D97706]'></span>
+                      Jadwal Maintenance
+                    </span>
+
+                    <span
+                      class='font-inter text-sm font-semibold leading-5 text-white'
+                      x-text='formData.title.trim() || "Pemberitahuan Jadwal Maintenance"'
+                    ></span>
+
+                    <span class='inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 font-inter text-xs font-medium text-white'>
+                      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#68BBE3]' aria-hidden='true'>
+                        <rect width='18' height='18' x='3' y='4' rx='2' />
+                        <path d='M16 2v4M8 2v4M3 10h18' />
+                      </svg>
+                      <span x-text='previewDate()'></span>
+                    </span>
+
+                    <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-0.5 font-inter text-xs font-semibold text-[#003060]'>
+                      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#055C90]' aria-hidden='true'>
+                        <circle cx='12' cy='12' r='10' />
+                        <path d='M12 6v6l4 2' />
+                      </svg>
+                      <span x-text='previewTime()'></span>
+                    </span>
+
+                    <span
+                      x-show='previewCountdown()'
+                      x-cloak
+                      x-text='previewCountdown()'
+                      class='inline-flex items-center rounded-full border border-[#FDE68A]/40 bg-[#FFFBEB]/15 px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#FEF3C7]'
+                    ></span>
+                  </div>
+
+                  <p
+                    class='font-inter text-xs leading-relaxed text-[#E4F1F7]'
+                    x-text='formData.message.trim() || "Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera."'
+                  ></p>
+                </div>
+              </div>
+
+              <span
+                class='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white/80'
+                aria-hidden='true'
+              >
+                <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' class='h-3.5 w-3.5'>
+                  <path d='M1 1 13 13M13 1 1 13' />
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div class='px-4 py-6 text-center font-inter text-xs text-[#94a3b8]'>
+            Konten halaman Pengunjung, User, atau Admin berada di bawah banner ini.
+          </div>
+        </div>
+      {{/components/ui/super_admin/form/section_card}}
+
+      {{!-- Action Card --}}
+      {{> components/ui/super_admin/form/action_card
+        cancelHref='/information'
+        cancelLabel='Kembali'
+        submitLabel='Simpan Pengaturan'
+      }}
+    </form>
+  </div>
+</div>
+
+<script type='application/json' id='maintenance-initial-state'>
+  {
+    "title": {{{jsonSafe (default maintenance.title 'Pemberitahuan Jadwal Maintenance')}}},
+    "message": {{{jsonSafe (default maintenance.message 'Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.')}}},
+    "startTime": {{{jsonSafe startTimeInput}}},
+    "endTime": {{{jsonSafe endTimeInput}}}
+  }
+</script>
+
+<script>
+  function maintenancePage() {
+    let initial = {};
+    try {
+      const el = document.getElementById('maintenance-initial-state');
+      if (el) initial = JSON.parse(el.textContent || '{}');
+    } catch (e) {}
+
+    const splitDatetime = (dt) => {
+      const val = (dt || '').trim();
+      if (!val || !val.includes('T')) return { date: '', clock: '' };
+      const [date, timePart] = val.split('T');
+      return { date: date || '', clock: (timePart || '').slice(0, 5) };
+    };
+
+    const startParts = splitDatetime(initial.startTime);
+    const endParts = splitDatetime(initial.endTime);
+
+    return {
+      loading: false,
+      formData: {
+        title: initial.title || 'Pemberitahuan Jadwal Maintenance',
+        startDate: startParts.date,
+        startClock: startParts.clock,
+        endDate: endParts.date,
+        endClock: endParts.clock,
+        message: initial.message || '',
+      },
+      formErrors: {
+        title: '',
+        startDate: '',
+        startClock: '',
+        endDate: '',
+        endClock: '',
+        message: '',
+      },
+
+      init() {
+        this.$watch('formData.startDate', (next, prev) => {
+          if (next && (!this.formData.endDate || this.formData.endDate === prev)) {
+            this.formData.endDate = next;
+          }
+          this.validateScheduleGroup();
+        });
+        this.$watch('formData.startClock', () => this.validateScheduleGroup());
+        this.$watch('formData.endDate', () => this.validateScheduleGroup());
+        this.$watch('formData.endClock', () => this.validateScheduleGroup());
+      },
+
+      toWibParts(date) {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Jakarta',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(date);
+        const get = (type) => (parts.find((p) => p.type === type) || {}).value || '';
+        return {
+          date: get('year') + '-' + get('month') + '-' + get('day'),
+          clock: get('hour') + ':' + get('minute'),
+        };
+      },
+
+      parseWibDateTime(dateStr, clockStr) {
+        const d = (dateStr || '').trim();
+        const t = (clockStr || '').trim();
+        if (!d || !t) return null;
+        const parsed = new Date(d + 'T' + t + ':00+07:00');
+        return isNaN(parsed.getTime()) ? null : parsed;
+      },
+
+      combinedStartTime() {
+        if (!this.formData.startDate || !this.formData.startClock) return '';
+        return this.formData.startDate + 'T' + this.formData.startClock;
+      },
+
+      combinedEndTime() {
+        if (!this.formData.endClock) return '';
+        const date = this.formData.endDate || this.formData.startDate;
+        if (!date) return '';
+        return date + 'T' + this.formData.endClock;
+      },
+
+      applyNightPreset(dayOffset, hour, minute, durationMinutes) {
+        const base = new Date();
+        const wibToday = this.toWibParts(base).date;
+        const anchor = new Date(
+          wibToday +
+            'T' +
+            String(hour).padStart(2, '0') +
+            ':' +
+            String(minute).padStart(2, '0') +
+            ':00+07:00',
+        );
+        anchor.setUTCDate(anchor.getUTCDate() + dayOffset);
+
+        const end = new Date(anchor.getTime() + durationMinutes * 60000);
+        const s = this.toWibParts(anchor);
+        const e = this.toWibParts(end);
+
+        this.formData.startDate = s.date;
+        this.formData.startClock = s.clock;
+        this.formData.endDate = e.date;
+        this.formData.endClock = e.clock;
+        this.validateScheduleGroup();
+      },
+
+      applyDuration(minutes) {
+        let start = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
+        if (!start) {
+          // Default ke malam ini pukul 22:00 WIB jika belum memilih tanggal/jam
+          const wibToday = this.toWibParts(new Date()).date;
+          start = new Date(wibToday + 'T22:00:00+07:00');
+          const s = this.toWibParts(start);
+          this.formData.startDate = s.date;
+          this.formData.startClock = s.clock;
+        }
+        const end = new Date(start.getTime() + minutes * 60000);
+        const e = this.toWibParts(end);
+        this.formData.endDate = e.date;
+        this.formData.endClock = e.clock;
+        this.validateScheduleGroup();
+      },
+
+      validateField(field, value) {
+        if (field === 'title') {
+          this.formErrors.title = (value || '').trim()
+            ? ''
+            : 'Judul pemberitahuan wajib diisi.';
+          return;
+        }
+        if (['startDate', 'startClock', 'endDate', 'endClock'].includes(field)) {
+          this.validateScheduleGroup();
+        }
+      },
+
+      touch(field) {
+        this.validateField(field, this.formData[field]);
+      },
+
+      validateScheduleGroup() {
+        this.formErrors.startDate = '';
+        this.formErrors.startClock = '';
+        this.formErrors.endDate = '';
+        this.formErrors.endClock = '';
+
+        const hasStartDate = Boolean((this.formData.startDate || '').trim());
+        const hasStartClock = Boolean((this.formData.startClock || '').trim());
+        const hasEndDate = Boolean((this.formData.endDate || '').trim());
+        const hasEndClock = Boolean((this.formData.endClock || '').trim());
+
+        if (!hasStartDate) {
+          this.formErrors.startDate = 'Tanggal mulai maintenance wajib diisi.';
+        }
+
+        if (!hasStartClock) {
+          this.formErrors.startClock = 'Jam mulai maintenance wajib diisi.';
+        }
+
+        if (hasEndDate && !hasEndClock) {
+          this.formErrors.endClock = 'Lengkapi perkiraan jam selesai.';
+        }
+        if (hasEndClock && !hasEndDate && !hasStartDate) {
+          this.formErrors.endDate = 'Pilih tanggal selesai maintenance.';
+        }
+
+        const startDt = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
+        const effectiveEndDate = this.formData.endDate || this.formData.startDate;
+        const endDt = this.parseWibDateTime(effectiveEndDate, this.formData.endClock);
+
+        if (startDt && endDt && endDt.getTime() < startDt.getTime()) {
+          if (effectiveEndDate < this.formData.startDate) {
+            this.formErrors.endDate = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
+          } else {
+            this.formErrors.endClock = 'Jam selesai tidak boleh lebih awal dari jam mulai.';
+          }
+        }
+      },
+
+      canSubmit() {
+        return !Object.values(this.formErrors).some(Boolean);
+      },
+
+      submitForm(event) {
+        this.validateField('title', this.formData.title);
+        this.validateScheduleGroup();
+
+        const firstInvalid = ['startDate', 'startClock', 'endDate', 'endClock', 'title'].find(
+          (k) => Boolean(this.formErrors[k]),
+        );
+
+        if (firstInvalid) {
+          document.getElementById(firstInvalid)?.focus();
+          return;
+        }
+
+        this.loading = true;
+        event.target.submit();
+      },
+
+      previewDate() {
+        const s = this.parseWibDateTime(this.formData.startDate, this.formData.startClock || '00:00');
+        const effectiveEndDate = this.formData.endDate || this.formData.startDate;
+        const e = this.formData.endClock
+          ? this.parseWibDateTime(effectiveEndDate, this.formData.endClock)
+          : this.formData.endDate
+            ? this.parseWibDateTime(this.formData.endDate, '00:00')
+            : null;
+
+        if (!s && !e) return 'Tanggal belum ditentukan';
+
+        const fullFmt = (d) =>
+          d.toLocaleDateString('id-ID', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'Asia/Jakarta',
+          });
+        const shortFmt = (d) =>
+          d.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'Asia/Jakarta',
+          });
+
+        if (s && e) {
+          const sShort = shortFmt(s);
+          const eShort = shortFmt(e);
+          return sShort === eShort ? fullFmt(s) : sShort + ' - ' + eShort;
+        }
+        if (s) return fullFmt(s);
+        return 'Sampai ' + fullFmt(e);
+      },
+
+      previewTime() {
+        const hasStartClock = Boolean((this.formData.startClock || '').trim());
+        const hasEndClock = Boolean((this.formData.endClock || '').trim());
+        if (hasStartClock && hasEndClock) {
+          return this.formData.startClock + ' - ' + this.formData.endClock + ' WIB';
+        }
+        if (hasStartClock) {
+          return 'Mulai ' + this.formData.startClock + ' WIB';
+        }
+        if (hasEndClock) {
+          return 'Estimasi selesai ' + this.formData.endClock + ' WIB';
+        }
+        return 'Jam belum ditentukan';
+      },
+
+      previewCountdown() {
+        const s = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
+        if (!s) return '';
+        const diff = s.getTime() - Date.now();
+        if (diff <= 0) return '';
+        const totalMin = Math.max(1, Math.ceil(diff / 60000));
+        const days = Math.floor(totalMin / 1440);
+        const hours = Math.floor((totalMin % 1440) / 60);
+        const mins = totalMin % 60;
+        const parts = [];
+        if (days > 0) parts.push(days + ' hari');
+        if (hours > 0) parts.push(hours + ' jam');
+        if (mins > 0 || parts.length === 0) parts.push(mins + ' menit');
+        return 'Dimulai dalam ' + parts.join(' ');
+      },
+    };
+  }
+</script>
+
+{{> components/ui/super_admin/toast/success/index toast=toast }}
