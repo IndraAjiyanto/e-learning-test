@@ -88,7 +88,12 @@
     },
 
     setActive(path) {
-      if (path === '/users' || path === '/information' || path === '/maintenance') {
+      if (
+        path === '/users' ||
+        path === '/information' ||
+        path === '/maintenance' ||
+        path === '/database-backup'
+      ) {
         this.activeDropdown = null;
         localStorage.removeItem('activeDropdown');
       }
@@ -100,7 +105,12 @@
     },
 
     setActiveDropdown(dropdown) {
-      if (this.active === '/users' || this.active === '/information' || this.active === '/maintenance') {
+      if (
+        this.active === '/users' ||
+        this.active === '/information' ||
+        this.active === '/maintenance' ||
+        this.active === '/database-backup'
+      ) {
         this.active = null;
         localStorage.removeItem('activeLink');
       }
@@ -233,6 +243,8 @@
           {{> components/ui/sidebar/nav_link/index href='/users' label='Users' icon='icon_users'}}
 
           {{> components/ui/sidebar/nav_link/index href='/maintenance' label='Maintenance' icon='icon_info'}}
+
+          {{> components/ui/sidebar/nav_link/index href='/database-backup' label='Backup Database' icon='icon_folder_open'}}
 
           {{#> components/ui/sidebar/nav_group/index key='dashboard' label='Content' icon='icon_folder_open'}}
             {{> components/ui/sidebar/nav_link/index href='/partnership' label='Partners' level=2 icon=''}}

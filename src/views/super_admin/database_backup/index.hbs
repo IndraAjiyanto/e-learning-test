@@ -1,0 +1,212 @@
+{{!--
+  Halaman: Backup Database — Super Admin
+  Lokasi: src/views/super_admin/database_backup/index.hbs
+  Data: GET /database-backup -> { status, lastRun, backups, backupsError, driveReady }
+--}}
+<div class='min-h-screen bg-[#f3f3f3] px-4 py-8 sm:px-[34px] sm:py-[42px]'>
+  <div class='mx-auto flex w-full max-w-[1052px] flex-col gap-7'>
+
+    <div class='flex flex-col gap-1'>
+      {{> components/ui/super_admin/page_header/index
+        title='Backup Database'
+      }}
+
+      {{> components/ui/super_admin/description/index
+        text='Lakukan backup database PostgreSQL ke Google Drive secara manual kapan saja, atau pantau jadwal backup otomatis (cronjob) dan riwayat file backup.'
+      }}
+    </div>
+
+    {{!-- Kartu Status & Tombol Backup Manual --}}
+    <section class='flex flex-col gap-5 rounded-xl border border-[#d9d9d9] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center sm:justify-between'>
+      <div class='flex items-start gap-4'>
+        <span
+          class='flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-8 {{#if driveReady}}border-[#F0F7FD] bg-[#E4F1F7] text-[#003060]{{else}}border-[#fef3c7] bg-[#fffbeb] text-[#b45309]{{/if}}'
+          aria-hidden='true'
+        >
+          <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round' class='h-5 w-5'>
+            <ellipse cx='12' cy='5' rx='9' ry='3' />
+            <path d='M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5' />
+            <path d='M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3' />
+          </svg>
+        </span>
+
+        <div class='flex flex-col gap-1.5'>
+          <div class='flex flex-wrap items-center gap-2'>
+            <h2 class='font-inter text-base font-semibold leading-6 text-[#003060]'>
+              Status Backup &amp; Google Drive
+            </h2>
+
+            {{#if driveReady}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f0fdf4] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#22c55e]'></span>
+                Google Drive Siap
+              </span>
+            {{else}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#fffbeb] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#b45309]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#d97706]'></span>
+                Google Drive Belum Dikonfigurasi
+              </span>
+            {{/if}}
+
+            {{#if status.enabled}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#eff6ff] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#1d4ed8]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#3b82f6]'></span>
+                Cron Aktif ({{status.cron}})
+              </span>
+            {{else}}
+              <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f5f5f5] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#718096]'>
+                <span class='h-1.5 w-1.5 rounded-full bg-[#718096]'></span>
+                Cron Nonaktif (Manual Saja)
+              </span>
+            {{/if}}
+          </div>
+
+          <div class='flex flex-wrap items-center gap-2 pt-0.5'>
+            <span class='inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 font-inter text-xs font-medium text-[#003060]'>
+              Timezone: {{status.timezone}}
+            </span>
+            <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-1 font-inter text-xs font-semibold text-[#003060]'>
+              Retensi: {{#if status.retentionDays}}{{status.retentionDays}} hari{{else}}Simpan semua{{/if}}
+            </span>
+          </div>
+
+          <p class='font-inter text-xs leading-5 text-[#718096]'>
+            {{#if lastRun}}
+              Backup terakhir ({{lastRun.trigger}}):
+              <span class='font-medium {{#if (eq lastRun.status "success")}}text-[#15803d]{{else}}text-[#dc2626]{{/if}}'>
+                {{#if (eq lastRun.status 'success')}}Berhasil{{else}}Gagal{{/if}}
+              </span>
+              pada {{lastRun.atFormatted}}
+              {{#if lastRun.fileName}}— <span class='font-medium text-[#404040]'>{{lastRun.fileName}}</span> ({{lastRun.sizeFormatted}}){{/if}}
+              {{#if lastRun.error}}— <span class='text-[#dc2626]'>{{lastRun.error}}</span>{{/if}}
+            {{else}}
+              Klik tombol di samping untuk membuat backup database dan mengunggahnya langsung ke Google Drive.
+            {{/if}}
+          </p>
+        </div>
+      </div>
+
+      <div class='flex shrink-0 flex-col gap-2 sm:items-end'>
+        <form action='/database-backup/schedule' method='post'>
+          <input
+            type='hidden'
+            name='enabled'
+            value='{{#if status.enabled}}false{{else}}true{{/if}}'
+          />
+          <button
+            type='submit'
+            {{#unless driveReady}}{{#unless status.enabled}}disabled{{/unless}}{{/unless}}
+            class='inline-flex h-11 w-full items-center justify-center rounded-lg border px-[18px] py-2.5 font-inter text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 sm:w-auto {{#if status.enabled}}border-[#dc2626] bg-white text-[#dc2626] hover:bg-[#fef2f2]{{else}}border-[#15803d] bg-[#15803d] text-white hover:bg-[#166534]{{/if}}'
+          >
+            {{#if status.enabled}}Nonaktifkan Cron Backup{{else}}Aktifkan Cron Backup{{/if}}
+          </button>
+        </form>
+
+        <form
+          action='/database-backup/trigger'
+          method='post'
+          x-data='{ loading: false }'
+          @submit='loading = true'
+          class='w-full'
+        >
+          {{> components/ui/super_admin/form/button
+            type='submit'
+            variant='primary'
+            label='Backup Database Sekarang'
+            loading=true
+            loadingLabel='Memproses Backup...'
+            disabled='loading || {{#if (or status.isRunning (not driveReady))}}true{{else}}false{{/if}}'
+            class='w-full sm:w-auto'
+          }}
+        </form>
+      </div>
+    </section>
+
+    {{#unless driveReady}}
+      <div class='rounded-xl border border-[#fde68a] bg-[#fffbeb] px-5 py-4 font-inter text-sm text-[#92400e]'>
+        Konfigurasi Google Drive belum lengkap. Pastikan
+        <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_BACKUP_FOLDER_ID</code>
+        (atau <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_FOLDER_ID</code>)
+        beserta kredensial OAuth / Service Account sudah diatur di <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>.env</code>.
+      </div>
+    {{/unless}}
+
+    {{!-- Daftar File Backup di Google Drive --}}
+    <section class='overflow-hidden rounded-xl border border-[#d9d9d9] bg-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]'>
+      <div class='flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] px-5 py-4'>
+        <div>
+          <h3 class='font-inter text-base font-semibold text-[#003060]'>
+            Riwayat Backup di Google Drive
+          </h3>
+          <p class='font-inter text-xs text-[#718096]'>
+            Menampilkan hingga 20 file backup terbaru di folder Google Drive target.
+          </p>
+        </div>
+
+        <a
+          href='/database-backup'
+          class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#a3a3a3] hover:bg-[#f5f5f5]'
+        >
+          <i class='fas fa-rotate-right text-[11px]'></i>
+          Muat Ulang
+        </a>
+      </div>
+
+      {{#if backupsError}}
+        <div class='px-5 py-6 text-center font-inter text-sm text-[#b45309]'>
+          Tidak dapat memuat daftar file dari Google Drive: {{backupsError}}
+        </div>
+      {{else if backups.length}}
+        <div class='overflow-x-auto'>
+          <table class='w-full border-collapse text-left font-inter text-sm'>
+            <thead>
+              <tr class='border-b border-[#e5e7eb] bg-[#f8fafc] text-xs font-semibold uppercase tracking-wide text-[#718096]'>
+                <th class='px-5 py-3'>Nama File</th>
+                <th class='px-5 py-3'>Ukuran</th>
+                <th class='px-5 py-3'>Waktu Dibuat</th>
+                <th class='px-5 py-3 text-right'>Tautan</th>
+              </tr>
+            </thead>
+            <tbody class='divide-y divide-[#e5e7eb]'>
+              {{#each backups}}
+                <tr class='hover:bg-[#f8fafc]'>
+                  <td class='px-5 py-3.5 font-medium text-[#003060]'>
+                    <span class='break-all'>{{this.name}}</span>
+                  </td>
+                  <td class='whitespace-nowrap px-5 py-3.5 text-[#404040]'>
+                    {{this.sizeFormatted}}
+                  </td>
+                  <td class='whitespace-nowrap px-5 py-3.5 text-[#718096]'>
+                    {{this.createdTimeFormatted}}
+                  </td>
+                  <td class='whitespace-nowrap px-5 py-3.5 text-right'>
+                    {{#if this.webViewLink}}
+                      <a
+                        href='{{this.webViewLink}}'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 text-xs font-semibold text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
+                      >
+                        Buka di Drive
+                        <i class='fas fa-arrow-up-right-from-square text-[10px]'></i>
+                      </a>
+                    {{else}}
+                      <span class='text-xs text-[#94a3b8]'>-</span>
+                    {{/if}}
+                  </td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        <div class='px-5 py-10 text-center font-inter text-sm text-[#718096]'>
+          Belum ada file backup database di folder Google Drive target.
+        </div>
+      {{/if}}
+    </section>
+
+  </div>
+</div>
+
+{{> components/ui/super_admin/toast/success/index toast=toast }}

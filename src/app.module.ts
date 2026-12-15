@@ -74,6 +74,7 @@ import { SearchModule } from './search/search.module';
 import { BulkDeleteModule } from './bulk_delete/bulk-delete.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { MaintenanceMiddleware } from './maintenance/maintenance.middleware';
+import { DatabaseBackupModule } from './database-backup/database-backup.module';
 import path from 'path';
 
 @Module({
@@ -160,6 +161,7 @@ import path from 'path';
     SearchModule,
     BulkDeleteModule,
     MaintenanceModule,
+    DatabaseBackupModule,
   ],
   controllers: [AppController],
   providers: [AppService],
