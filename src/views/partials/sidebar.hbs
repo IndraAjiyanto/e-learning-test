@@ -242,9 +242,7 @@
 
           {{> components/ui/sidebar/nav_link/index href='/users' label='Users' icon='icon_users'}}
 
-          {{> components/ui/sidebar/nav_link/index href='/maintenance' label='Maintenance' icon='icon_info'}}
 
-          {{> components/ui/sidebar/nav_link/index href='/database-backup' label='Backup Database' icon='icon_folder_open'}}
 
           {{#> components/ui/sidebar/nav_group/index key='dashboard' label='Content' icon='icon_folder_open'}}
             {{> components/ui/sidebar/nav_link/index href='/partnership' label='Partners' level=2 icon=''}}
@@ -279,6 +277,10 @@
               {{> components/ui/sidebar/nav_link/index href='/background' label='Background' level=3 icon=''}}
             {{/components/ui/sidebar/nav_group/index}}
           {{/components/ui/sidebar/nav_group/index}}
+
+                    {{> components/ui/sidebar/nav_link/index href='/maintenance' label='Maintenance' icon='icon_info'}}
+
+          {{> components/ui/sidebar/nav_link/index href='/database-backup' label='Backup Database' icon='icon_folder_open'}}
 
         {{/if}}
       </nav>
