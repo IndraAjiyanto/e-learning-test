@@ -35,6 +35,8 @@
     "seed:content": "node dist/database/seeds/content.seed.js",
     "seed:student": "node dist/database/seeds/student.seed.js",
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js -d ./src/data-source.ts",
+    "backup:db": "ts-node -r tsconfig-paths/register src/database-backup/backup.cli.ts",
+    "backup:db:prod": "node -r tsconfig-paths/register dist/database-backup/backup.cli.js",
     "test:ui": "node test/ui/design-check.mjs"
   },
   "dependencies": {

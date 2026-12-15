@@ -5,13 +5,23 @@
   <div class="flex flex-col items-start gap-6 w-full">
     
     {{!-- Title Header --}}
-    <div class="flex flex-col items-start p-0 gap-1 w-full">
-      <h1 class="font-bold text-[30px] lg:text-[34px] leading-tight tracking-[-0.5px] text-[#003060]">
-        {{#if title}}{{title}}{{else}}Dashboard Overview{{/if}}
-      </h1>
-      <p class="font-medium text-[14px] lg:text-[16px] leading-snug text-[#718096]">
-        {{#if subtitle}}{{subtitle}}{{else}}Monitor user activity and metrics summary{{/if}}
-      </p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 w-full">
+      <div class="flex flex-col items-start p-0 gap-1">
+        <h1 class="font-bold text-[30px] lg:text-[34px] leading-tight tracking-[-0.5px] text-[#003060]">
+          {{#if title}}{{title}}{{else}}Dashboard Overview{{/if}}
+        </h1>
+        <p class="font-medium text-[14px] lg:text-[16px] leading-snug text-[#718096]">
+          {{#if subtitle}}{{subtitle}}{{else}}Monitor user activity and metrics summary{{/if}}
+        </p>
+      </div>
+
+      <a
+        href="/database-backup"
+        class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#003060] bg-[#003060] px-[18px] py-2.5 font-inter text-sm font-semibold text-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] transition-colors hover:border-[#00254a] hover:bg-[#00254a] active:bg-[#001c39]"
+      >
+        <i class="fas fa-database text-xs"></i>
+        Backup Database
+      </a>
     </div>
 
     {{!-- ========================================== --}}
