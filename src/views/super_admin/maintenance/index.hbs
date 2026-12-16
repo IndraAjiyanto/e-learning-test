@@ -251,44 +251,14 @@
         </div>
       {{/components/ui/super_admin/form/section_card}}
 
-      {{!-- Card 02: Konten Pemberitahuan --}}
-      {{#> components/ui/super_admin/form/section_card
-        id='section-content'
-        number='02'
-        title='Konten Pemberitahuan'
-      }}
-        {{> components/ui/super_admin/form/text_field
-          id='title'
-          name='title'
-          field='title'
-          label='Judul Pemberitahuan'
-          type='text'
-          maxlength=255
-          placeholder='Contoh: Pemberitahuan Jadwal Maintenance'
-          hint='Judul singkat yang tampil di banner pemberitahuan.'
-          required=true
-        }}
-
-        {{> components/ui/super_admin/form/text_field
-          id='message'
-          name='message'
-          field='message'
-          label='Pesan Informasi ke Pengguna'
-          multiline=true
-          heightClass='h-28'
-          placeholder='Jelaskan rencana pemeliharaan, tanggal & jam, serta imbauan agar pengguna bersiap sebelum waktu tersebut...'
-          hint='Pesan ini tampil untuk pengunjung publik, User, dan Admin.'
-        }}
-      {{/components/ui/super_admin/form/section_card}}
-
-      {{!-- Card 03: Pratinjau Tampilan Banner --}}
+      {{!-- Card 02: Pratinjau Tampilan Banner --}}
       {{#> components/ui/super_admin/form/section_card
         id='section-preview'
-        number='03'
+        number='02'
         title='Pratinjau Tampilan Banner'
       }}
         <p class='font-inter text-sm leading-5 text-[#718096]'>
-          Tampilan banner di bawah ini menyesuaikan secara langsung dengan tanggal, jam, dan pesan yang Anda isi.
+          Tampilan banner di bawah ini menyesuaikan secara langsung dengan tanggal dan jam yang Anda isi. Konten pemberitahuan bersifat statis dan otomatis menyesuaikan bahasa pengguna (ID / EN / JA).
         </p>
 
         <div class='overflow-hidden rounded-xl border border-[#d9d9d9] bg-[#f8fafc]'>
@@ -330,10 +300,9 @@
                       Jadwal Maintenance
                     </span>
 
-                    <span
-                      class='font-inter text-sm font-semibold leading-5 text-white'
-                      x-text='formData.title.trim() || "Pemberitahuan Jadwal Maintenance"'
-                    ></span>
+                    <span class='font-inter text-sm font-semibold leading-5 text-white'>
+                      Pemberitahuan Jadwal Maintenance
+                    </span>
 
                     <span class='inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 font-inter text-xs font-medium text-white'>
                       <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#68BBE3]' aria-hidden='true'>
@@ -359,10 +328,9 @@
                     ></span>
                   </div>
 
-                  <p
-                    class='font-inter text-xs leading-relaxed text-[#E4F1F7]'
-                    x-text='formData.message.trim() || "Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera."'
-                  ></p>
+                  <p class='font-inter text-xs leading-relaxed text-[#E4F1F7]'>
+                    Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.
+                  </p>
                 </div>
               </div>
 
@@ -395,8 +363,6 @@
 
 <script type='application/json' id='maintenance-initial-state'>
   {
-    "title": {{{jsonSafe (default maintenance.title 'Pemberitahuan Jadwal Maintenance')}}},
-    "message": {{{jsonSafe (default maintenance.message 'Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.')}}},
     "startTime": {{{jsonSafe startTimeInput}}},
     "endTime": {{{jsonSafe endTimeInput}}}
   }
@@ -423,20 +389,16 @@
     return {
       loading: false,
       formData: {
-        title: initial.title || 'Pemberitahuan Jadwal Maintenance',
         startDate: startParts.date,
         startClock: startParts.clock,
         endDate: endParts.date,
         endClock: endParts.clock,
-        message: initial.message || '',
       },
       formErrors: {
-        title: '',
         startDate: '',
         startClock: '',
         endDate: '',
         endClock: '',
-        message: '',
       },
 
       init() {
@@ -530,12 +492,6 @@
       },
 
       validateField(field, value) {
-        if (field === 'title') {
-          this.formErrors.title = (value || '').trim()
-            ? ''
-            : 'Judul pemberitahuan wajib diisi.';
-          return;
-        }
         if (['startDate', 'startClock', 'endDate', 'endClock'].includes(field)) {
           this.validateScheduleGroup();
         }
@@ -589,10 +545,9 @@
       },
 
       submitForm(event) {
-        this.validateField('title', this.formData.title);
         this.validateScheduleGroup();
 
-        const firstInvalid = ['startDate', 'startClock', 'endDate', 'endClock', 'title'].find(
+        const firstInvalid = ['startDate', 'startClock', 'endDate', 'endClock'].find(
           (k) => Boolean(this.formErrors[k]),
         );
 

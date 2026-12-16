@@ -2749,5 +2749,22 @@
     "failedSelected": "選択したデータの削除中にエラーが発生しました。",
     "failedAll": "すべてのデータの削除中にエラーが発生しました。",
     "networkError": "ネットワークまたはサーバーエラーが発生しました。"
+  },
+  "maintenance": {
+    "ariaLabel": "メンテナンス予定のお知らせ",
+    "badge": "メンテナンス予定",
+    "title": "システムメンテナンスのお知らせ",
+    "message": "記載の日時にてシステムメンテナンスおよびサービス更新を実施いたします。メンテナンス中はサービスへのアクセスが一時的に不安定になる可能性があるため、開始前に作業内容を保存していただきますようお願いいたします。",
+    "closeAriaLabel": "メンテナンスのお知らせを閉じる",
+    "closeTitle": "閉じる",
+    "startsIn": "開始まで {duration}",
+    "units": {
+      "day": "{count}日",
+      "days": "{count}日",
+      "hour": "{count}時間",
+      "hours": "{count}時間",
+      "minute": "{count}分",
+      "minutes": "{count}分"
+    }
   }
 }

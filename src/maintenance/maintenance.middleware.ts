@@ -25,7 +25,10 @@ export class MaintenanceMiddleware implements NestMiddleware {
 
     if (role !== 'super_admin') {
       try {
-        const notice = await this.maintenanceService.getActiveNotice();
+        const cookies = req.cookies as { lang?: string } | undefined;
+        const locals = res.locals as { lang?: string } | undefined;
+        const lang = cookies?.lang || locals?.lang || 'en';
+        const notice = await this.maintenanceService.getActiveNotice(lang);
         if (notice) {
           res.locals.maintenanceBanner = notice;
         }

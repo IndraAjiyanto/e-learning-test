@@ -62,7 +62,7 @@ export class MaintenanceController {
         req,
         'Jadwal Maintenance Disimpan',
         saved.isActive
-          ? 'Perubahan jadwal & konten pemberitahuan disimpan dan banner tetap aktif.'
+          ? 'Perubahan jadwal maintenance disimpan dan banner tetap aktif.'
           : 'Jadwal maintenance disimpan. Klik "Aktifkan Pemberitahuan" untuk menampilkannya.',
       );
     } catch (error: unknown) {

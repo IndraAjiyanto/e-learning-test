@@ -2756,5 +2756,22 @@
     "failedSelected": "Terjadi kesalahan saat menghapus data terpilih.",
     "failedAll": "Terjadi kesalahan saat menghapus seluruh data.",
     "networkError": "Terjadi gangguan jaringan atau server."
+  },
+  "maintenance": {
+    "ariaLabel": "Pemberitahuan Jadwal Maintenance",
+    "badge": "Jadwal Maintenance",
+    "title": "Pemberitahuan Jadwal Maintenance",
+    "message": "Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.",
+    "closeAriaLabel": "Tutup pemberitahuan jadwal maintenance",
+    "closeTitle": "Tutup",
+    "startsIn": "Dimulai dalam {duration}",
+    "units": {
+      "day": "{count} hari",
+      "days": "{count} hari",
+      "hour": "{count} jam",
+      "hours": "{count} jam",
+      "minute": "{count} menit",
+      "minutes": "{count} menit"
+    }
   }
 }
