@@ -21,6 +21,68 @@ const DEFAULT_TITLE = 'Pemberitahuan Jadwal Maintenance';
 const DEFAULT_MESSAGE =
   'Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.';
 
+type SupportedLang = 'id' | 'en' | 'ja';
+
+const SCHEDULE_LOCALE_TEXT: Record<
+  SupportedLang,
+  {
+    intlLocale: string;
+    dateUnset: string;
+    timeUnset: string;
+    rangeUnset: string;
+    untilPrefix: string;
+    untilSuffix: string;
+    startsPrefix: string;
+    startsSuffix: string;
+    estEndPrefix: string;
+    estEndSuffix: string;
+  }
+> = {
+  id: {
+    intlLocale: 'id-ID',
+    dateUnset: 'Tanggal belum ditentukan',
+    timeUnset: 'Jam belum ditentukan',
+    rangeUnset: 'Waktu belum ditentukan',
+    untilPrefix: 'Sampai ',
+    untilSuffix: '',
+    startsPrefix: 'Mulai ',
+    startsSuffix: '',
+    estEndPrefix: 'Estimasi selesai ',
+    estEndSuffix: '',
+  },
+  en: {
+    intlLocale: 'en-US',
+    dateUnset: 'Date not set',
+    timeUnset: 'Time not set',
+    rangeUnset: 'Time not set',
+    untilPrefix: 'Until ',
+    untilSuffix: '',
+    startsPrefix: 'Starts ',
+    startsSuffix: '',
+    estEndPrefix: 'Est. end ',
+    estEndSuffix: '',
+  },
+  ja: {
+    intlLocale: 'ja-JP',
+    dateUnset: '日時未定',
+    timeUnset: '時間未定',
+    rangeUnset: '日時未定',
+    untilPrefix: '',
+    untilSuffix: 'まで',
+    startsPrefix: '',
+    startsSuffix: ' 開始',
+    estEndPrefix: '',
+    estEndSuffix: ' 終了予定',
+  },
+};
+
+function normalizeLang(lang?: string): SupportedLang {
+  if (lang === 'en' || lang === 'ja' || lang === 'id') {
+    return lang;
+  }
+  return 'id';
+}
+
 @Injectable()
 export class MaintenanceService {
   private cachedRecord: Maintenance | null | undefined = undefined;
@@ -57,11 +119,15 @@ export class MaintenanceService {
     };
   }
 
-  async getActiveNotice(): Promise<MaintenanceNoticeView | null> {
+  async getActiveNotice(
+    lang: string = 'id',
+  ): Promise<MaintenanceNoticeView | null> {
     const record = await this.getRecord();
     if (!record || !record.isActive) {
       return null;
     }
+
+    const activeLang = normalizeLang(lang);
 
     return {
       id: record.id,
@@ -74,11 +140,20 @@ export class MaintenanceService {
       endTimeIso: record.endTime
         ? new Date(record.endTime).toISOString()
         : null,
-      formattedDate: this.formatScheduleDate(record.startTime, record.endTime),
-      formattedTime: this.formatScheduleTime(record.startTime, record.endTime),
+      formattedDate: this.formatScheduleDate(
+        record.startTime,
+        record.endTime,
+        activeLang,
+      ),
+      formattedTime: this.formatScheduleTime(
+        record.startTime,
+        record.endTime,
+        activeLang,
+      ),
       formattedRange: this.formatScheduleRange(
         record.startTime,
         record.endTime,
+        activeLang,
       ),
       updatedAtIso: record.updatedAt
         ? new Date(record.updatedAt).toISOString()
@@ -224,17 +299,19 @@ export class MaintenanceService {
   private formatScheduleDate(
     start: Date | null | undefined,
     end: Date | null | undefined,
+    lang: SupportedLang = 'id',
   ): string {
-    if (!start && !end) return 'Tanggal belum ditentukan';
+    const t = SCHEDULE_LOCALE_TEXT[lang];
+    if (!start && !end) return t.dateUnset;
 
-    const fullDateFmt = new Intl.DateTimeFormat('id-ID', {
+    const fullDateFmt = new Intl.DateTimeFormat(t.intlLocale, {
       weekday: 'long',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
       timeZone: 'Asia/Jakarta',
     });
-    const shortDateFmt = new Intl.DateTimeFormat('id-ID', {
+    const shortDateFmt = new Intl.DateTimeFormat(t.intlLocale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -254,14 +331,16 @@ export class MaintenanceService {
       return fullDateFmt.format(start);
     }
 
-    return `Sampai ${fullDateFmt.format(end!)}`;
+    return `${t.untilPrefix}${fullDateFmt.format(end!)}${t.untilSuffix}`;
   }
 
   private formatScheduleTime(
     start: Date | null | undefined,
     end: Date | null | undefined,
+    lang: SupportedLang = 'id',
   ): string {
-    if (!start && !end) return 'Jam belum ditentukan';
+    const t = SCHEDULE_LOCALE_TEXT[lang];
+    if (!start && !end) return t.timeUnset;
 
     const timeFmt = new Intl.DateTimeFormat('id-ID', {
       hour: '2-digit',
@@ -277,19 +356,23 @@ export class MaintenanceService {
     }
 
     if (start) {
-      return `Mulai ${timeFmt.format(start).replace('.', ':')} WIB`;
+      const startTime = timeFmt.format(start).replace('.', ':');
+      return `${t.startsPrefix}${startTime} WIB${t.startsSuffix}`;
     }
 
-    return `Estimasi selesai ${timeFmt.format(end!).replace('.', ':')} WIB`;
+    const endTime = timeFmt.format(end!).replace('.', ':');
+    return `${t.estEndPrefix}${endTime} WIB${t.estEndSuffix}`;
   }
 
   private formatScheduleRange(
     start: Date | null | undefined,
     end: Date | null | undefined,
+    lang: SupportedLang = 'id',
   ): string {
-    if (!start && !end) return 'Waktu belum ditentukan';
+    const t = SCHEDULE_LOCALE_TEXT[lang];
+    if (!start && !end) return t.rangeUnset;
 
-    const dateFmt = new Intl.DateTimeFormat('id-ID', {
+    const dateFmt = new Intl.DateTimeFormat(t.intlLocale, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -314,9 +397,11 @@ export class MaintenanceService {
     }
 
     if (start) {
-      return `Mulai ${dateFmt.format(start)}, ${timeFmt.format(start).replace('.', ':')} WIB`;
+      const timeLabel = `${dateFmt.format(start)}, ${timeFmt.format(start).replace('.', ':')} WIB`;
+      return `${t.startsPrefix}${timeLabel}${t.startsSuffix}`;
     }
 
-    return `Estimasi selesai ${dateFmt.format(end!)}, ${timeFmt.format(end!).replace('.', ':')} WIB`;
+    const timeLabel = `${dateFmt.format(end!)}, ${timeFmt.format(end!).replace('.', ':')} WIB`;
+    return `${t.estEndPrefix}${timeLabel}${t.estEndSuffix}`;
   }
 }

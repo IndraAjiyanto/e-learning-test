@@ -73,6 +73,21 @@ describe('MaintenanceMiddleware', () => {
     expect(next).toHaveBeenCalled();
   });
 
+  it('passes lang cookie to getActiveNotice', async () => {
+    const res = makeRes();
+    const next: NextFunction = jest.fn();
+    const req = {
+      path: '/program',
+      cookies: { lang: 'ja' },
+    } as unknown as Request;
+
+    await middleware.use(req, res, next);
+
+    expect(maintenanceService.getActiveNotice).toHaveBeenCalledWith('ja');
+    expect(res.locals.maintenanceBanner).toEqual(sampleNotice);
+    expect(next).toHaveBeenCalled();
+  });
+
   it('skips static asset and api paths', async () => {
     const res = makeRes();
     const next: NextFunction = jest.fn();

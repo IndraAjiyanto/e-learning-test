@@ -2764,5 +2764,22 @@
     "failedSelected": "An error occurred while deleting selected data.",
     "failedAll": "An error occurred while deleting all data.",
     "networkError": "A network or server error occurred."
+  },
+  "maintenance": {
+    "ariaLabel": "Maintenance Schedule Notice",
+    "badge": "Scheduled Maintenance",
+    "title": "Scheduled Maintenance Notice",
+    "message": "The system will undergo scheduled maintenance and service updates during the listed time. Please save your work before maintenance begins, as service access may be temporarily disrupted.",
+    "closeAriaLabel": "Close maintenance schedule notice",
+    "closeTitle": "Close",
+    "startsIn": "Starts in {duration}",
+    "units": {
+      "day": "{count} day",
+      "days": "{count} days",
+      "hour": "{count} hour",
+      "hours": "{count} hours",
+      "minute": "{count} minute",
+      "minutes": "{count} minutes"
+    }
   }
 }

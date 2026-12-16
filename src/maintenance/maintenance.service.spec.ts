@@ -93,4 +93,37 @@ describe('MaintenanceService', () => {
     expect(saved.isActive).toBe(true);
     expect(saved.title).toBe('Pembaruan Jadwal');
   });
+
+  it('saves schedule-only payload using default static title and message', async () => {
+    const saved = await service.saveSettings(
+      {
+        isActive: true,
+        startTime: '2026-12-11T22:00',
+        endTime: '2026-12-11T23:00',
+      },
+      'superadmin',
+    );
+
+    expect(saved.title).toBe('Pemberitahuan Jadwal Maintenance');
+    expect(saved.message).toContain('Sistem akan menjalani pemeliharaan');
+  });
+
+  it('formats active notice schedule in id, en, and ja', async () => {
+    await service.saveSettings(
+      {
+        isActive: true,
+        startTime: '2026-12-11T22:00',
+      },
+      'superadmin',
+    );
+
+    const idNotice = await service.getActiveNotice('id');
+    const enNotice = await service.getActiveNotice('en');
+    const jaNotice = await service.getActiveNotice('ja');
+
+    expect(idNotice?.formattedTime).toBe('Mulai 22:00 WIB');
+    expect(enNotice?.formattedDate).toContain('Dec');
+    expect(enNotice?.formattedTime).toBe('Starts 22:00 WIB');
+    expect(jaNotice?.formattedTime).toBe('22:00 WIB 開始');
+  });
 });

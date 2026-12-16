@@ -186,9 +186,9 @@ $C exec -T postgres pg_dump -U "$DB_USERNAME" -Fc "$DB_NAME" > backup-$(date +%F
 Volume `uploads`, `public_files`, dan `pgdata` **harus ikut di-backup**; isinya
 tidak ada di image.
 
-### Backup otomatis ke Google Drive (menu Super Admin → Database Backup)
+### Backup otomatis ke Google Drive (menu Super Admin → Backup Data)
 
-Cron backup (`DB_BACKUP_CRON`, default 03:00 WIB) jalan di service `app`.
+Cron backup database (`DB_BACKUP_CRON`, default 03:00 WIB) dan cron backup folder `public` (`PUBLIC_BACKUP_CRON`, default 04:00 WIB) jalan di service `app`, dengan folder Google Drive yang terpisah (`GOOGLE_DRIVE_BACKUP_FOLDER_ID` dan `GOOGLE_DRIVE_PUBLIC_BACKUP_FOLDER_ID`).
 Backup manual dari menu Super Admin bisa diproses replika mana pun. Image sudah
 berisi `pg_dump` dari repo PGDG, dengan versi diatur oleh `PG_CLIENT_VERSION`
 (default 17). **Samakan dengan major version server Postgres**, lalu rebuild:
@@ -198,12 +198,44 @@ psql -h <host> -U <user> -d <db> -c 'SHOW server_version'   # mis. 16.4 -> 16
 PG_CLIENT_VERSION=16 $C build app
 
 # Backup manual dari terminal (sama dengan tombol di menu Super Admin)
-$C exec app node dist/database-backup/backup.cli.js
+$C exec app node dist/database-backup/backup.cli.js          # backup DB saja
+$C exec app node dist/database-backup/backup.cli.js public   # backup folder public saja
+$C exec app node dist/database-backup/backup.cli.js all      # backup DB + folder public
 ```
 
 Kalau versinya beda, pg_dump menolak server yang lebih baru ("server version
 mismatch"). Sebaliknya, dump dari pg_dump yang lebih baru bisa gagal di-restore ke
 server lama.
+
+### Incremental Sync Folder `public` via `rclone` (OS/Cron, disarankan jika ukuran besar)
+
+Arsip `.tar.gz` bawaan aplikasi memakai `gzip level 1` (`PUBLIC_BACKUP_GZIP_LEVEL=1`) agar ringan di CPU, namun jika ukuran `public` sudah bergiga-giga, lebih efisien memakai **incremental sync** di level OS menggunakan [`scripts/rclone-sync-public.sh`](../scripts/rclone-sync-public.sh) (hanya meng-upload file baru atau berubah):
+
+1. **Install `rclone` di VPS & buat remote Google Drive:**
+
+   ```bash
+   sudo apt update && sudo apt install -y rclone
+   rclone config   # buat remote bertipe "drive", mis. nama: gdrive (disarankan pakai GOOGLE_OAUTH_CLIENT_ID & SECRET sendiri)
+   ```
+
+2. **Uji simulasi (`--dry-run`):**
+
+   ```bash
+   # Jika pakai PM2 / folder ./public langsung:
+   bash scripts/rclone-sync-public.sh --dry-run
+
+   # Jika pakai Docker volume `public_files` (cek nama pastinya lewat `docker volume ls`):
+   RCLONE_DOCKER_VOLUME=<nama_project>_public_files bash scripts/rclone-sync-public.sh --dry-run
+   ```
+
+3. **Pasang di OS crontab (`crontab -e`):**
+
+   ```cron
+   # Sync incremental tiap hari jam 04:00 WIB (pakai sudo crontab -e jika baca volume Docker)
+   0 4 * * * /bin/bash /path/ke/app/scripts/rclone-sync-public.sh >> /var/log/rclone-public-sync.log 2>&1
+   ```
+
+4. *(Opsional)* Jika sudah memakai `rclone` di OS, matikan cron arsip `.tar.gz` folder `public` lewat tombol **Nonaktifkan Cron Public** di menu Super Admin (atau `PUBLIC_BACKUP_ENABLED=false` sebelum inisialisasi awal) agar tidak terjadi double backup. Secara default `rclone-sync-public.sh` menyimpan hasil sync ke subfolder `public-sync` (`RCLONE_DEST_SUBDIR=public-sync`) agar tidak menimpa file `public-backup-*.tar.gz`.
 
 ## Uji beban sebelum go-live
 

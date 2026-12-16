@@ -11,12 +11,21 @@
   x-data="maintenanceBanner({
     startIso: {{json maintenanceBanner.startTimeIso}},
     endIso: {{json maintenanceBanner.endTimeIso}},
-    updatedAtIso: {{json maintenanceBanner.updatedAtIso}}
+    updatedAtIso: {{json maintenanceBanner.updatedAtIso}},
+    startsInTemplate: {{json (default (t 'test.maintenance.startsIn') 'Starts in {duration}')}},
+    units: {
+      day: {{json (default (t 'test.maintenance.units.day') '{count} day')}},
+      days: {{json (default (t 'test.maintenance.units.days') '{count} days')}},
+      hour: {{json (default (t 'test.maintenance.units.hour') '{count} hour')}},
+      hours: {{json (default (t 'test.maintenance.units.hours') '{count} hours')}},
+      minute: {{json (default (t 'test.maintenance.units.minute') '{count} minute')}},
+      minutes: {{json (default (t 'test.maintenance.units.minutes') '{count} minutes')}}
+    }
   })"
   x-show="!dismissed"
   x-cloak
   role="region"
-  aria-label="Pemberitahuan Jadwal Maintenance"
+  aria-label="{{default (t 'test.maintenance.ariaLabel') 'Maintenance Schedule Notice'}}"
   class="border-b border-[#68BBE3]/30 bg-gradient-to-r from-[#003060] via-[#04457B] to-[#055C90] text-white shadow-[0_6px_20px_rgba(11,31,59,0.12)] {{#if adminShell}}sticky top-0 z-30 py-3 pl-16 pr-4 sm:pr-6 lg:px-8{{else if appBarShell}}relative z-20 shrink-0 px-4 py-3 sm:px-6 lg:px-8{{else}}sticky top-16 z-30 py-3 lg:top-[76px]{{/if}}"
 >
   <div class="{{#unless (or adminShell appBarShell)}}page-shell {{/unless}}flex items-start justify-between gap-3 sm:items-center sm:gap-4">
@@ -40,11 +49,11 @@
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-inter text-[11px] font-semibold leading-4 text-[#92400E]">
             <span class="h-1.5 w-1.5 rounded-full bg-[#D97706]"></span>
-            Jadwal Maintenance
+            {{default (t 'test.maintenance.badge') 'Scheduled Maintenance'}}
           </span>
 
           <span class="font-inter text-sm font-semibold leading-5 text-white">
-            {{maintenanceBanner.title}}
+            {{default (t 'test.maintenance.title') 'Scheduled Maintenance Notice'}}
           </span>
 
           {{!-- Chip Tanggal --}}
@@ -75,7 +84,7 @@
         </div>
 
         <p class="font-inter text-xs leading-relaxed text-[#E4F1F7]">
-          {{maintenanceBanner.message}}
+          {{default (t 'test.maintenance.message') 'The system will undergo scheduled maintenance and service updates during the listed time. Please save your work before maintenance begins, as service access may be temporarily disrupted.'}}
         </p>
       </div>
     </div>
@@ -83,8 +92,8 @@
     <button
       type="button"
       @click="dismiss()"
-      aria-label="Tutup pemberitahuan jadwal maintenance"
-      title="Tutup"
+      aria-label="{{default (t 'test.maintenance.closeAriaLabel') 'Close maintenance schedule notice'}}"
+      title="{{default (t 'test.maintenance.closeTitle') 'Close'}}"
       class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#68BBE3]/60"
     >
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-3.5 w-3.5" aria-hidden="true">
@@ -101,6 +110,15 @@
       statusText: '',
       startIso: config.startIso || null,
       endIso: config.endIso || null,
+      startsInTemplate: config.startsInTemplate || 'Starts in {duration}',
+      units: config.units || {
+        day: '{count} day',
+        days: '{count} days',
+        hour: '{count} hour',
+        hours: '{count} hours',
+        minute: '{count} minute',
+        minutes: '{count} minutes'
+      },
       storageKey: 'maintenance-dismissed-' + (config.updatedAtIso || 'default'),
       timer: null,
       init() {
@@ -122,16 +140,19 @@
         const hours = Math.floor((totalMin % 1440) / 60);
         const mins = totalMin % 60;
         const parts = [];
-        if (days > 0) parts.push(days + ' hari');
-        if (hours > 0) parts.push(hours + ' jam');
-        if (mins > 0 || parts.length === 0) parts.push(mins + ' menit');
+        const units = this.units;
+        if (days > 0) parts.push((days === 1 ? units.day : units.days).replace('{count}', String(days)));
+        if (hours > 0) parts.push((hours === 1 ? units.hour : units.hours).replace('{count}', String(hours)));
+        if (mins > 0 || parts.length === 0) {
+          parts.push((mins === 1 ? units.minute : units.minutes).replace('{count}', String(mins)));
+        }
         return parts.join(' ');
       },
       updateCountdown() {
         const now = Date.now();
         const s = this.startIso ? new Date(this.startIso).getTime() : null;
         if (s && now < s) {
-          this.statusText = 'Dimulai dalam ' + this.formatDuration(s - now);
+          this.statusText = this.startsInTemplate.replace('{duration}', this.formatDuration(s - now));
         } else {
           this.statusText = '';
         }
