@@ -180,6 +180,15 @@
     "typescript-eslint": "^8.20.0",
     "vite": "^7.1.9"
   },
+  "allowScripts": {
+    "bcrypt": true,
+    "canvas": true,
+    "sharp": true,
+    "esbuild": true,
+    "@swc/core": true,
+    "@scarf/scarf": false,
+    "core-js": false
+  },
   "overrides": {
     "quill-image-uploader": {
       "quill": "$quill"

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
+import { scheduleImports } from './config/schedule.config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ValidateImageInterceptor } from './interceptors/validate-image.interceptor';
 import { ValidateFileInterceptor } from './interceptors/validate-file.interceptor';
@@ -11,7 +11,7 @@ import { NotificationService } from './notification/notification.service';
 import { User } from 'src/entities/user.entity';
 
 @Module({
-  imports: [ScheduleModule.forRoot(), TypeOrmModule.forFeature([User])],
+  imports: [...scheduleImports(), TypeOrmModule.forFeature([User])],
   providers: [
     UploadService,
     ValidateImageInterceptor,

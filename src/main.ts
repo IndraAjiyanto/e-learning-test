@@ -25,6 +25,17 @@ import {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  // App selalu di belakang reverse proxy (nginx). Tanpa ini req.ip berisi IP
+  // proxy dan req.secure selalu false (cookie `secure: 'auto'` di bawah tidak
+  // akan pernah menyala). Nilai = jumlah proxy di depan app: 1 untuk PM2 di
+  // belakang nginx host, 2 untuk Docker (nginx host -> nginx container).
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
+  // SIGTERM dari `docker stop` / rolling deploy: tutup koneksi DB & Chromium
+  // dengan rapi, bukan dibunuh paksa di tengah request.
+  app.enableShutdownHooks();
 
   app.use(json({ limit: '50mb' }));
   app.use(urlencoded({ extended: true, limit: '50mb' }));
@@ -84,6 +95,15 @@ async function bootstrap() {
 
   const PgSession = connectPgSimple(session);
 
+  const sessionSecret = process.env.SESSION_SECRET;
+  if (isProduction && !sessionSecret) {
+    // Tidak di-throw supaya deploy lama (PM2) tidak langsung mati; compose
+    // production sudah mewajibkan variabel ini lewat ${SESSION_SECRET:?}.
+    console.warn(
+      '[security] SESSION_SECRET belum di-set, memakai secret bawaan. Generate: openssl rand -hex 32',
+    );
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-unsafe-call
   app.use(methodOverride('_method'));
   app.use(
@@ -95,17 +115,23 @@ async function bootstrap() {
           user: process.env.DB_USERNAME,
           password: process.env.DB_PASSWORD,
           database: process.env.DB_NAME,
+          // Pool terpisah dari TypeORM; ikut dihitung ke max_connections Postgres.
+          max: Number(process.env.SESSION_DB_POOL_MAX ?? 10),
         },
         tableName: 'web_sessions',
         createTableIfMissing: true,
       }),
-      secret: 'rahasia-super',
+      secret: sessionSecret || 'rahasia-super',
       resave: false,
       saveUninitialized: false,
       rolling: true,
       cookie: {
         maxAge: 7200000, // 2 jam (2 * 60 * 60 * 1000 ms) idle timeout dengan rolling session
         httpOnly: true,
+        sameSite: 'lax',
+        // 'auto' = Secure hanya saat request datang lewat HTTPS (dibaca dari
+        // X-Forwarded-Proto via trust proxy), jadi akses http lokal tetap jalan.
+        secure: 'auto',
       },
     }),
   );
@@ -267,6 +293,12 @@ async function bootstrap() {
   app.useGlobalGuards(new RolesGuard(app.get(Reflector)));
 
   await app.listen(process.env.PORT ?? 3000);
+
+  // Keep-alive Node harus lebih lama dari keepalive_timeout upstream nginx,
+  // kalau tidak Node menutup socket duluan dan nginx sesekali membalas 502.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 }
 
 void bootstrap();

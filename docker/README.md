@@ -67,29 +67,8 @@ bash docker/deploy.sh             # atau: WITH_DB=1 bash docker/deploy.sh
 
 ### Kalau Postgres terpasang langsung di host
 
-**Opsi A, Unix socket (disarankan).** Postgres tidak perlu dibuka ke jaringan.
-Folder socket host di-mount read-only ke semua container app:
-
-```bash
-# .env
-DB_HOST=/var/run/postgresql
-PG_SOCKET_DIR=/var/run/postgresql
-DB_PORT=5432          # tetap diisi: nama file socket = .s.PGSQL.5432
-```
-
-Container berjalan sebagai uid 1000, jadi autentikasi `peer` (cocokkan user OS
-dengan user DB) akan gagal. Pastikan baris `local` di `pg_hba.conf` memakai
-password untuk user app:
-
-```bash
-sudo grep -vE '^\s*(#|$)' /etc/postgresql/*/main/pg_hba.conf | grep '^local'
-# Tambahkan SEBELUM baris "local all all peer" lalu reload:
-#   local   <DB_NAME>   <DB_USERNAME>   scram-sha-256
-sudo systemctl reload postgresql
-```
-
-**Opsi B, TCP.** Container mengakses host lewat `host.docker.internal` (sudah
-diset di compose). Postgres di host harus mendengarkan di interface bridge Docker:
+Container mengakses host lewat `host.docker.internal` (sudah diset di compose).
+Postgres di host harus mendengarkan di interface bridge Docker:
 
 ```conf
 # /etc/postgresql/<versi>/main/postgresql.conf

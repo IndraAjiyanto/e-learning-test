@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
+import { scheduleImports } from 'src/common/config/schedule.config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Payment } from 'src/entities/payment.entity';
 import { User } from 'src/entities/user.entity';
@@ -11,7 +11,7 @@ import { InstallmentPaymentModule } from 'src/installment_payment/installment-pa
 
 @Module({
   imports: [
-    ScheduleModule.forRoot(),
+    ...scheduleImports(),
     TypeOrmModule.forFeature([Payment, User, Course, Installment]),
     InstallmentPaymentModule,
   ],

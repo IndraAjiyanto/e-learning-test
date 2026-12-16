@@ -76,6 +76,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { MaintenanceMiddleware } from './maintenance/maintenance.middleware';
 import { DatabaseBackupModule } from './database-backup/database-backup.module';
 import path from 'path';
+import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
@@ -86,7 +87,9 @@ import path from 'path';
       fallbackLanguage: 'en',
       loaderOptions: {
         path: path.join(__dirname, '/i18n/'),
-        watch: true,
+        // File watcher hanya berguna saat dev; di production cuma memakan
+        // file handle & CPU di tiap replika.
+        watch: process.env.NODE_ENV !== 'production',
       },
       resolvers: [
         { use: CookieResolver, options: ['lang'] },
@@ -163,7 +166,7 @@ import path from 'path';
     MaintenanceModule,
     DatabaseBackupModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, HealthController],
   providers: [AppService],
 })
 export class AppModule {
@@ -173,6 +176,7 @@ export class AppModule {
       .apply(AuthMiddleware)
       .exclude(
         '/',
+        '/healthz',
         '/login',
         '/auth/google',
         '/auth/google/callback',

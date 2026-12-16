@@ -27,7 +27,10 @@ export class FooterService {
     });
     const social = data[0] || null;
     if (social) {
-      await this.cacheManager.set(cacheKey, social, 60 * 60 * 1000);
+      // 60 detik, bukan 1 jam: cache ini in-memory per proses. Dengan beberapa
+      // replika (Docker), invalidateFooterCache() hanya membersihkan replika
+      // yang menerima request update; replika lain menunggu TTL habis.
+      await this.cacheManager.set(cacheKey, social, 60 * 1000);
     }
     return social;
   }

@@ -4,6 +4,7 @@ import { promises as fs } from 'fs';
 import { join } from 'path';
 import cloudinary from './multer.config';
 import * as os from 'os';
+import { pathToFileURL } from 'url';
 
 @Injectable()
 export class LibreOfficeService {
@@ -41,7 +42,16 @@ export class LibreOfficeService {
   async convertPptToPdf(inputPath: string, outputDir: string): Promise<string> {
     await fs.mkdir(outputDir, { recursive: true });
 
+    // Satu profil LibreOffice per proses: dua soffice yang berbagi profil
+    // (default ~/.config/libreoffice) saling mengunci dan yang kedua keluar
+    // tanpa menghasilkan PDF. Terjadi saat 2 admin upload PPT bersamaan.
+    const profileDir = join(
+      os.tmpdir(),
+      `lo-profile-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    );
+
     const args = [
+      `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
       '--headless',
       '--nologo',
       '--norestore',
@@ -67,11 +77,17 @@ export class LibreOfficeService {
         console.error('[LibreOffice stderr]', data.toString());
       });
 
+      proc.on('error', reject);
+
       proc.on('close', (code) => {
         if (code === 0) resolve();
         else reject(new Error(`LibreOffice exited with code ${code}`));
       });
-    });
+    }).finally(() =>
+      fs
+        .rm(profileDir, { recursive: true, force: true })
+        .catch(() => undefined),
+    );
 
     const inputFileName = inputPath.split(/[/\\]/).pop();
     const pdfFileName = inputFileName!.replace(/\.(ppt|pptx)$/i, '.pdf');

@@ -1,0 +1,63 @@
+# Nginx reverse proxy (server gateway) → E-Learning Kesatria (docker compose, port 3069)
+#
+# Alur: browser → nginx gateway (file ini, SSL) → nginx container (nginx/default.conf,
+#       load balancer) → app + app-replica (NestJS)
+#
+# Ganti IP_SERVER_APP dengan IP internal server tempat docker compose
+# elearning-kesatria jalan (kalau nginx satu server dengan app, pakai 127.0.0.1).
+# Kalau BEDA server, di .env server app set HTTP_BIND=<IP internal server app>
+# (default 127.0.0.1 hanya bisa diakses dari server itu sendiri), dan batasi
+# port 3069 di firewall supaya hanya bisa diakses dari IP gateway.
+#
+# Pasang di server nginx:
+#   sudo cp nginx/kesatria.wiratek.id /etc/nginx/sites-available/
+#   sudo ln -s /etc/nginx/sites-available/kesatria.wiratek.id /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#
+# Auto-start saat server reboot:
+#   sudo systemctl enable --now nginx
+#
+# HTTPS — certbot menambahkan blok "listen 443 ssl" + redirect 80→443 otomatis:
+#   sudo certbot --nginx -d kesatria.wiratek.id
+#
+# Setelah HTTPS aktif, di .env server app ganti APP_URL, APP_URL_LMS dan
+# GOOGLE_LOGIN_CALLBACK_URL ke https://kesatria.wiratek.id (callback Google juga
+# didaftarkan di Google Cloud Console).
+
+server {
+    listen 80;
+    server_name kesatria.wiratek.id;
+
+    # Upload video materi sampai 100MB
+    client_max_body_size 110M;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # SSE dashboard live super admin: jangan di-buffer, koneksi dibiarkan lama
+    location ~ ^/information/api/[^/]+/stream$ {
+        proxy_pass http://IP_SERVER_APP:3069;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+
+    location / {
+        proxy_pass http://IP_SERVER_APP:3069;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+}

@@ -39,10 +39,6 @@ x-app-base: &app-base
   volumes:
     - uploads:/app/uploads
     - public_files:/app/public
-    # Postgres di host via Unix socket: set PG_SOCKET_DIR=/var/run/postgresql
-    # dan DB_HOST=/var/run/postgresql di .env. Kalau tidak dipakai, yang
-    # di-mount hanya folder kosong.
-    - ${PG_SOCKET_DIR:-./docker/pg-socket-unused}:/var/run/postgresql:ro
   # Chromium (sertifikat) butuh /dev/shm lebih besar dari default 64MB.
   shm_size: 256m
   mem_limit: ${APP_MEM_LIMIT:-2g}
@@ -81,8 +77,6 @@ services:
     command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
     healthcheck:
       disable: true
-    volumes:
-      - ${PG_SOCKET_DIR:-./docker/pg-socket-unused}:/var/run/postgresql:ro
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:

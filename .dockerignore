@@ -1,0 +1,28 @@
+# Jangan bawa ke build context: berat, rahasia, atau dibuat ulang di image
+node_modules
+dist
+.git
+.github
+.env
+.env.*
+!.env.example
+*.log
+coverage
+uploads
+public
+test
+docs
+docker/data
+.vscode
+.idea
+.DS_Store
+
+# Hasil build frontend dibuat ulang di dalam image
+src/common/public/css/style.css
+src/common/public/assets/main.js
+src/common/public/assets/fa-icons.json
+
+# Config nginx dipakai container nginx / server gateway, bukan image app
+nginx
+nginx.conf
+docker
