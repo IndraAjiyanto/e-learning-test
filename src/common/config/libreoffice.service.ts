@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
 import { join } from 'path';
-import cloudinary from './multer.config';
 import * as os from 'os';
 import { pathToFileURL } from 'url';
 
@@ -159,62 +158,6 @@ export class LibreOfficeService {
     } catch (err) {
       console.error('LibreOffice not found:', err);
       return false;
-    }
-  }
-
-  // =======================
-  // Convert PPT → PNG → Upload Cloudinary
-  // =======================
-  async convertAndUploadPptToCloudinary(
-    inputPath: string,
-    outputDir: string,
-    sessionId: string,
-  ): Promise<{ pptUrl: string; slideUrls: string[] }> {
-    try {
-      const slidePaths = await this.convertPptToPng(inputPath, outputDir);
-
-      const pptUpload = await cloudinary.uploader.upload(inputPath, {
-        folder: 'nestjs/ppt/files',
-        public_id: `ppt-${sessionId}-${Date.now()}`,
-        resource_type: 'raw',
-      });
-
-      const slideUrls: string[] = [];
-      const uploadPromises = slidePaths.map(async (slidePath, index) => {
-        try {
-          const uploadedSlide = await cloudinary.uploader.upload(slidePath, {
-            folder: 'nestjs/ppt/slides',
-            public_id: `slide-${sessionId}-${Date.now()}-${index}`,
-            resource_type: 'image',
-          });
-          return uploadedSlide.secure_url;
-        } catch (err) {
-          console.error(`Failed to upload slide ${index}:`, err);
-          return null;
-        } finally {
-          try {
-            await fs.unlink(slidePath);
-          } catch {
-            // ignore
-          }
-        }
-      });
-
-      const uploadResults = await Promise.all(uploadPromises);
-      slideUrls.push(...uploadResults.filter((url) => url !== null));
-
-      try {
-        await fs.unlink(inputPath);
-        await fs.rm(outputDir, { recursive: true, force: true });
-      } catch (err) {
-        console.error('Cleanup failed:', err);
-      }
-
-      return { pptUrl: pptUpload.secure_url, slideUrls };
-    } catch (err) {
-      console.error('Convert and upload failed:', err);
-      const error = err as Error;
-      throw new Error(`Failed to convert and upload PPT: ${error.message}`);
     }
   }
 }

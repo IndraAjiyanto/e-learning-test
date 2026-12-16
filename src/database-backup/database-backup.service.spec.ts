@@ -386,4 +386,26 @@ describe('DatabaseBackupService', () => {
       /Folder Google Drive belum dikonfigurasi/,
     );
   });
+
+  it('tetap aman saat ENABLE_CRON=false tanpa SchedulerRegistry dan menyinkronkan status dari database', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([]) // CREATE TABLE
+      .mockResolvedValueOnce([]) // INSERT ON CONFLICT
+      .mockResolvedValueOnce([{ enabled: true }]) // SELECT initial
+      .mockResolvedValueOnce([]) // setScheduledBackupEnabled(false)
+      .mockResolvedValueOnce([{ enabled: true }]); // syncScheduledBackupEnabledFromDb
+    const dataSource = { query } as unknown as DataSource;
+
+    const service = new DatabaseBackupService(undefined, dataSource);
+    await service.onModuleInit();
+    expect(() => service.onApplicationBootstrap()).not.toThrow();
+    expect(service.getStatus().enabled).toBe(true);
+
+    await service.setScheduledBackupEnabled(false);
+    expect(service.getStatus().enabled).toBe(false);
+
+    await service.syncScheduledBackupEnabledFromDb();
+    expect(service.getStatus().enabled).toBe(true);
+  });
 });

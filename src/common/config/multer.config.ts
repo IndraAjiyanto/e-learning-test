@@ -1,19 +1,6 @@
-import { v2 as cloudinary } from 'cloudinary';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { memoryStorage, diskStorage, Options as MulterOptions } from 'multer';
-import * as dotenv from 'dotenv';
 import * as path from 'path';
 import * as fs from 'fs';
-
-dotenv.config();
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
-
-export default cloudinary;
 
 // ============================================
 // FLEXIBLE MULTER CONFIG FACTORY
@@ -214,109 +201,8 @@ export const createLocalConfig = (
   };
 };
 
-interface CreateCloudinaryConfigOptions {
-  folder: string;
-  fileTypes: (keyof typeof FILE_TYPES)[];
-  maxSize?: number;
-  resourceType?: 'image' | 'video' | 'raw' | 'auto';
-  transformation?: Record<string, unknown>[];
-  customErrorMessage?: string;
-}
-
-export const createCloudinaryConfig = (
-  options: CreateCloudinaryConfigOptions,
-): MulterOptions => {
-  const {
-    folder,
-    fileTypes,
-    maxSize = 5,
-    resourceType = 'auto',
-    transformation = [],
-  } = options;
-
-  const allowedFormats: string[] = [];
-  fileTypes.forEach((type) => {
-    const config = FILE_TYPES[type];
-    config.extensions.forEach((ext) => {
-      allowedFormats.push(ext.replace('.', ''));
-    });
-  });
-
-  return {
-    storage: new CloudinaryStorage({
-      cloudinary,
-      params: {
-        folder,
-        resource_type: resourceType,
-        allowed_formats: allowedFormats,
-        transformation,
-        public_id: (_req: unknown, file: { fieldname: string }) =>
-          `${file.fieldname}-${Date.now()}-${Math.round(Math.random() * 1e9)}`,
-      } as unknown as Record<string, unknown>,
-    }),
-    limits: {
-      fileSize: maxSize * 1024 * 1024,
-    },
-  };
-};
-
-// ============================================
-// PREDEFINED CONFIGS
-// ============================================
-
 export const multerConfigMemory = createMemoryConfig({
   fileTypes: ['image'],
-});
-
-// export const multerConfigLocalPayment = createLocalConfig({
-//   folder: 'payment',
-//   fileTypes: ['image'],
-// });
-
-// export const multerConfigLocalVideo = createLocalConfig({
-//   folder: 'videos',
-//   fileTypes: ['video'],
-//   maxSize: 100,
-// });
-
-// export const multerConfigLocalPdf = createLocalConfig({
-//   folder: 'documents',
-//   fileTypes: ['pdf'],
-//   maxSize: 20,
-// });
-
-// export const multerConfigLocalPpt = createLocalConfig({
-//   folder: 'presentations',
-//   fileTypes: ['ppt'],
-//   maxSize: 50,
-// });
-
-// CLOUDINARY CONFIGS (untuk yang masih pakai Cloudinary)
-export const multerConfigImage = createCloudinaryConfig({
-  folder: 'nestjs/images/profile',
-  fileTypes: ['image'],
-  resourceType: 'image',
-  transformation: [{ width: 500, height: 500, crop: 'limit' }],
-});
-
-export const multerConfigPayment = createCloudinaryConfig({
-  folder: 'nestjs/images/payment',
-  fileTypes: ['image'],
-  resourceType: 'image',
-});
-
-export const multerConfigVideo = createCloudinaryConfig({
-  folder: 'nestjs/videos',
-  fileTypes: ['video'],
-  resourceType: 'video',
-  maxSize: 100,
-});
-
-export const multerConfigPdf = createCloudinaryConfig({
-  folder: 'nestjs/pdf',
-  fileTypes: ['pdf'],
-  resourceType: 'raw',
-  maxSize: 20,
 });
 
 export const multerConfigMemoryOnly = {

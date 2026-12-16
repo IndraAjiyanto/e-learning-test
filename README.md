@@ -8,7 +8,7 @@ Server-rendered learning management system for [Kesatria Academy](https://kesatr
 | Views | Handlebars (`express-handlebars`), Tailwind CSS 3, Alpine.js, Editor.js |
 | Database | PostgreSQL, TypeORM 0.3 (migrations only, `synchronize` is off everywhere) |
 | Auth | `express-session` stored in Postgres (`web_sessions` table), Passport local strategy, bcrypt |
-| Integrations | Xendit (payments), Cloudinary (media), Nodemailer (SMTP), LibreOffice (PPTX to PDF) |
+| Integrations | Xendit (payments), Nodemailer (SMTP), LibreOffice (PPTX to PDF), Google Drive (slides & backups) |
 | i18n | `nestjs-i18n`, languages `id` (default), `en`, `ja` |
 
 ## Contents
@@ -46,7 +46,7 @@ Marketing site: landing page, about (vision, mission, values, commitments, team,
 - Node.js 22 or newer with npm. Verified with Node 24.18 and npm 11.
 - PostgreSQL 14 or newer. Verified with 16. The `uuid-ossp` extension must be creatable (superuser) or already installed.
 - LibreOffice, only if you need PPTX to PDF conversion for materials. Path is configured with `LIBREOFFICE_PATH`.
-- Accounts for Cloudinary, Xendit (test mode is fine), and an SMTP mailbox. The app boots without them, but uploads, payments, and emails will fail at runtime.
+- Accounts for Xendit (test mode is fine) and an SMTP mailbox. The app boots without them, but payments and emails will fail at runtime. Media uploads are stored locally under `public/`.
 
 ## Quick start
 
@@ -72,7 +72,7 @@ Copy `.env.example` and fill it in. Nothing is validated at boot, so a missing v
 | `APP_URL` | Absolute links in verification and reset emails | |
 | `APP_URL_LMS` | Absolute link to the payment history page in reminder emails | |
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | TypeORM runtime, TypeORM CLI, and the session store | All three read the same keys |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image and file uploads | |
+| `GOOGLE_DRIVE_BACKUP_FOLDER_ID`, `GOOGLE_DRIVE_PUBLIC_BACKUP_FOLDER_ID` | Separate Google Drive folders for DB and `public/` backups | |
 | `XENDIT_SECRET_KEY` | Creating Xendit invoices | |
 | `XENDIT_CALLBACK_TOKEN` | Verifying the `x-callback-token` header on `POST /invoice/webhook/xendit` | If empty, the check is skipped. Always set it outside local dev. |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_FROM_NAME` | Verification, password reset, and payment reminder emails | |
@@ -189,8 +189,8 @@ src/
 │   ├── filters/               403 / 404 / 500 pages
 │   ├── helpers/               Handlebars helpers, aggregated in helpers/index.ts (see CONTRIBUTING.md for sizeClass)
 │   ├── email/                 Nodemailer templates (verification, reset, reminders)
-│   ├── config/                Multer and Cloudinary, LibreOffice service
-│   ├── upload/                Cloudinary upload service
+│   ├── config/                Multer (local/memory) and LibreOffice service
+│   ├── upload/                Image dimension validation service
 │   └── public/                Static assets, Tailwind source, client JS sources and bundles
 ├── i18n/                      id/, en/, ja/ translation JSON
 ├── views/                     Handlebars templates: layouts/, partials/, admin/, super_admin/, user/, public/, ...

@@ -13,39 +13,52 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
 import { flashToast, flashToastError } from 'src/common/utils/toast.util';
 import { DatabaseBackupService } from './database-backup.service';
+import { BackupStatus } from './drive-backup.helper';
+import { PublicBackupService } from './public-backup.service';
 
 @UseGuards(AuthenticatedGuard)
 @Roles('super_admin')
 @Controller('database-backup')
 export class DatabaseBackupController {
-  constructor(private readonly databaseBackupService: DatabaseBackupService) {}
+  constructor(
+    private readonly databaseBackupService: DatabaseBackupService,
+    private readonly publicBackupService: PublicBackupService,
+  ) {}
 
   @Get()
   async index(@Req() req: Request, @Res() res: Response) {
-    const status = this.databaseBackupService.getStatus();
-    const { items: backups, error: backupsError } =
-      await this.databaseBackupService.listRecentBackups(20);
+    await Promise.all([
+      this.databaseBackupService.syncScheduledBackupEnabledFromDb(),
+      this.publicBackupService.syncScheduledBackupEnabledFromDb(),
+    ]);
+    const dbStatus = this.databaseBackupService.getStatus();
+    const publicStatus = this.publicBackupService.getStatus();
 
-    const lastRun = status.lastRun
-      ? {
-          ...status.lastRun,
-          atFormatted: this.databaseBackupService.formatDisplayDate(
-            status.lastRun.at,
-          ),
-          sizeFormatted:
-            typeof status.lastRun.sizeBytes === 'number'
-              ? this.databaseBackupService.formatBytes(status.lastRun.sizeBytes)
-              : '-',
-        }
-      : null;
+    const [
+      { items: backups, error: backupsError },
+      { items: publicBackups, error: publicBackupsError },
+    ] = await Promise.all([
+      this.databaseBackupService.listRecentBackups(20),
+      this.publicBackupService.listRecentBackups(20),
+    ]);
 
     res.render('super_admin/database_backup/index', {
       user: req.user,
-      status,
-      lastRun,
+      status: dbStatus,
+      lastRun: this.formatLastRun(dbStatus.lastRun, this.databaseBackupService),
       backups,
       backupsError,
-      driveReady: status.driveFolderConfigured && status.driveAuthConfigured,
+      driveReady:
+        dbStatus.driveFolderConfigured && dbStatus.driveAuthConfigured,
+      publicStatus,
+      publicLastRun: this.formatLastRun(
+        publicStatus.lastRun,
+        this.publicBackupService,
+      ),
+      publicBackups,
+      publicBackupsError,
+      publicDriveReady:
+        publicStatus.driveFolderConfigured && publicStatus.driveAuthConfigured,
     });
   }
 
@@ -77,19 +90,15 @@ export class DatabaseBackupController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (enabled !== 'true' && enabled !== 'false') {
-      throw new BadRequestException('Status cron backup tidak valid.');
-    }
-
-    const shouldEnable = enabled === 'true';
+    const shouldEnable = this.parseEnabledFlag(enabled);
     try {
       await this.databaseBackupService.setScheduledBackupEnabled(shouldEnable);
       flashToast(
         req,
         shouldEnable ? 'Cron Backup Diaktifkan' : 'Cron Backup Dinonaktifkan',
         shouldEnable
-          ? 'Backup otomatis akan berjalan setiap hari sesuai jadwal.'
-          : 'Backup otomatis pukul 03.00 WIB telah dinonaktifkan.',
+          ? 'Backup database otomatis akan berjalan setiap hari sesuai jadwal.'
+          : 'Backup database otomatis telah dinonaktifkan.',
       );
     } catch (error: unknown) {
       const message =
@@ -101,8 +110,59 @@ export class DatabaseBackupController {
     res.redirect('/database-backup');
   }
 
+  @Post('public/trigger')
+  async triggerPublicFromUi(@Req() req: Request, @Res() res: Response) {
+    try {
+      const result = await this.publicBackupService.runBackup('manual');
+      const sizeFormatted = this.publicBackupService.formatBytes(
+        result.sizeBytes,
+      );
+      flashToast(
+        req,
+        'Backup Folder Public Berhasil',
+        `Arsip ${result.fileName} (${result.fileCount} file, ${sizeFormatted}) berhasil diunggah ke Google Drive.`,
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Terjadi kesalahan saat memproses backup folder public.';
+      flashToastError(req, 'Backup Folder Public Gagal', message);
+    }
+    res.redirect('/database-backup');
+  }
+
+  @Post('public/schedule')
+  async updatePublicSchedule(
+    @Body('enabled') enabled: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const shouldEnable = this.parseEnabledFlag(enabled);
+    try {
+      await this.publicBackupService.setScheduledBackupEnabled(shouldEnable);
+      flashToast(
+        req,
+        shouldEnable
+          ? 'Cron Backup Folder Public Diaktifkan'
+          : 'Cron Backup Folder Public Dinonaktifkan',
+        shouldEnable
+          ? 'Backup otomatis folder public akan berjalan setiap hari sesuai jadwal.'
+          : 'Backup otomatis folder public telah dinonaktifkan.',
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Terjadi kesalahan saat mengubah jadwal backup folder public.';
+      flashToastError(req, 'Gagal Mengubah Jadwal Backup', message);
+    }
+    res.redirect('/database-backup');
+  }
+
   @Get('status')
-  getStatus() {
+  async getStatus() {
+    await this.databaseBackupService.syncScheduledBackupEnabledFromDb();
     return this.databaseBackupService.getStatus();
   }
 
@@ -112,6 +172,43 @@ export class DatabaseBackupController {
     return {
       success: true,
       data: result,
+    };
+  }
+
+  @Get('public/status')
+  async getPublicStatus() {
+    await this.publicBackupService.syncScheduledBackupEnabledFromDb();
+    return this.publicBackupService.getStatus();
+  }
+
+  @Post('public/run')
+  async triggerPublicBackup() {
+    const result = await this.publicBackupService.runBackup('manual');
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  private parseEnabledFlag(enabled: string): boolean {
+    if (enabled !== 'true' && enabled !== 'false') {
+      throw new BadRequestException('Status cron backup tidak valid.');
+    }
+    return enabled === 'true';
+  }
+
+  private formatLastRun(
+    lastRun: BackupStatus['lastRun'],
+    formatter: Pick<DatabaseBackupService, 'formatDisplayDate' | 'formatBytes'>,
+  ) {
+    if (!lastRun) return null;
+    return {
+      ...lastRun,
+      atFormatted: formatter.formatDisplayDate(lastRun.at),
+      sizeFormatted:
+        typeof lastRun.sizeBytes === 'number'
+          ? formatter.formatBytes(lastRun.sizeBytes)
+          : '-',
     };
   }
 }

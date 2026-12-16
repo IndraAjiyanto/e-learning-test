@@ -9,16 +9,12 @@ import {
   Res,
   Req,
   Query,
-  UseInterceptors,
-  UploadedFile,
 } from '@nestjs/common';
 import { CourseTypesService } from './course_types.service';
 import { CreateCourseTypeDto } from './dto/create-course_type.dto';
 import { UpdateCourseTypeDto } from './dto/update-course_type.dto';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { Request, Response } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { multerConfigImage } from 'src/common/config/multer.config';
 import { flashToast } from 'src/common/utils/toast.util';
 
 @Controller('type-program')
@@ -103,10 +99,8 @@ export class CourseTypesController {
 
   @Roles('super_admin')
   @Patch(':courseTypeId')
-  @UseInterceptors(FileInterceptor('icon', multerConfigImage))
   async update(
     @Param('courseTypeId') courseTypeId: string,
-    @UploadedFile() icon: Express.Multer.File,
     @Body() updateJenisKelaDto: UpdateCourseTypeDto,
     @Req() req: Request,
     @Res() res: Response,
