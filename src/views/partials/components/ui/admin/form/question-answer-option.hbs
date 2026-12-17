@@ -64,12 +64,48 @@
         Option {{letter}} requires text, an image, or a voice note.
       </p>
 
-      {{!-- Media Attachments Grid (Image & Voice Note) --}}
-      <div class='grid grid-cols-1 gap-3 md:grid-cols-2'>
+      {{!-- Media Attachments (Only one: Image OR Voice Note OR None) --}}
+      <div class='flex flex-col gap-2.5'>
+        <div class='flex flex-wrap items-center justify-between gap-2'>
+          <span class='font-inter text-xs font-medium text-[#525252]'>Media Jawaban (opsional, pilih salah satu)</span>
+          <div class='inline-flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              @click='setOptionMediaMode("{{letter}}", "none")'
+              :class='optionMediaMode{{letter}} === "none" ? "border-[#003060] bg-[#003060] text-white" : "border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]"'
+              class='cursor-pointer rounded-[6px] border px-2.5 py-1 font-inter text-[11px] font-semibold transition-colors'
+            >
+              Tanpa Media
+            </button>
+            <button
+              type='button'
+              @click='setOptionMediaMode("{{letter}}", "image")'
+              :class='optionMediaMode{{letter}} === "image" ? "border-[#003060] bg-[#003060] text-white" : "border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]"'
+              class='inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 font-inter text-[11px] font-semibold transition-colors'
+            >
+              <i class='fa-regular fa-image text-[10px]'></i>
+              Gambar
+            </button>
+            <button
+              type='button'
+              @click='setOptionMediaMode("{{letter}}", "audio")'
+              :class='optionMediaMode{{letter}} === "audio" ? "border-[#003060] bg-[#003060] text-white" : "border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]"'
+              class='inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 font-inter text-[11px] font-semibold transition-colors'
+            >
+              <i class='fa-solid fa-microphone text-[10px]'></i>
+              Voice Note
+            </button>
+          </div>
+        </div>
+
+        {{#if isEdit}}
+          <input type='hidden' name='removeAnswerImage{{letter}}' :value='removeOptionImage{{letter}} ? "true" : ""' />
+          <input type='hidden' name='removeAnswerAudio{{letter}}' :value='removeOptionAudio{{letter}} ? "true" : ""' />
+        {{/if}}
 
         {{!-- Option Image Upload --}}
-        <div class='flex flex-col gap-2 min-w-0'>
-          <span class='font-inter text-xs font-medium text-[#525252]'>Answer Image (optional)</span>
+        <div x-show='optionMediaMode{{letter}} === "image"' x-cloak style='display: none;' class='flex flex-col gap-2 min-w-0'>
+          <span class='font-inter text-xs font-medium text-[#525252]'>Answer Image</span>
           <input
             type='file'
             id='answer_image_{{letter}}'
@@ -79,9 +115,6 @@
             class='hidden'
             @change='handleAnswerImageChange($event, "{{letter}}")'
           />
-          {{#if isEdit}}
-            <input type='hidden' name='removeAnswerImage{{letter}}' :value='removeOptionImage{{letter}} ? "true" : ""' />
-          {{/if}}
 
           {{!-- Empty Dropzone --}}
           <template x-if='!optionImagePreview{{letter}} && !(optionImage{{letter}} && !removeOptionImage{{letter}})'>
@@ -169,8 +202,8 @@
         </div>
 
         {{!-- Option Voice Note Upload --}}
-        <div class='flex flex-col gap-2 min-w-0'>
-          <span class='font-inter text-xs font-medium text-[#525252]'>Answer Voice Note (optional)</span>
+        <div x-show='optionMediaMode{{letter}} === "audio"' x-cloak style='display: none;' class='flex flex-col gap-2 min-w-0'>
+          <span class='font-inter text-xs font-medium text-[#525252]'>Answer Voice Note</span>
           <input
             type='file'
             id='answer_audio_{{letter}}'
@@ -180,9 +213,6 @@
             class='hidden'
             @change='handleAnswerAudioChange($event, "{{letter}}")'
           />
-          {{#if isEdit}}
-            <input type='hidden' name='removeAnswerAudio{{letter}}' :value='removeOptionAudio{{letter}} ? "true" : ""' />
-          {{/if}}
 
           {{!-- Empty Dropzone --}}
           <template x-if='!optionAudioPreview{{letter}} && !(optionAudio{{letter}} && !removeOptionAudio{{letter}})'>

@@ -45,46 +45,40 @@
         </svg>
       </span>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-inter text-[11px] font-semibold leading-4 text-[#92400E]">
-            <span class="h-1.5 w-1.5 rounded-full bg-[#D97706]"></span>
-            {{default (t 'test.maintenance.badge') 'Scheduled Maintenance'}}
-          </span>
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-inter text-[11px] font-semibold leading-4 text-[#92400E]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#D97706]"></span>
+          {{default (t 'test.maintenance.badge') 'Scheduled Maintenance'}}
+        </span>
 
-          <span class="font-inter text-sm font-semibold leading-5 text-white">
-            {{default (t 'test.maintenance.title') 'Scheduled Maintenance Notice'}}
-          </span>
+        {{!-- Chip Tanggal --}}
+        <span class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 font-inter text-xs font-medium text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-[#68BBE3]" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span>{{maintenanceBanner.formattedDate}}</span>
+        </span>
 
-          {{!-- Chip Tanggal --}}
-          <span class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 font-inter text-xs font-medium text-white">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-[#68BBE3]" aria-hidden="true">
-              <rect width="18" height="18" x="3" y="4" rx="2" />
-              <path d="M16 2v4M8 2v4M3 10h18" />
-            </svg>
-            <span>{{maintenanceBanner.formattedDate}}</span>
-          </span>
+        {{!-- Chip Jam --}}
+        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-0.5 font-inter text-xs font-semibold text-[#003060]">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-[#055C90]" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 6v6l4 2" />
+          </svg>
+          <span>{{maintenanceBanner.formattedTime}}</span>
+        </span>
 
-          {{!-- Chip Jam --}}
-          <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-0.5 font-inter text-xs font-semibold text-[#003060]">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-[#055C90]" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 6v6l4 2" />
-            </svg>
-            <span>{{maintenanceBanner.formattedTime}}</span>
-          </span>
+        {{!-- Countdown menuju jadwal mulai (hanya tampil sebelum waktu mulai) --}}
+        <span
+          x-show="statusText"
+          x-cloak
+          x-text="statusText"
+          class="inline-flex items-center rounded-full border border-[#FDE68A]/40 bg-[#FFFBEB]/15 px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#FEF3C7]"
+        ></span>
 
-          {{!-- Countdown menuju jadwal mulai (hanya tampil sebelum waktu mulai) --}}
-          <span
-            x-show="statusText"
-            x-cloak
-            x-text="statusText"
-            class="inline-flex items-center rounded-full border border-[#FDE68A]/40 bg-[#FFFBEB]/15 px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#FEF3C7]"
-          ></span>
-        </div>
-
-        <p class="font-inter text-xs leading-relaxed text-[#E4F1F7]">
-          {{default (t 'test.maintenance.message') 'The system will undergo scheduled maintenance and service updates during the listed time. Please save your work before maintenance begins, as service access may be temporarily disrupted.'}}
+        <p class="font-inter text-xs leading-5 text-[#E4F1F7]">
+          {{default (t 'test.maintenance.message') 'Please save your work; service may be temporarily disrupted.'}}
         </p>
       </div>
     </div>
