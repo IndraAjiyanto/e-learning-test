@@ -81,7 +81,7 @@
         <div class='box-border w-full flex flex-col gap-[10px] items-start'>
           <div class='w-full flex flex-wrap items-center justify-between gap-2'>
             <label class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
-              Media Pertanyaan (opsional, pilih salah satu)
+              Question Media (optional, choose one)
             </label>
             <div class='inline-flex flex-wrap items-center gap-2'>
               <button
@@ -89,7 +89,7 @@
                 @click='setQuestionMediaMode("none")'
                 :class="questionMediaMode === 'none' ? 'border-[#003060] bg-[#003060] text-white' : 'border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]'"
                 class='cursor-pointer rounded-[8px] border px-3 py-1.5 font-inter text-xs font-semibold transition-colors'>
-                Tanpa Media
+                No Media
               </button>
               <button
                 type='button'
@@ -97,7 +97,7 @@
                 :class="questionMediaMode === 'image' ? 'border-[#003060] bg-[#003060] text-white' : 'border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]'"
                 class='inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1.5 font-inter text-xs font-semibold transition-colors'>
                 <i class='fa-regular fa-image text-xs'></i>
-                Gambar
+                Image
               </button>
               <button
                 type='button'
@@ -114,7 +114,7 @@
         {{!-- Image Upload (optional) --}}
         <div x-show='questionMediaMode === "image"' x-cloak style='display: none;' class='box-border w-full flex flex-col gap-[8px] items-start'>
           <label class='w-full font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
-            Upload Gambar
+            Upload Image
           </label>
 
           <input

@@ -175,7 +175,7 @@ export class DatabaseBackupService
 
   async setScheduledBackupEnabled(enabled: boolean): Promise<void> {
     if (!this.dataSource) {
-      throw new Error('Penyimpanan status cron backup belum tersedia.');
+      throw new Error('Backup cron status storage is not available.');
     }
 
     await this.dataSource.query(
@@ -195,7 +195,7 @@ export class DatabaseBackupService
 
   async runBackup(trigger: BackupTrigger = 'manual'): Promise<BackupResult> {
     if (this.isRunning) {
-      throw new ConflictException('Proses backup database sedang berjalan.');
+      throw new ConflictException('Database backup process is already running.');
     }
 
     this.isRunning = true;
@@ -220,7 +220,7 @@ export class DatabaseBackupService
 
       const stat = await fsPromises.stat(tempFilePath);
       if (stat.size <= 0) {
-        throw new Error('File hasil dump database kosong (0 bytes).');
+        throw new Error('Database dump file is empty (0 bytes).');
       }
 
       const uploaded = await uploadGzipBackupToDrive({
@@ -302,7 +302,7 @@ export class DatabaseBackupService
       if (!dbName) {
         return {
           items: [],
-          error: 'DB_NAME belum dikonfigurasi di environment.',
+          error: 'DB_NAME is not configured in the environment.',
         };
       }
 
@@ -427,7 +427,7 @@ export class DatabaseBackupService
 
     if (!username || !database) {
       throw new Error(
-        'Konfigurasi database belum lengkap. Pastikan DB_USERNAME dan DB_NAME sudah diisi di environment.',
+        'Database configuration is incomplete. Make sure DB_USERNAME and DB_NAME are set in the environment.',
       );
     }
 
@@ -441,7 +441,7 @@ export class DatabaseBackupService
       oauthClientId: this.getOAuthClientId(),
       oauthClientSecret: this.getOAuthClientSecret(),
       missingFolderMessage:
-        'Folder Google Drive belum dikonfigurasi. Isi GOOGLE_DRIVE_BACKUP_FOLDER_ID atau GOOGLE_DRIVE_FOLDER_ID.',
+        'Google Drive folder is not configured. Set GOOGLE_DRIVE_BACKUP_FOLDER_ID or GOOGLE_DRIVE_FOLDER_ID.',
     });
   }
 
@@ -488,7 +488,7 @@ export class DatabaseBackupService
       pgDump.once('error', (err) => {
         reject(
           new Error(
-            `Gagal menjalankan "${pgDumpBin}": ${err.message}. Pastikan PostgreSQL client (pg_dump) terinstal atau atur PG_DUMP_PATH.`,
+            `Failed to run "${pgDumpBin}": ${err.message}. Make sure PostgreSQL client (pg_dump) is installed or set PG_DUMP_PATH.`,
           ),
         );
       });
@@ -499,7 +499,7 @@ export class DatabaseBackupService
           const detail = stderrOutput.trim();
           reject(
             new Error(
-              `pg_dump berhenti dengan kode ${code ?? 'unknown'}${detail ? `: ${detail}` : ''}`,
+              `pg_dump exited with code ${code ?? 'unknown'}${detail ? `: ${detail}` : ''}`,
             ),
           );
         }

@@ -181,7 +181,7 @@ export class PublicBackupService
 
   async setScheduledBackupEnabled(enabled: boolean): Promise<void> {
     if (!this.dataSource) {
-      throw new Error('Penyimpanan status cron backup folder public belum tersedia.');
+      throw new Error('Public folder backup cron status storage is not available.');
     }
 
     await this.dataSource.query(
@@ -202,7 +202,7 @@ export class PublicBackupService
   async runBackup(trigger: BackupTrigger = 'manual'): Promise<PublicBackupResult> {
     if (this.isRunning) {
       throw new ConflictException(
-        'Proses backup folder public sedang berjalan.',
+        'Public folder backup process is already running.',
       );
     }
 
@@ -243,7 +243,7 @@ export class PublicBackupService
 
       const stat = await fsPromises.stat(tempFilePath);
       if (stat.size <= 0) {
-        throw new Error('File hasil arsip folder public kosong (0 bytes).');
+        throw new Error('Public folder archive file is empty (0 bytes).');
       }
 
       const uploaded = await uploadGzipBackupToDrive({
@@ -471,7 +471,7 @@ export class PublicBackupService
       oauthClientId: this.getOAuthClientId(),
       oauthClientSecret: this.getOAuthClientSecret(),
       missingFolderMessage:
-        'Folder Google Drive untuk backup folder public belum dikonfigurasi. Isi GOOGLE_DRIVE_PUBLIC_BACKUP_FOLDER_ID.',
+        'Google Drive folder for public folder backup is not configured. Set GOOGLE_DRIVE_PUBLIC_BACKUP_FOLDER_ID.',
     });
   }
 }

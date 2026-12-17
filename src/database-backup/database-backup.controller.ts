@@ -71,15 +71,15 @@ export class DatabaseBackupController {
       );
       flashToast(
         req,
-        'Backup Database Berhasil',
-        `File ${result.fileName} (${sizeFormatted}) berhasil diunggah ke Google Drive.`,
+        'Database Backup Successful',
+        `File ${result.fileName} (${sizeFormatted}) was successfully uploaded to Google Drive.`,
       );
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Terjadi kesalahan saat memproses backup database.';
-      flashToastError(req, 'Backup Database Gagal', message);
+          : 'An error occurred while processing the database backup.';
+      flashToastError(req, 'Database Backup Failed', message);
     }
     res.redirect('/database-backup');
   }
@@ -95,17 +95,17 @@ export class DatabaseBackupController {
       await this.databaseBackupService.setScheduledBackupEnabled(shouldEnable);
       flashToast(
         req,
-        shouldEnable ? 'Cron Backup Diaktifkan' : 'Cron Backup Dinonaktifkan',
+        shouldEnable ? 'Backup Cron Enabled' : 'Backup Cron Disabled',
         shouldEnable
-          ? 'Backup database otomatis akan berjalan setiap hari sesuai jadwal.'
-          : 'Backup database otomatis telah dinonaktifkan.',
+          ? 'Automatic database backup will run daily as scheduled.'
+          : 'Automatic database backup has been disabled.',
       );
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Terjadi kesalahan saat mengubah jadwal backup.';
-      flashToastError(req, 'Gagal Mengubah Jadwal Backup', message);
+          : 'An error occurred while updating the backup schedule.';
+      flashToastError(req, 'Failed to Update Backup Schedule', message);
     }
     res.redirect('/database-backup');
   }
@@ -119,15 +119,15 @@ export class DatabaseBackupController {
       );
       flashToast(
         req,
-        'Backup Folder Public Berhasil',
-        `Arsip ${result.fileName} (${result.fileCount} file, ${sizeFormatted}) berhasil diunggah ke Google Drive.`,
+        'Public Folder Backup Successful',
+        `Archive ${result.fileName} (${result.fileCount} files, ${sizeFormatted}) was successfully uploaded to Google Drive.`,
       );
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Terjadi kesalahan saat memproses backup folder public.';
-      flashToastError(req, 'Backup Folder Public Gagal', message);
+          : 'An error occurred while processing the public folder backup.';
+      flashToastError(req, 'Public Folder Backup Failed', message);
     }
     res.redirect('/database-backup');
   }
@@ -144,18 +144,18 @@ export class DatabaseBackupController {
       flashToast(
         req,
         shouldEnable
-          ? 'Cron Backup Folder Public Diaktifkan'
-          : 'Cron Backup Folder Public Dinonaktifkan',
+          ? 'Public Folder Backup Cron Enabled'
+          : 'Public Folder Backup Cron Disabled',
         shouldEnable
-          ? 'Backup otomatis folder public akan berjalan setiap hari sesuai jadwal.'
-          : 'Backup otomatis folder public telah dinonaktifkan.',
+          ? 'Automatic public folder backup will run daily as scheduled.'
+          : 'Automatic public folder backup has been disabled.',
       );
     } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Terjadi kesalahan saat mengubah jadwal backup folder public.';
-      flashToastError(req, 'Gagal Mengubah Jadwal Backup', message);
+          : 'An error occurred while updating the public folder backup schedule.';
+      flashToastError(req, 'Failed to Update Backup Schedule', message);
     }
     res.redirect('/database-backup');
   }
@@ -192,7 +192,7 @@ export class DatabaseBackupController {
 
   private parseEnabledFlag(enabled: string): boolean {
     if (enabled !== 'true' && enabled !== 'false') {
-      throw new BadRequestException('Status cron backup tidak valid.');
+      throw new BadRequestException('Invalid backup cron status.');
     }
     return enabled === 'true';
   }

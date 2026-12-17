@@ -44,7 +44,7 @@ export class QuestionsController {
   ): void {
     if (image && audio) {
       throw new BadRequestException(
-        `${targetLabel} hanya boleh memiliki salah satu media: gambar atau voice note.`,
+        `${targetLabel} can only have one type of media: an image or a voice note.`,
       );
     }
   }
@@ -116,13 +116,13 @@ export class QuestionsController {
       this.assertSingleMedia(
         createQuestionDto.image,
         createQuestionDto.audio,
-        'Pertanyaan',
+        'Question',
       );
       for (let i = 0; i < createQuestionDto.options.length; i++) {
         this.assertSingleMedia(
           uploaded.uploadedAnswerImageUrls?.[i],
           uploaded.uploadedAnswerAudioUrls?.[i],
-          `Jawaban ${['A', 'B', 'C', 'D'][i] ?? i + 1}`,
+          `Answer ${['A', 'B', 'C', 'D'][i] ?? i + 1}`,
         );
       }
 
@@ -288,7 +288,7 @@ export class QuestionsController {
       this.assertSingleMedia(
         finalQuestionImage,
         finalQuestionAudio,
-        'Pertanyaan',
+        'Question',
       );
 
       const removeAnswerImages: Record<string, string | undefined> = {
@@ -324,7 +324,7 @@ export class QuestionsController {
           answerAudios[index] !== undefined
             ? answerAudios[index]
             : existingAnswer?.audio;
-        this.assertSingleMedia(finalImg, finalAud, `Jawaban ${letter}`);
+        this.assertSingleMedia(finalImg, finalAud, `Answer ${letter}`);
       });
 
       await this.questionsService.update(
