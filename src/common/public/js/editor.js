@@ -83,10 +83,10 @@ function escapeHtmlAttribute(value) {
     .replace(/>/g, '&gt;');
 }
 
-const BaseAudio = Quill.import('blots/embed');
+const BaseAudio = Quill.import('blots/block/embed');
 class CustomAudio extends BaseAudio {
   static blotName = 'audio';
-  static tagName = 'audio';
+  static tagName = 'KA-AUDIO-BLOCK';
   static className = 'ql-audio-embed';
 
   static create(value) {
@@ -94,18 +94,26 @@ class CustomAudio extends BaseAudio {
     const url = normalizeAudioUrl(
       typeof value === 'object' && value !== null ? value.url : value,
     );
-    node.setAttribute('controls', '');
-    node.setAttribute('preload', 'metadata');
-    if (url) node.setAttribute('src', url);
+    node.setAttribute('contenteditable', 'false');
+    const audio = document.createElement('audio');
+    audio.setAttribute('controls', '');
+    audio.setAttribute('preload', 'metadata');
+    if (url) audio.setAttribute('src', url);
+    node.appendChild(audio);
     return node;
   }
 
   static value(node) {
-    return normalizeAudioUrl(node.getAttribute('src'));
+    if (!node) return '';
+    const audio =
+      node.tagName === 'AUDIO' ? node : node.querySelector('audio');
+    return normalizeAudioUrl(
+      audio ? audio.getAttribute('src') : node.getAttribute('src'),
+    );
   }
 
   html() {
-    const url = normalizeAudioUrl(this.domNode.getAttribute('src'));
+    const url = CustomAudio.value(this.domNode);
     if (!url) return '';
     return `<audio class="ql-audio-embed" controls preload="metadata" src="${escapeHtmlAttribute(url)}"></audio>`;
   }
@@ -367,6 +375,136 @@ export function createQuillEditor(holder, options = {}) {
     modules,
   });
   el.__quill = quill;
+  const clipboard = quill.getModule('clipboard');
+  if (clipboard && typeof clipboard.addMatcher === 'function') {
+    const Delta = Quill.import('delta');
+    clipboard.addMatcher('audio', (node) => {
+      const url = CustomAudio.value(node);
+      if (!url) return new Delta();
+      return new Delta().insert({ audio: url });
+    });
+  }
+
+  const ensureEditableLineAfter = (afterIndex, source = 'user') => {
+    const len = quill.getLength();
+    if (afterIndex >= len) {
+      quill.insertText(afterIndex, '\n', source);
+    } else {
+      const [nextLeaf] = quill.getLeaf(afterIndex);
+      if (nextLeaf instanceof CustomAudio || nextLeaf instanceof CustomVideo) {
+        quill.insertText(afterIndex, '\n', source);
+      }
+    }
+    quill.setSelection(afterIndex, 0, source);
+    quill.focus();
+  };
+
+  const insertAudioEmbed = (url, preferredRange) => {
+    const current = preferredRange || quill.getSelection(true);
+    let insertIndex = current
+      ? current.index
+      : Math.max(0, quill.getLength() - 1);
+    if (current && current.length > 0) {
+      quill.deleteText(insertIndex, current.length, 'user');
+    }
+    insertIndex = Math.min(
+      Math.max(0, insertIndex),
+      Math.max(0, quill.getLength() - 1),
+    );
+    quill.insertEmbed(insertIndex, 'audio', url, 'user');
+
+    let audioIndex = insertIndex;
+    const [atInsert] = quill.getLeaf(insertIndex);
+    if (!(atInsert instanceof CustomAudio)) {
+      const [atNext] = quill.getLeaf(insertIndex + 1);
+      if (atNext instanceof CustomAudio) {
+        audioIndex = insertIndex + 1;
+      }
+    }
+    ensureEditableLineAfter(audioIndex + 1, 'user');
+  };
+
+  quill.root.addEventListener('mousedown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const audioWrapper = target.closest('.ql-audio-embed');
+    if (audioWrapper) {
+      if (target.tagName === 'AUDIO') return;
+      const blot = Quill.find(audioWrapper);
+      if (blot) {
+        event.preventDefault();
+        const afterIndex = quill.getIndex(blot) + blot.length();
+        ensureEditableLineAfter(afterIndex, 'user');
+      }
+      return;
+    }
+
+    if (target === quill.root) {
+      const lastChild = quill.root.lastElementChild;
+      if (lastChild && lastChild.classList.contains('ql-audio-embed')) {
+        const rect = lastChild.getBoundingClientRect();
+        if (event.clientY >= rect.bottom - 2) {
+          const blot = Quill.find(lastChild);
+          if (blot) {
+            event.preventDefault();
+            const afterIndex = quill.getIndex(blot) + blot.length();
+            ensureEditableLineAfter(afterIndex, 'user');
+          }
+        }
+      }
+    }
+  });
+
+  quill.root.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.key !== 'Enter' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      const audioWrapper =
+        target instanceof Element ? target.closest('.ql-audio-embed') : null;
+      let blot = audioWrapper ? Quill.find(audioWrapper) : null;
+
+      if (!blot) {
+        const range = quill.getSelection();
+        if (range && range.length === 0) {
+          const [leaf] = quill.getLeaf(range.index);
+          if (leaf instanceof CustomAudio) {
+            blot = leaf;
+          }
+        }
+      }
+
+      if (blot) {
+        event.preventDefault();
+        event.stopPropagation();
+        const afterIndex = quill.getIndex(blot) + blot.length();
+        const [nextLeaf] = quill.getLeaf(afterIndex);
+        const BreakBlot = Quill.import('blots/break');
+        if (
+          afterIndex >= quill.getLength() ||
+          nextLeaf instanceof CustomAudio ||
+          nextLeaf instanceof CustomVideo ||
+          (BreakBlot && nextLeaf instanceof BreakBlot)
+        ) {
+          ensureEditableLineAfter(afterIndex, 'user');
+        } else {
+          quill.insertText(afterIndex, '\n', 'user');
+          quill.setSelection(afterIndex, 0, 'user');
+          quill.focus();
+        }
+      }
+    },
+    true,
+  );
+
   const imageUploadUrl = options.uploadUrl || '/program/upload-image';
   const audioUploadUrl =
     options.audioUploadUrl ||
@@ -445,11 +583,11 @@ export function createQuillEditor(holder, options = {}) {
       }
     };
 
-    const uploadAudio = async (file) => {
+    const uploadAudioFile = async (file) => {
       const check = validateEditorAudioFile(file);
       if (!check.valid) {
         showAudioError(check.message);
-        return false;
+        return null;
       }
 
       const formData = new FormData();
@@ -477,24 +615,22 @@ export function createQuillEditor(holder, options = {}) {
           );
         }
 
-        const range = quill.getSelection(true) || {
-          index: quill.getLength(),
-        };
-        quill.insertEmbed(range.index, 'audio', url, 'user');
-        quill.setSelection(range.index + 1);
-        return true;
+        return url;
       } catch (error) {
         showAudioError(
           error instanceof Error
             ? error.message
             : 'Voice note upload failed. Please try again.',
         );
-        return false;
+        return null;
       }
     };
 
     const openAudioUploadModal = () => {
-      const savedRange = quill.getSelection() || { index: quill.getLength() };
+      const savedRange = quill.getSelection() || {
+        index: Math.max(0, quill.getLength() - 1),
+        length: 0,
+      };
       let selectedFile = null;
       let previewUrl = null;
       let isUploading = false;
@@ -692,11 +828,11 @@ export function createQuillEditor(holder, options = {}) {
         insertBtn.disabled = true;
         cancelBtn.disabled = true;
         insertBtn.textContent = 'Uploading...';
-        quill.setSelection(savedRange);
-        const ok = await uploadAudio(selectedFile);
+        const url = await uploadAudioFile(selectedFile);
         isUploading = false;
-        if (ok) {
+        if (url) {
           cleanup();
+          insertAudioEmbed(url, savedRange);
         } else {
           insertBtn.disabled = false;
           cancelBtn.disabled = false;
@@ -955,8 +1091,11 @@ export function createQuillEditor(holder, options = {}) {
               }
               if (recCancelBtn) recCancelBtn.disabled = true;
 
-              await uploadAudio(file);
+              const url = await uploadAudioFile(file);
               resetRecordingBar();
+              if (url) {
+                insertAudioEmbed(url);
+              }
             };
             mediaRecorder.start(1000);
             setRecordingState(true);
