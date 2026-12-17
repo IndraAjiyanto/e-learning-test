@@ -116,11 +116,20 @@
     margin: 8px auto;
     display: block;
   }
+  .quill-editor-container .ql-editor ka-audio-block.ql-audio-embed,
+  .quill-editor-container .ql-editor .ql-audio-embed {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+    cursor: default;
+  }
+  .quill-editor-container .ql-editor ka-audio-block.ql-audio-embed audio,
+  .quill-editor-container .ql-editor .ql-audio-embed audio,
   .quill-editor-container .ql-editor audio.ql-audio-embed {
     display: block;
     width: min(100%, 520px);
     height: 44px;
-    margin: 12px 0;
+    margin: 0;
     border-radius: 10px;
     border: 1px solid #D9E5F0;
     background-color: #F4F7FC;
