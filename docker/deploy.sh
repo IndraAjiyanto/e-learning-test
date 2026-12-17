@@ -47,8 +47,14 @@ echo "==> nginx"
 
 echo "==> Cek health lewat nginx"
 PORT="$(grep -E '^HTTP_PORT=' .env | cut -d= -f2 || true)"
+# nginx container hanya listen di HTTP_BIND (mis. IP internal untuk gateway
+# di server lain), jadi health check harus ke alamat yang sama.
+HOST="$(grep -E '^HTTP_BIND=' .env | cut -d= -f2 || true)"
+if [ -z "$HOST" ] || [ "$HOST" = "0.0.0.0" ]; then
+  HOST=127.0.0.1
+fi
 for i in $(seq 1 12); do
-  if curl -fsS "http://127.0.0.1:${PORT:-3069}/healthz" >/dev/null; then
+  if curl -fsS "http://${HOST}:${PORT:-3069}/healthz" >/dev/null; then
     echo "OK — stack sehat."
     "${COMPOSE[@]}" ps
     docker image prune -f >/dev/null || true
