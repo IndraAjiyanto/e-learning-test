@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -35,6 +36,18 @@ export class QuestionsController {
     private readonly answersService: AnswersService,
     private readonly userAnswersService: UserAnswersService,
   ) {}
+
+  private assertSingleMedia(
+    image: string | null | undefined,
+    audio: string | null | undefined,
+    targetLabel: string,
+  ): void {
+    if (image && audio) {
+      throw new BadRequestException(
+        `${targetLabel} hanya boleh memiliki salah satu media: gambar atau voice note.`,
+      );
+    }
+  }
 
   @Roles('admin', 'super_admin')
   @Post(':quizId')
@@ -99,6 +112,19 @@ export class QuestionsController {
       };
       createQuestionDto.image = uploaded.uploadedImageUrls?.[0];
       createQuestionDto.audio = uploaded.uploadedAudioUrls?.[0];
+
+      this.assertSingleMedia(
+        createQuestionDto.image,
+        createQuestionDto.audio,
+        'Pertanyaan',
+      );
+      for (let i = 0; i < createQuestionDto.options.length; i++) {
+        this.assertSingleMedia(
+          uploaded.uploadedAnswerImageUrls?.[i],
+          uploaded.uploadedAnswerAudioUrls?.[i],
+          `Jawaban ${['A', 'B', 'C', 'D'][i] ?? i + 1}`,
+        );
+      }
 
       const questions = await this.questionsService.create(createQuestionDto);
       questionSaved = true;
@@ -251,6 +277,20 @@ export class QuestionsController {
         updateQuestionDto.audio = null;
       }
 
+      const finalQuestionImage =
+        updateQuestionDto.image !== undefined
+          ? updateQuestionDto.image
+          : questions.image;
+      const finalQuestionAudio =
+        updateQuestionDto.audio !== undefined
+          ? updateQuestionDto.audio
+          : questions.audio;
+      this.assertSingleMedia(
+        finalQuestionImage,
+        finalQuestionAudio,
+        'Pertanyaan',
+      );
+
       const removeAnswerImages: Record<string, string | undefined> = {
         A: body.removeAnswerImageA,
         B: body.removeAnswerImageB,
@@ -260,7 +300,7 @@ export class QuestionsController {
       const answerImages = ['A', 'B', 'C', 'D'].map((letter, index) => {
         const uploadedUrl = body.uploadedAnswerImageUrls?.[index];
         const removeImage = removeAnswerImages[letter] === 'true';
-        return uploadedUrl || removeImage ? uploadedUrl ?? null : undefined;
+        return uploadedUrl || removeImage ? (uploadedUrl ?? null) : undefined;
       });
       const removeAnswerAudios: Record<string, string | undefined> = {
         A: body.removeAnswerAudioA,
@@ -271,7 +311,20 @@ export class QuestionsController {
       const answerAudios = ['A', 'B', 'C', 'D'].map((letter, index) => {
         const uploadedUrl = body.uploadedAnswerAudioUrls?.[index];
         const removeAudio = removeAnswerAudios[letter] === 'true';
-        return uploadedUrl || removeAudio ? uploadedUrl ?? null : undefined;
+        return uploadedUrl || removeAudio ? (uploadedUrl ?? null) : undefined;
+      });
+
+      ['A', 'B', 'C', 'D'].forEach((letter, index) => {
+        const existingAnswer = questions.answers?.[index];
+        const finalImg =
+          answerImages[index] !== undefined
+            ? answerImages[index]
+            : existingAnswer?.image;
+        const finalAud =
+          answerAudios[index] !== undefined
+            ? answerAudios[index]
+            : existingAnswer?.audio;
+        this.assertSingleMedia(finalImg, finalAud, `Jawaban ${letter}`);
       });
 
       await this.questionsService.update(

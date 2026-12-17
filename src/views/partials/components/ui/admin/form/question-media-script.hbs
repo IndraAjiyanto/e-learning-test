@@ -94,6 +94,12 @@
       questionAudioError: '',
       questionAudioDragging: false,
 
+      questionMediaMode: 'none',
+      optionMediaModeA: 'none',
+      optionMediaModeB: 'none',
+      optionMediaModeC: 'none',
+      optionMediaModeD: 'none',
+
       optionImagePreviewA: null,
       optionImagePreviewB: null,
       optionImagePreviewC: null,
@@ -321,6 +327,58 @@
         if (`removeOptionAudio${letter}` in this) this[`removeOptionAudio${letter}`] = true;
         const input = this.$refs[`answerAudio${letter}`];
         if (input) input.value = '';
+      },
+
+      setQuestionMediaMode(mode) {
+        this.questionMediaMode = mode;
+        if (mode === 'none') {
+          this.questionClearFile();
+          this.clearAudioFile();
+        } else if (mode === 'image') {
+          this.clearAudioFile();
+        } else if (mode === 'audio') {
+          this.questionClearFile();
+        }
+        if (typeof this.recomputeFormValid === 'function') {
+          this.recomputeFormValid();
+        }
+      },
+
+      setOptionMediaMode(letter, mode) {
+        this[`optionMediaMode${letter}`] = mode;
+        if (mode === 'none') {
+          this.clearAnswerImage(letter);
+          this.clearAnswerAudio(letter);
+        } else if (mode === 'image') {
+          this.clearAnswerAudio(letter);
+        } else if (mode === 'audio') {
+          this.clearAnswerImage(letter);
+        }
+        if (typeof this.recomputeFormValid === 'function') {
+          this.recomputeFormValid();
+        }
+      },
+
+      initMediaModes() {
+        if (this.questionPreviewUrl || this.questionOldPhoto) {
+          this.questionMediaMode = 'image';
+        } else if (this.audioPreviewUrl || this.questionOldAudio) {
+          this.questionMediaMode = 'audio';
+        } else {
+          this.questionMediaMode = 'none';
+        }
+
+        ['A', 'B', 'C', 'D'].forEach((letter) => {
+          const hasImg = Boolean(
+            this[`optionImagePreview${letter}`] ||
+              (this[`optionImage${letter}`] && !this[`removeOptionImage${letter}`]),
+          );
+          const hasAud = Boolean(
+            this[`optionAudioPreview${letter}`] ||
+              (this[`optionAudio${letter}`] && !this[`removeOptionAudio${letter}`]),
+          );
+          this[`optionMediaMode${letter}`] = hasImg ? 'image' : hasAud ? 'audio' : 'none';
+        });
       },
 
       hasOptionMedia(letter) {
