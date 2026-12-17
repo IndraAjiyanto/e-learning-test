@@ -86,6 +86,11 @@ function normalizeLang(lang?: string): SupportedLang {
 @Injectable()
 export class MaintenanceService {
   private cachedRecord: Maintenance | null | undefined = undefined;
+  // Cache per instance. Dengan beberapa replica (Docker), perubahan dari Super
+  // Admin hanya meng-update cache instance yang menerima request, jadi cache
+  // diberi TTL supaya instance lain ikut menampilkan banner terbaru.
+  private cachedAt = 0;
+  private static readonly CACHE_TTL_MS = 30_000;
 
   constructor(
     @InjectRepository(Maintenance)
@@ -93,7 +98,10 @@ export class MaintenanceService {
   ) {}
 
   private async getRecord(): Promise<Maintenance | null> {
-    if (this.cachedRecord !== undefined) {
+    if (
+      this.cachedRecord !== undefined &&
+      Date.now() - this.cachedAt < MaintenanceService.CACHE_TTL_MS
+    ) {
       return this.cachedRecord;
     }
     const [record] = await this.maintenanceRepo.find({
@@ -101,6 +109,7 @@ export class MaintenanceService {
       take: 1,
     });
     this.cachedRecord = record ?? null;
+    this.cachedAt = Date.now();
     return this.cachedRecord;
   }
 
@@ -210,6 +219,7 @@ export class MaintenanceService {
 
     const saved = await this.maintenanceRepo.save(record);
     this.cachedRecord = saved;
+    this.cachedAt = Date.now();
     return saved;
   }
 
@@ -234,6 +244,7 @@ export class MaintenanceService {
 
     const saved = await this.maintenanceRepo.save(record);
     this.cachedRecord = saved;
+    this.cachedAt = Date.now();
     return saved;
   }
 
