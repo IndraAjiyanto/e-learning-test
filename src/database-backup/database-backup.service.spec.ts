@@ -366,7 +366,7 @@ describe('DatabaseBackupService', () => {
 
     const service = new DatabaseBackupService();
     await expect(service.runBackup('cron')).rejects.toThrow(
-      /pg_dump berhenti dengan kode 1/,
+      /pg_dump exited with code 1/,
     );
 
     const remainingTempFiles = await fsPromises.readdir(tempDir);
@@ -383,7 +383,7 @@ describe('DatabaseBackupService', () => {
 
     const service = new DatabaseBackupService();
     await expect(service.runBackup('manual')).rejects.toThrow(
-      /Folder Google Drive belum dikonfigurasi/,
+      /Google Drive folder is not configured/,
     );
   });
 

@@ -106,7 +106,7 @@ export function createDriveClient(options: DriveAuthOptions): {
   if (!folderId) {
     throw new Error(
       options.missingFolderMessage ||
-        'Folder Google Drive belum dikonfigurasi.',
+        'Google Drive folder is not configured.',
     );
   }
 
@@ -124,7 +124,7 @@ export function createDriveClient(options: DriveAuthOptions): {
 
   if (!auth) {
     throw new Error(
-      'Kredensial Google Drive belum dikonfigurasi. Isi Google OAuth (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN) atau Service Account.',
+      'Google Drive credentials are not configured. Set Google OAuth (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN) or a Service Account.',
     );
   }
 
@@ -169,7 +169,7 @@ export async function uploadGzipBackupToDrive(params: {
 
     const fileId = response.data.id;
     if (!fileId) {
-      throw new Error('Google Drive tidak mengembalikan ID file backup.');
+      throw new Error('Google Drive did not return a backup file ID.');
     }
 
     return {
@@ -190,7 +190,7 @@ export async function uploadGzipBackupToDrive(params: {
       message.toLowerCase().includes('storage quota')
     ) {
       throw new Error(
-        'Kuota penyimpanan Google Drive penuh atau service account tidak memiliki kuota. Gunakan Google OAuth user atau Shared Drive folder.',
+        'Google Drive storage quota is full or the service account has no storage quota. Use a Google OAuth user or a Shared Drive folder.',
       );
     }
     throw error;
@@ -338,7 +338,7 @@ export function formatDisplayDate(
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return '-';
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat('en-GB', {
       timeZone: timezone,
       day: '2-digit',
       month: 'short',

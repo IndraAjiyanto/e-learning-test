@@ -10,7 +10,7 @@
   Catatan: Image optional, validasi BE max 5MB, tipe jpeg/jpg/png.
 --}}
 <div class='flex flex-col gap-[8px]'>
-  {{> components/ui/admin/form/form-label text="Upload Gambar (optional)"}}
+  {{> components/ui/admin/form/form-label text="Upload Image (optional)"}}
   <input type='file' id='{{default inputId 'image'}}' name='{{default inputName 'image'}}' accept='image/jpeg,image/jpg,image/png'
     x-ref='questionFile' class='hidden' @change='questionPreviewUrl = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null' />
   <label for='{{default inputId 'image'}}'

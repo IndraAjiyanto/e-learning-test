@@ -1,6 +1,6 @@
 {{!--
-  Halaman: Backup Data (Database & Folder Public) — Super Admin
-  Lokasi: src/views/super_admin/database_backup/index.hbs
+  Page: Data Backup (Database & Public Folder) — Super Admin
+  Path: src/views/super_admin/database_backup/index.hbs
   Data: GET /database-backup -> {
     status, lastRun, backups, backupsError, driveReady,
     publicStatus, publicLastRun, publicBackups, publicBackupsError, publicDriveReady
@@ -11,16 +11,16 @@
 
     <div class='flex flex-col gap-1'>
       {{> components/ui/super_admin/page_header/index
-        title='Backup Database & Folder Public'
+        title='Database & Public Folder Backup'
       }}
 
       {{> components/ui/super_admin/description/index
-        text='Kelola backup database PostgreSQL dan arsip folder public (gambar, PDF, dan dokumen upload) ke folder Google Drive yang terpisah, baik secara manual maupun terjadwal.'
+        text='Manage PostgreSQL database backups and public folder archives (images, PDFs, and uploaded documents) to separate Google Drive folders, either manually or on a schedule.'
       }}
     </div>
 
     {{!-- ===================================================================== --}}
-    {{!-- BAGIAN 1: BACKUP DATABASE POSTGRESQL                                  --}}
+    {{!-- SECTION 1: POSTGRESQL DATABASE BACKUP                                 --}}
     {{!-- ===================================================================== --}}
     <div class='flex flex-col gap-5'>
       <section class='flex flex-col gap-5 rounded-xl border border-[#d9d9d9] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center sm:justify-between'>
@@ -39,30 +39,30 @@
           <div class='flex flex-col gap-1.5'>
             <div class='flex flex-wrap items-center gap-2'>
               <h2 class='font-inter text-base font-semibold leading-6 text-[#003060]'>
-                1. Backup Database PostgreSQL
+                1. PostgreSQL Database Backup
               </h2>
 
               {{#if driveReady}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f0fdf4] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#22c55e]'></span>
-                  Google Drive Siap
+                  Google Drive Ready
                 </span>
               {{else}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#fffbeb] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#b45309]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#d97706]'></span>
-                  Google Drive Belum Dikonfigurasi
+                  Google Drive Not Configured
                 </span>
               {{/if}}
 
               {{#if status.enabled}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#eff6ff] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#1d4ed8]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#3b82f6]'></span>
-                  Cron Aktif ({{status.cron}})
+                  Cron Active ({{status.cron}})
                 </span>
               {{else}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f5f5f5] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#718096]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#718096]'></span>
-                  Cron Nonaktif (Manual Saja)
+                  Cron Inactive (Manual Only)
                 </span>
               {{/if}}
             </div>
@@ -72,21 +72,21 @@
                 Timezone: {{status.timezone}}
               </span>
               <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-1 font-inter text-xs font-semibold text-[#003060]'>
-                Retensi: {{#if status.retentionDays}}{{status.retentionDays}} hari{{else}}Simpan semua{{/if}}
+                Retention: {{#if status.retentionDays}}{{status.retentionDays}} days{{else}}Keep all{{/if}}
               </span>
             </div>
 
             <p class='font-inter text-xs leading-5 text-[#718096]'>
               {{#if lastRun}}
-                Backup terakhir ({{lastRun.trigger}}):
+                Last backup ({{lastRun.trigger}}):
                 <span class='font-medium {{#if (eq lastRun.status "success")}}text-[#15803d]{{else}}text-[#dc2626]{{/if}}'>
-                  {{#if (eq lastRun.status 'success')}}Berhasil{{else}}Gagal{{/if}}
+                  {{#if (eq lastRun.status 'success')}}Success{{else}}Failed{{/if}}
                 </span>
-                pada {{lastRun.atFormatted}}
+                on {{lastRun.atFormatted}}
                 {{#if lastRun.fileName}}— <span class='font-medium text-[#404040]'>{{lastRun.fileName}}</span> ({{lastRun.sizeFormatted}}){{/if}}
                 {{#if lastRun.error}}— <span class='text-[#dc2626]'>{{lastRun.error}}</span>{{/if}}
               {{else}}
-                Klik tombol di samping untuk membuat backup database (.sql.gz) dan mengunggahnya ke folder Google Drive DB.
+                Click the button on the right to create a database backup (.sql.gz) and upload it to the DB Google Drive folder.
               {{/if}}
             </p>
           </div>
@@ -104,7 +104,7 @@
               {{#unless driveReady}}{{#unless status.enabled}}disabled{{/unless}}{{/unless}}
               class='inline-flex h-11 w-full items-center justify-center rounded-lg border px-[18px] py-2.5 font-inter text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 sm:w-auto {{#if status.enabled}}border-[#dc2626] bg-white text-[#dc2626] hover:bg-[#fef2f2]{{else}}border-[#15803d] bg-[#15803d] text-white hover:bg-[#166534]{{/if}}'
             >
-              {{#if status.enabled}}Nonaktifkan Cron DB{{else}}Aktifkan Cron DB{{/if}}
+              {{#if status.enabled}}Disable DB Cron{{else}}Enable DB Cron{{/if}}
             </button>
           </form>
 
@@ -118,9 +118,9 @@
             {{> components/ui/super_admin/form/button
               type='submit'
               variant='primary'
-              label='Backup Database Sekarang'
+              label='Backup Database Now'
               loading=true
-              loadingLabel='Memproses Backup DB...'
+              loadingLabel='Processing DB Backup...'
               disabled=(ternary (or status.isRunning (not driveReady)) 'true' 'loading')
               class='w-full sm:w-auto'
             }}
@@ -130,11 +130,11 @@
 
       {{#unless driveReady}}
         <div class='rounded-xl border border-[#fde68a] bg-[#fffbeb] px-5 py-4 font-inter text-sm text-[#92400e]'>
-          Konfigurasi Google Drive untuk backup database belum lengkap. Pastikan
+          Google Drive configuration for database backup is incomplete. Make sure
           <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_BACKUP_FOLDER_ID</code>
-          (atau <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_FOLDER_ID</code>)
-          beserta <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>DB_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code>
-          (atau <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_OAUTH_REFRESH_TOKEN</code> / Service Account) sudah diatur di <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>.env</code>.
+          (or <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_FOLDER_ID</code>)
+          along with <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>DB_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code>
+          (or <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_OAUTH_REFRESH_TOKEN</code> / Service Account) are configured in <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>.env</code>.
         </div>
       {{/unless}}
 
@@ -142,10 +142,10 @@
         <div class='flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] px-5 py-4'>
           <div>
             <h3 class='font-inter text-base font-semibold text-[#003060]'>
-              Riwayat Backup Database di Google Drive
+              Database Backup History in Google Drive
             </h3>
             <p class='font-inter text-xs text-[#718096]'>
-              Menampilkan hingga 20 file backup database (.sql.gz) terbaru di folder Drive khusus DB.
+              Showing up to 20 latest database backup files (.sql.gz) in the dedicated DB Drive folder.
             </p>
           </div>
 
@@ -154,23 +154,23 @@
             class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#a3a3a3] hover:bg-[#f5f5f5]'
           >
             <i class='fas fa-rotate-right text-[11px]'></i>
-            Muat Ulang
+            Refresh
           </a>
         </div>
 
         {{#if backupsError}}
           <div class='px-5 py-6 text-center font-inter text-sm text-[#b45309]'>
-            Tidak dapat memuat daftar file backup DB dari Google Drive: {{backupsError}}
+            Unable to load DB backup file list from Google Drive: {{backupsError}}
           </div>
         {{else if backups.length}}
           <div class='overflow-x-auto'>
             <table class='w-full border-collapse text-left font-inter text-sm'>
               <thead>
                 <tr class='border-b border-[#e5e7eb] bg-[#f8fafc] text-xs font-semibold uppercase tracking-wide text-[#718096]'>
-                  <th class='px-5 py-3'>Nama File</th>
-                  <th class='px-5 py-3'>Ukuran</th>
-                  <th class='px-5 py-3'>Waktu Dibuat</th>
-                  <th class='px-5 py-3 text-right'>Tautan</th>
+                  <th class='px-5 py-3'>File Name</th>
+                  <th class='px-5 py-3'>Size</th>
+                  <th class='px-5 py-3'>Created At</th>
+                  <th class='px-5 py-3 text-right'>Link</th>
                 </tr>
               </thead>
               <tbody class='divide-y divide-[#e5e7eb]'>
@@ -193,7 +193,7 @@
                           rel='noopener noreferrer'
                           class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 text-xs font-semibold text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
                         >
-                          Buka di Drive
+                          Open in Drive
                           <i class='fas fa-arrow-up-right-from-square text-[10px]'></i>
                         </a>
                       {{else}}
@@ -207,14 +207,14 @@
           </div>
         {{else}}
           <div class='px-5 py-10 text-center font-inter text-sm text-[#718096]'>
-            Belum ada file backup database di folder Google Drive target.
+            No database backup files found in the target Google Drive folder yet.
           </div>
         {{/if}}
       </section>
     </div>
 
     {{!-- ===================================================================== --}}
-    {{!-- BAGIAN 2: BACKUP FOLDER PUBLIC (MEDIA & DOKUMEN)                      --}}
+    {{!-- SECTION 2: PUBLIC FOLDER BACKUP (MEDIA & DOCUMENTS)                   --}}
     {{!-- ===================================================================== --}}
     <div class='flex flex-col gap-5'>
       <section class='flex flex-col gap-5 rounded-xl border border-[#d9d9d9] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center sm:justify-between'>
@@ -231,30 +231,30 @@
           <div class='flex flex-col gap-1.5'>
             <div class='flex flex-wrap items-center gap-2'>
               <h2 class='font-inter text-base font-semibold leading-6 text-[#003060]'>
-                2. Backup Folder Public (Gambar, PDF &amp; Dokumen)
+                2. Public Folder Backup (Images, PDFs &amp; Documents)
               </h2>
 
               {{#if publicDriveReady}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f0fdf4] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#22c55e]'></span>
-                  Google Drive Siap
+                  Google Drive Ready
                 </span>
               {{else}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#fffbeb] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#b45309]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#d97706]'></span>
-                  Google Drive Belum Dikonfigurasi
+                  Google Drive Not Configured
                 </span>
               {{/if}}
 
               {{#if publicStatus.enabled}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#eff6ff] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#1d4ed8]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#3b82f6]'></span>
-                  Cron Aktif ({{publicStatus.cron}})
+                  Cron Active ({{publicStatus.cron}})
                 </span>
               {{else}}
                 <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f5f5f5] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#718096]'>
                   <span class='h-1.5 w-1.5 rounded-full bg-[#718096]'></span>
-                  Cron Nonaktif (Manual Saja)
+                  Cron Inactive (Manual Only)
                 </span>
               {{/if}}
             </div>
@@ -264,21 +264,21 @@
                 Timezone: {{publicStatus.timezone}}
               </span>
               <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-1 font-inter text-xs font-semibold text-[#003060]'>
-                Retensi: {{#if publicStatus.retentionDays}}{{publicStatus.retentionDays}} hari{{else}}Simpan semua{{/if}}
+                Retention: {{#if publicStatus.retentionDays}}{{publicStatus.retentionDays}} days{{else}}Keep all{{/if}}
               </span>
             </div>
 
             <p class='font-inter text-xs leading-5 text-[#718096]'>
               {{#if publicLastRun}}
-                Backup terakhir ({{publicLastRun.trigger}}):
+                Last backup ({{publicLastRun.trigger}}):
                 <span class='font-medium {{#if (eq publicLastRun.status "success")}}text-[#15803d]{{else}}text-[#dc2626]{{/if}}'>
-                  {{#if (eq publicLastRun.status 'success')}}Berhasil{{else}}Gagal{{/if}}
+                  {{#if (eq publicLastRun.status 'success')}}Success{{else}}Failed{{/if}}
                 </span>
-                pada {{publicLastRun.atFormatted}}
+                on {{publicLastRun.atFormatted}}
                 {{#if publicLastRun.fileName}}— <span class='font-medium text-[#404040]'>{{publicLastRun.fileName}}</span> ({{publicLastRun.sizeFormatted}}){{/if}}
                 {{#if publicLastRun.error}}— <span class='text-[#dc2626]'>{{publicLastRun.error}}</span>{{/if}}
               {{else}}
-                Klik tombol di samping untuk mengarsipkan seluruh folder <code class='rounded bg-[#f1f5f9] px-1 py-0.5 text-[11px]'>public/</code> (.tar.gz) ke folder Google Drive khusus file public.
+                Click the button on the right to archive the entire <code class='rounded bg-[#f1f5f9] px-1 py-0.5 text-[11px]'>public/</code> folder (.tar.gz) to the dedicated public files Google Drive folder.
               {{/if}}
             </p>
           </div>
@@ -296,7 +296,7 @@
               {{#unless publicDriveReady}}{{#unless publicStatus.enabled}}disabled{{/unless}}{{/unless}}
               class='inline-flex h-11 w-full items-center justify-center rounded-lg border px-[18px] py-2.5 font-inter text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 sm:w-auto {{#if publicStatus.enabled}}border-[#dc2626] bg-white text-[#dc2626] hover:bg-[#fef2f2]{{else}}border-[#15803d] bg-[#15803d] text-white hover:bg-[#166534]{{/if}}'
             >
-              {{#if publicStatus.enabled}}Nonaktifkan Cron Public{{else}}Aktifkan Cron Public{{/if}}
+              {{#if publicStatus.enabled}}Disable Public Cron{{else}}Enable Public Cron{{/if}}
             </button>
           </form>
 
@@ -310,9 +310,9 @@
             {{> components/ui/super_admin/form/button
               type='submit'
               variant='primary'
-              label='Backup Folder Public Sekarang'
+              label='Backup Public Folder Now'
               loading=true
-              loadingLabel='Mengarsipkan Folder Public...'
+              loadingLabel='Archiving Public Folder...'
               disabled=(ternary (or publicStatus.isRunning (not publicDriveReady)) 'true' 'loading')
               class='w-full sm:w-auto'
             }}
@@ -322,10 +322,10 @@
 
       {{#unless publicDriveReady}}
         <div class='rounded-xl border border-[#fde68a] bg-[#fffbeb] px-5 py-4 font-inter text-sm text-[#92400e]'>
-          Konfigurasi Google Drive untuk backup folder <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>public</code> belum lengkap. Pastikan
+          Google Drive configuration for <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>public</code> folder backup is incomplete. Make sure
           <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_DRIVE_PUBLIC_BACKUP_FOLDER_ID</code>
-          beserta <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>PUBLIC_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code>
-          (atau fallback <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>DB_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code> / <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_OAUTH_REFRESH_TOKEN</code>) sudah diatur di <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>.env</code>.
+          along with <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>PUBLIC_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code>
+          (or fallback <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>DB_BACKUP_GOOGLE_OAUTH_REFRESH_TOKEN</code> / <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>GOOGLE_OAUTH_REFRESH_TOKEN</code>) are configured in <code class='rounded bg-[#fef3c7] px-1.5 py-0.5 text-xs'>.env</code>.
         </div>
       {{/unless}}
 
@@ -333,10 +333,10 @@
         <div class='flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] px-5 py-4'>
           <div>
             <h3 class='font-inter text-base font-semibold text-[#003060]'>
-              Riwayat Backup Folder Public di Google Drive
+              Public Folder Backup History in Google Drive
             </h3>
             <p class='font-inter text-xs text-[#718096]'>
-              Menampilkan hingga 20 arsip folder public (.tar.gz) terbaru di folder Drive khusus file public.
+              Showing up to 20 latest public folder archives (.tar.gz) in the dedicated public files Drive folder.
             </p>
           </div>
 
@@ -345,23 +345,23 @@
             class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#a3a3a3] hover:bg-[#f5f5f5]'
           >
             <i class='fas fa-rotate-right text-[11px]'></i>
-            Muat Ulang
+            Refresh
           </a>
         </div>
 
         {{#if publicBackupsError}}
           <div class='px-5 py-6 text-center font-inter text-sm text-[#b45309]'>
-            Tidak dapat memuat daftar file backup folder public dari Google Drive: {{publicBackupsError}}
+            Unable to load public folder backup file list from Google Drive: {{publicBackupsError}}
           </div>
         {{else if publicBackups.length}}
           <div class='overflow-x-auto'>
             <table class='w-full border-collapse text-left font-inter text-sm'>
               <thead>
                 <tr class='border-b border-[#e5e7eb] bg-[#f8fafc] text-xs font-semibold uppercase tracking-wide text-[#718096]'>
-                  <th class='px-5 py-3'>Nama File</th>
-                  <th class='px-5 py-3'>Ukuran</th>
-                  <th class='px-5 py-3'>Waktu Dibuat</th>
-                  <th class='px-5 py-3 text-right'>Tautan</th>
+                  <th class='px-5 py-3'>File Name</th>
+                  <th class='px-5 py-3'>Size</th>
+                  <th class='px-5 py-3'>Created At</th>
+                  <th class='px-5 py-3 text-right'>Link</th>
                 </tr>
               </thead>
               <tbody class='divide-y divide-[#e5e7eb]'>
@@ -384,7 +384,7 @@
                           rel='noopener noreferrer'
                           class='inline-flex items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 text-xs font-semibold text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
                         >
-                          Buka di Drive
+                          Open in Drive
                           <i class='fas fa-arrow-up-right-from-square text-[10px]'></i>
                         </a>
                       {{else}}
@@ -398,7 +398,7 @@
           </div>
         {{else}}
           <div class='px-5 py-10 text-center font-inter text-sm text-[#718096]'>
-            Belum ada file backup folder public di folder Google Drive target.
+            No public folder backup files found in the target Google Drive folder yet.
           </div>
         {{/if}}
       </section>

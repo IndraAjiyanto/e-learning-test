@@ -17,11 +17,11 @@
       questionOldAudio: {{#if question.audio}}"{{question.audio}}"{{else}}null{{/if}},
       removeQuestionImage: false,
       removeQuestionAudio: false,
-      questionText: {{#if question.questionText}}{{json question.questionText}}{{else if isSyllabus}}"Apa tujuan utama dari User Research dalam proses desain?"{{else}}""{{/if}},
-      optionA: {{#if question.answers.[0].answer}}{{json question.answers.[0].answer}}{{else if isSyllabus}}"Memilih warna yang paling disukai desainer"{{else}}""{{/if}},
-      optionB: {{#if question.answers.[1].answer}}{{json question.answers.[1].answer}}{{else if isSyllabus}}"Memahami kebutuhan, perilaku, dan motivasi pengguna"{{else}}""{{/if}},
-      optionC: {{#if question.answers.[2].answer}}{{json question.answers.[2].answer}}{{else if isSyllabus}}"Membuat visual antarmuka dengan software desain"{{else}}""{{/if}},
-      optionD: {{#if question.answers.[3].answer}}{{json question.answers.[3].answer}}{{else if isSyllabus}}"Menentukan arsitektur teknologi backend sistem"{{else}}""{{/if}},
+      questionText: {{#if question.questionText}}{{json question.questionText}}{{else if isSyllabus}}"What is the main purpose of User Research in the design process?"{{else}}""{{/if}},
+      optionA: {{#if question.answers.[0].answer}}{{json question.answers.[0].answer}}{{else if isSyllabus}}"Choosing the colors the designer likes most"{{else}}""{{/if}},
+      optionB: {{#if question.answers.[1].answer}}{{json question.answers.[1].answer}}{{else if isSyllabus}}"Understanding user needs, behaviors, and motivations"{{else}}""{{/if}},
+      optionC: {{#if question.answers.[2].answer}}{{json question.answers.[2].answer}}{{else if isSyllabus}}"Creating interface visuals using design software"{{else}}""{{/if}},
+      optionD: {{#if question.answers.[3].answer}}{{json question.answers.[3].answer}}{{else if isSyllabus}}"Determining the backend system technology architecture"{{else}}""{{/if}},
       optionImageA: {{#if question.answers.[0].image}}{{json question.answers.[0].image}}{{else}}null{{/if}},
       optionImageB: {{#if question.answers.[1].image}}{{json question.answers.[1].image}}{{else}}null{{/if}},
       optionImageC: {{#if question.answers.[2].image}}{{json question.answers.[2].image}}{{else}}null{{/if}},
@@ -102,7 +102,7 @@
         <div class='box-border w-full flex flex-col gap-[10px] items-start'>
           <div class='w-full flex flex-wrap items-center justify-between gap-2'>
             <label class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
-              Media Pertanyaan (opsional, pilih salah satu)
+              Question Media (optional, choose one)
             </label>
             <div class='inline-flex flex-wrap items-center gap-2'>
               <button
@@ -110,7 +110,7 @@
                 @click='setQuestionMediaMode("none")'
                 :class="questionMediaMode === 'none' ? 'border-[#003060] bg-[#003060] text-white' : 'border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]'"
                 class='cursor-pointer rounded-[8px] border px-3 py-1.5 font-inter text-xs font-semibold transition-colors'>
-                Tanpa Media
+                No Media
               </button>
               <button
                 type='button'
@@ -118,7 +118,7 @@
                 :class="questionMediaMode === 'image' ? 'border-[#003060] bg-[#003060] text-white' : 'border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]'"
                 class='inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1.5 font-inter text-xs font-semibold transition-colors'>
                 <i class='fa-regular fa-image text-xs'></i>
-                Gambar
+                Image
               </button>
               <button
                 type='button'
@@ -132,10 +132,10 @@
           </div>
         </div>
 
-        {{!-- Upload Gambar (optional) Container --}}
+        {{!-- Upload Image (optional) Container --}}
         <div x-show='questionMediaMode === "image"' x-cloak style='display: none;' class='box-border w-full flex flex-col gap-[8px] items-start'>
           <label class='w-full font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
-            Upload Gambar
+            Upload Image
           </label>
 
           <input

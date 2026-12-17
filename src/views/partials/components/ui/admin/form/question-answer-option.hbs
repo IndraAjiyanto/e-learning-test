@@ -67,7 +67,7 @@
       {{!-- Media Attachments (Only one: Image OR Voice Note OR None) --}}
       <div class='flex flex-col gap-2.5'>
         <div class='flex flex-wrap items-center justify-between gap-2'>
-          <span class='font-inter text-xs font-medium text-[#525252]'>Media Jawaban (opsional, pilih salah satu)</span>
+          <span class='font-inter text-xs font-medium text-[#525252]'>Answer Media (optional, choose one)</span>
           <div class='inline-flex flex-wrap items-center gap-1.5'>
             <button
               type='button'
@@ -75,7 +75,7 @@
               :class='optionMediaMode{{letter}} === "none" ? "border-[#003060] bg-[#003060] text-white" : "border-[#D4D4D4] bg-white text-[#525252] hover:bg-[#F5F5F5]"'
               class='cursor-pointer rounded-[6px] border px-2.5 py-1 font-inter text-[11px] font-semibold transition-colors'
             >
-              Tanpa Media
+              No Media
             </button>
             <button
               type='button'
@@ -84,7 +84,7 @@
               class='inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 font-inter text-[11px] font-semibold transition-colors'
             >
               <i class='fa-regular fa-image text-[10px]'></i>
-              Gambar
+              Image
             </button>
             <button
               type='button'

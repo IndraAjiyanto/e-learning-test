@@ -187,12 +187,12 @@ export class MaintenanceService {
     const title = (dto.title || '').trim() || DEFAULT_TITLE;
     const message = (dto.message || '').trim() || DEFAULT_MESSAGE;
 
-    const startTime = this.parseDateTime(dto.startTime, 'Waktu mulai');
-    const endTime = this.parseDateTime(dto.endTime, 'Waktu selesai');
+    const startTime = this.parseDateTime(dto.startTime, 'Start time');
+    const endTime = this.parseDateTime(dto.endTime, 'End time');
 
     if (startTime && endTime && endTime.getTime() < startTime.getTime()) {
       throw new BadRequestException(
-        'Waktu selesai tidak boleh lebih awal dari waktu mulai.',
+        'End time cannot be earlier than start time.',
       );
     }
 
@@ -265,7 +265,7 @@ export class MaintenanceService {
 
     const parsed = new Date(normalized);
     if (Number.isNaN(parsed.getTime())) {
-      throw new BadRequestException(`${label} tidak valid.`);
+      throw new BadRequestException(`${label} is invalid.`);
     }
     return parsed;
   }
@@ -294,6 +294,7 @@ export class MaintenanceService {
   formatScheduleSummary(
     start: Date | null | undefined,
     end: Date | null | undefined,
+    lang: SupportedLang = 'id',
   ) {
     const referenceEnd = end
       ? new Date(end).getTime()
@@ -301,9 +302,9 @@ export class MaintenanceService {
         ? new Date(start).getTime()
         : null;
     return {
-      formattedDate: this.formatScheduleDate(start, end),
-      formattedTime: this.formatScheduleTime(start, end),
-      formattedRange: this.formatScheduleRange(start, end),
+      formattedDate: this.formatScheduleDate(start, end, lang),
+      formattedTime: this.formatScheduleTime(start, end, lang),
+      formattedRange: this.formatScheduleRange(start, end, lang),
       hasSchedule: Boolean(start || end),
       isPast: referenceEnd !== null && Date.now() > referenceEnd,
     };

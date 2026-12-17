@@ -144,6 +144,7 @@ export class MaintenanceController {
     const savedSchedule = this.maintenanceService.formatScheduleSummary(
       settings.startTime,
       settings.endTime,
+      'en',
     );
     const cookies = req.cookies as { lang?: string } | undefined;
     const locals = res.locals as { lang?: string } | undefined;
@@ -182,18 +183,18 @@ export class MaintenanceController {
       );
       flashToast(
         req,
-        'Jadwal Maintenance Disimpan',
+        'Maintenance Schedule Saved',
         saved.isActive
-          ? 'Perubahan jadwal maintenance disimpan dan banner tetap aktif.'
-          : 'Jadwal maintenance disimpan. Klik "Aktifkan Pemberitahuan" untuk menampilkannya.',
+          ? 'Maintenance schedule changes saved and the banner remains active.'
+          : 'Maintenance schedule saved. Click "Activate Notice" to display it.',
       );
     } catch (error: unknown) {
       const err = error as Error;
       flashToastError(
         req,
-        'Gagal Menyimpan Maintenance',
+        'Failed to Save Maintenance',
         err.message ||
-          'Terjadi kesalahan saat menyimpan pengaturan maintenance.',
+          'An error occurred while saving maintenance settings.',
       );
     }
     res.redirect('/maintenance');
@@ -217,18 +218,18 @@ export class MaintenanceController {
       flashToast(
         req,
         nextState
-          ? 'Pemberitahuan Maintenance Diaktifkan'
-          : 'Pemberitahuan Maintenance Dinonaktifkan',
+          ? 'Maintenance Notice Activated'
+          : 'Maintenance Notice Deactivated',
         nextState
-          ? 'Banner jadwal maintenance sekarang tampil untuk pengunjung, User, dan Admin.'
-          : 'Banner jadwal maintenance telah disembunyikan.',
+          ? 'The maintenance schedule banner is now visible to visitors, Users, and Admins.'
+          : 'The maintenance schedule banner has been hidden.',
       );
     } catch (error: unknown) {
       const err = error as Error;
       flashToastError(
         req,
-        'Gagal Mengubah Status',
-        err.message || 'Terjadi kesalahan saat mengubah status maintenance.',
+        'Failed to Update Status',
+        err.message || 'An error occurred while updating maintenance status.',
       );
     }
     res.redirect('/maintenance');

@@ -1,6 +1,6 @@
 {{!--
-  Halaman: Jadwal Maintenance — Super Admin
-  Lokasi: src/views/super_admin/maintenance/index.hbs
+  Page: Maintenance Schedule — Super Admin
+  Path: src/views/super_admin/maintenance/index.hbs
   Level: L4 Page
 
   Data: GET /maintenance -> { maintenance, startTimeInput, endTimeInput, savedSchedule, previewNotice }
@@ -10,15 +10,15 @@
 
     <div class='flex flex-col gap-1'>
       {{> components/ui/super_admin/page_header/index
-        title='Jadwal Maintenance'
+        title='Maintenance Schedule'
       }}
 
       {{> components/ui/super_admin/description/index
-        text='Atur pemberitahuan jadwal pemeliharaan sistem agar pengunjung, User, dan Admin mengetahui tanggal dan jam pelaksanaan maintenance.'
+        text='Configure the system maintenance schedule notice so visitors, Users, and Admins know the maintenance date and time.'
       }}
     </div>
 
-    {{!-- Kartu Status Ringkas & Quick Toggle --}}
+    {{!-- Summary Status Card & Quick Toggle --}}
     <section class='flex flex-col gap-5 rounded-xl border border-[#d9d9d9] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center sm:justify-between'>
       <div class='flex items-start gap-4'>
         <span
@@ -38,25 +38,25 @@
         <div class='flex flex-col gap-1.5'>
           <div class='flex flex-wrap items-center gap-2'>
             <h2 class='font-inter text-base font-semibold leading-6 text-[#003060]'>
-              Status Pemberitahuan
+              Notice Status
             </h2>
 
             {{#if maintenance.isActive}}
               <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f0fdf4] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'>
                 <span class='h-1.5 w-1.5 rounded-full bg-[#22c55e]'></span>
-                Aktif (Tampil ke Pengunjung, User &amp; Admin)
+                Active (Visible to Visitors, Users &amp; Admins)
               </span>
             {{else}}
               <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#f5f5f5] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#718096]'>
                 <span class='h-1.5 w-1.5 rounded-full bg-[#718096]'></span>
-                Nonaktif
+                Inactive
               </span>
             {{/if}}
 
             {{#if (and maintenance.isActive savedSchedule.isPast)}}
               <span class='inline-flex items-center gap-1.5 rounded-2xl bg-[#fffbeb] py-0.5 pl-1.5 pr-2.5 font-inter text-xs font-medium leading-[18px] text-[#b45309]'>
                 <span class='h-1.5 w-1.5 rounded-full bg-[#d97706]'></span>
-                Jadwal sudah lewat — perbarui atau nonaktifkan
+                Schedule has passed — update or deactivate
               </span>
             {{/if}}
           </div>
@@ -82,10 +82,10 @@
 
           <p class='font-inter text-xs leading-5 text-[#718096]'>
             {{#if maintenance.updatedBy}}
-              Terakhir diperbarui oleh <span class='font-medium text-[#404040]'>{{maintenance.updatedBy}}</span>
-              {{#if maintenance.updatedAt}}pada {{formatDateShort maintenance.updatedAt 'id'}}{{/if}}
+              Last updated by <span class='font-medium text-[#404040]'>{{maintenance.updatedBy}}</span>
+              {{#if maintenance.updatedAt}}on {{formatDateShort maintenance.updatedAt 'en'}}{{/if}}
             {{else}}
-              Belum ada jadwal yang tersimpan. Tentukan tanggal dan jam rencana maintenance pada form di bawah.
+              No schedule saved yet. Set the planned maintenance date and time in the form below.
             {{/if}}
           </p>
         </div>
@@ -103,25 +103,25 @@
           {{> components/ui/super_admin/form/button
             type='submit'
             variant='danger-soft'
-            label='Nonaktifkan Banner'
+            label='Deactivate Banner'
             loading=true
-            loadingLabel='Memproses...'
+            loadingLabel='Processing...'
             class='w-full sm:w-auto'
           }}
         {{else if savedSchedule.hasSchedule}}
           {{> components/ui/super_admin/form/button
             type='submit'
             variant='primary'
-            label='Aktifkan Pemberitahuan'
+            label='Activate Notice'
             loading=true
-            loadingLabel='Memproses...'
+            loadingLabel='Processing...'
             class='w-full sm:w-auto'
           }}
         {{else}}
           {{> components/ui/super_admin/form/button
             type='button'
             variant='secondary'
-            label='Atur Jadwal di Bawah'
+            label='Set Schedule Below'
             onclick="document.getElementById('startDate')?.focus()"
             class='w-full sm:w-auto'
           }}
@@ -129,7 +129,7 @@
       </form>
     </section>
 
-    {{!-- Form Utama Konfigurasi Maintenance --}}
+    {{!-- Main Maintenance Configuration Form --}}
     <form
       action='/maintenance'
       method='post'
@@ -138,24 +138,24 @@
       @submit.prevent='submitForm($event)'
       class='flex flex-col gap-5'
     >
-      {{!-- Nilai gabungan untuk backend DTO (startTime & endTime format YYYY-MM-DDTHH:mm WIB) --}}
+      {{!-- Combined values for backend DTO (startTime & endTime format YYYY-MM-DDTHH:mm WIB) --}}
       <input type='hidden' name='startTime' :value='combinedStartTime()' />
       <input type='hidden' name='endTime' :value='combinedEndTime()' />
 
-      {{!-- Card 01: Jadwal Pelaksanaan --}}
+      {{!-- Card 01: Maintenance Schedule --}}
       {{#> components/ui/super_admin/form/section_card
         id='section-schedule'
         number='01'
-        title='Jadwal Pelaksanaan Maintenance'
+        title='Maintenance Schedule'
       }}
-        {{!-- Preset Jadwal Terencana --}}
+        {{!-- Quick Schedule Presets --}}
         <div class='flex flex-col gap-2.5 rounded-lg border border-[#e5e7eb] bg-[#fafafa] p-3.5'>
           <div class='flex flex-wrap items-center justify-between gap-2'>
             <span class='font-inter text-xs font-semibold uppercase tracking-wide text-[#003060]'>
-              Preset Jadwal Cepat (WIB)
+              Quick Schedule Presets (WIB)
             </span>
             <span class='font-inter text-xs text-[#718096]'>
-              Pilih waktu rencana maintenance atau isi manual di bawah
+              Select a planned maintenance time or enter it manually below
             </span>
           </div>
 
@@ -165,21 +165,21 @@
               @click='applyNightPreset(0, 22, 0, 60)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
             >
-              Malam Ini (22:00 - 23:00)
+              Tonight (22:00 - 23:00)
             </button>
             <button
               type='button'
               @click='applyNightPreset(1, 0, 0, 120)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
             >
-              Dini Hari Besok (00:00 - 02:00)
+              Tomorrow Early Morning (00:00 - 02:00)
             </button>
             <button
               type='button'
               @click='applyNightPreset(1, 22, 0, 60)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 font-inter text-xs font-medium text-[#003060] transition-colors hover:border-[#003060] hover:bg-[#E4F1F7]'
             >
-              Besok Malam (22:00 - 23:00)
+              Tomorrow Night (22:00 - 23:00)
             </button>
             <span class='hidden h-4 w-px bg-[#d4d4d4] sm:inline-block'></span>
             <button
@@ -187,21 +187,21 @@
               @click='applyDuration(30)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
             >
-              Durasi 30 Menit
+              30 Min Duration
             </button>
             <button
               type='button'
               @click='applyDuration(60)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
             >
-              Durasi 1 Jam
+              1 Hour Duration
             </button>
             <button
               type='button'
               @click='applyDuration(120)'
               class='cursor-pointer rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1.5 font-inter text-xs font-medium text-[#404040] transition-colors hover:border-[#055C90] hover:bg-[#F0F7FD] hover:text-[#003060]'
             >
-              Durasi 2 Jam
+              2 Hours Duration
             </button>
           </div>
         </div>
@@ -211,10 +211,10 @@
             id='startDate'
             name='startDate'
             field='startDate'
-            label='Tanggal Mulai Maintenance'
+            label='Maintenance Start Date'
             type='date'
             icon='calendar'
-            hint='Tanggal rencana pelaksanaan maintenance.'
+            hint='Planned date for system maintenance.'
             required=true
           }}
 
@@ -222,10 +222,10 @@
             id='startClock'
             name='startClock'
             field='startClock'
-            label='Jam Mulai (WIB)'
+            label='Start Time (WIB)'
             type='time'
             icon='clock'
-            hint='Pukul dimulainya pemeliharaan sistem.'
+            hint='Time when system maintenance begins.'
             required=true
           }}
 
@@ -233,36 +233,36 @@
             id='endDate'
             name='endDate'
             field='endDate'
-            label='Tanggal Selesai (Opsional)'
+            label='End Date (Optional)'
             type='date'
             icon='calendar'
-            hint='Kosongkan atau samakan jika selesai di hari yang sama.'
+            hint='Leave blank or match start date if completed on the same day.'
           }}
 
           {{> components/ui/super_admin/form/text_field
             id='endClock'
             name='endClock'
             field='endClock'
-            label='Perkiraan Jam Selesai (WIB)'
+            label='Estimated End Time (WIB)'
             type='time'
             icon='clock'
-            hint='Estimasi waktu layanan kembali normal.'
+            hint='Estimated time when service returns to normal.'
           }}
         </div>
       {{/components/ui/super_admin/form/section_card}}
 
-      {{!-- Card 02: Pratinjau Tampilan Banner --}}
+      {{!-- Card 02: Banner Preview --}}
       {{#> components/ui/super_admin/form/section_card
         id='section-preview'
         number='02'
-        title='Pratinjau Tampilan Banner'
+        title='Banner Preview'
       }}
         <p class='font-inter text-sm leading-5 text-[#718096]'>
-          Tampilan banner di bawah ini menggunakan komponen yang sama dengan yang muncul di halaman pengunjung, User, dan Admin. Konten pemberitahuan bersifat statis dan otomatis menyesuaikan bahasa pengguna (ID / EN / JA).
+          The banner preview below uses the same component shown on visitor, User, and Admin pages. Notice content is static and automatically adapts to the user's language (ID / EN / JA).
         </p>
 
         <div class='overflow-hidden rounded-xl border border-[#d9d9d9] bg-[#f8fafc]'>
-          {{!-- Chrome bar tiruan --}}
+          {{!-- Mock browser bar --}}
           <div class='flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] bg-white px-4 py-2.5'>
             <div class='flex items-center gap-1.5'>
               <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
@@ -270,9 +270,9 @@
               <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
             </div>
             <span class='font-inter text-[11px] font-medium text-[#718096]'>
-              Tampilan Banner di Atas Halaman
+              Top-of-Page Banner Preview
             </span>
-            <div class='inline-flex items-center rounded-lg border border-[#e5e7eb] bg-[#f8fafc] p-0.5' role='group' aria-label='Bahasa pratinjau banner'>
+            <div class='inline-flex items-center rounded-lg border border-[#e5e7eb] bg-[#f8fafc] p-0.5' role='group' aria-label='Banner preview language'>
               <button
                 type='button'
                 @click="previewLang = 'en'"
@@ -300,11 +300,11 @@
             </div>
           </div>
 
-          {{!-- Banner langsung memakai partial global agar 100% sama dengan User & Admin --}}
+          {{!-- Banner uses the global partial directly so it matches User & Admin 100% --}}
           {{> components/ui/maintenance_banner/index preview=true}}
 
           <div class='px-4 py-6 text-center font-inter text-xs text-[#94a3b8]'>
-            Konten halaman Pengunjung, User, atau Admin berada di bawah banner ini.
+            Visitor, User, or Admin page content appears below this banner.
           </div>
         </div>
       {{/components/ui/super_admin/form/section_card}}
@@ -312,8 +312,8 @@
       {{!-- Action Card --}}
       {{> components/ui/super_admin/form/action_card
         cancelHref='/information'
-        cancelLabel='Kembali'
-        submitLabel='Simpan Pengaturan'
+        cancelLabel='Back'
+        submitLabel='Save Settings'
       }}
     </form>
   </div>
@@ -448,7 +448,7 @@
       applyDuration(minutes) {
         let start = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
         if (!start) {
-          // Default ke malam ini pukul 22:00 WIB jika belum memilih tanggal/jam
+          // Default to tonight at 22:00 WIB if date/time is not set yet
           const wibToday = this.toWibParts(new Date()).date;
           start = new Date(wibToday + 'T22:00:00+07:00');
           const s = this.toWibParts(start);
@@ -484,18 +484,18 @@
         const hasEndClock = Boolean((this.formData.endClock || '').trim());
 
         if (!hasStartDate) {
-          this.formErrors.startDate = 'Tanggal mulai maintenance wajib diisi.';
+          this.formErrors.startDate = 'Maintenance start date is required.';
         }
 
         if (!hasStartClock) {
-          this.formErrors.startClock = 'Jam mulai maintenance wajib diisi.';
+          this.formErrors.startClock = 'Maintenance start time is required.';
         }
 
         if (hasEndDate && !hasEndClock) {
-          this.formErrors.endClock = 'Lengkapi perkiraan jam selesai.';
+          this.formErrors.endClock = 'Please provide an estimated end time.';
         }
         if (hasEndClock && !hasEndDate && !hasStartDate) {
-          this.formErrors.endDate = 'Pilih tanggal selesai maintenance.';
+          this.formErrors.endDate = 'Please select a maintenance end date.';
         }
 
         const startDt = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
@@ -504,9 +504,9 @@
 
         if (startDt && endDt && endDt.getTime() < startDt.getTime()) {
           if (effectiveEndDate < this.formData.startDate) {
-            this.formErrors.endDate = 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.';
+            this.formErrors.endDate = 'End date cannot be earlier than start date.';
           } else {
-            this.formErrors.endClock = 'Jam selesai tidak boleh lebih awal dari jam mulai.';
+            this.formErrors.endClock = 'End time cannot be earlier than start time.';
           }
         }
       },
