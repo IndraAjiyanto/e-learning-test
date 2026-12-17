@@ -21,62 +21,62 @@ const DEFAULT_TITLE = 'Pemberitahuan Jadwal Maintenance';
 const DEFAULT_MESSAGE =
   'Sistem akan menjalani pemeliharaan dan pembaruan layanan pada jadwal yang tertera. Mohon simpan pekerjaan Anda sebelum waktu maintenance dimulai karena akses layanan berpotensi terganggu sementara.';
 
-type SupportedLang = 'id' | 'en' | 'ja';
+export type SupportedLang = 'id' | 'en' | 'ja';
 
-const SCHEDULE_LOCALE_TEXT: Record<
-  SupportedLang,
+export interface ScheduleLocaleConfig {
+  intlLocale: string;
+  dateUnset: string;
+  timeUnset: string;
+  rangeUnset: string;
+  untilPrefix: string;
+  untilSuffix: string;
+  startsPrefix: string;
+  startsSuffix: string;
+  estEndPrefix: string;
+  estEndSuffix: string;
+}
+
+export const SCHEDULE_LOCALE_TEXT: Record<SupportedLang, ScheduleLocaleConfig> =
   {
-    intlLocale: string;
-    dateUnset: string;
-    timeUnset: string;
-    rangeUnset: string;
-    untilPrefix: string;
-    untilSuffix: string;
-    startsPrefix: string;
-    startsSuffix: string;
-    estEndPrefix: string;
-    estEndSuffix: string;
-  }
-> = {
-  id: {
-    intlLocale: 'id-ID',
-    dateUnset: 'Tanggal belum ditentukan',
-    timeUnset: 'Jam belum ditentukan',
-    rangeUnset: 'Waktu belum ditentukan',
-    untilPrefix: 'Sampai ',
-    untilSuffix: '',
-    startsPrefix: 'Mulai ',
-    startsSuffix: '',
-    estEndPrefix: 'Estimasi selesai ',
-    estEndSuffix: '',
-  },
-  en: {
-    intlLocale: 'en-US',
-    dateUnset: 'Date not set',
-    timeUnset: 'Time not set',
-    rangeUnset: 'Time not set',
-    untilPrefix: 'Until ',
-    untilSuffix: '',
-    startsPrefix: 'Starts ',
-    startsSuffix: '',
-    estEndPrefix: 'Est. end ',
-    estEndSuffix: '',
-  },
-  ja: {
-    intlLocale: 'ja-JP',
-    dateUnset: '日時未定',
-    timeUnset: '時間未定',
-    rangeUnset: '日時未定',
-    untilPrefix: '',
-    untilSuffix: 'まで',
-    startsPrefix: '',
-    startsSuffix: ' 開始',
-    estEndPrefix: '',
-    estEndSuffix: ' 終了予定',
-  },
-};
+    id: {
+      intlLocale: 'id-ID',
+      dateUnset: 'Tanggal belum ditentukan',
+      timeUnset: 'Jam belum ditentukan',
+      rangeUnset: 'Waktu belum ditentukan',
+      untilPrefix: 'Sampai ',
+      untilSuffix: '',
+      startsPrefix: 'Mulai ',
+      startsSuffix: '',
+      estEndPrefix: 'Estimasi selesai ',
+      estEndSuffix: '',
+    },
+    en: {
+      intlLocale: 'en-US',
+      dateUnset: 'Date not set',
+      timeUnset: 'Time not set',
+      rangeUnset: 'Time not set',
+      untilPrefix: 'Until ',
+      untilSuffix: '',
+      startsPrefix: 'Starts ',
+      startsSuffix: '',
+      estEndPrefix: 'Est. end ',
+      estEndSuffix: '',
+    },
+    ja: {
+      intlLocale: 'ja-JP',
+      dateUnset: '日時未定',
+      timeUnset: '時間未定',
+      rangeUnset: '日時未定',
+      untilPrefix: '',
+      untilSuffix: 'まで',
+      startsPrefix: '',
+      startsSuffix: ' 開始',
+      estEndPrefix: '',
+      estEndSuffix: ' 終了予定',
+    },
+  };
 
-function normalizeLang(lang?: string): SupportedLang {
+export function normalizeLang(lang?: string): SupportedLang {
   if (lang === 'en' || lang === 'ja' || lang === 'id') {
     return lang;
   }
@@ -175,7 +175,9 @@ export class MaintenanceService {
     username?: string,
   ): Promise<Maintenance> {
     const hasIsActiveInput =
-      dto.isActive !== undefined && dto.isActive !== null && dto.isActive !== '';
+      dto.isActive !== undefined &&
+      dto.isActive !== null &&
+      dto.isActive !== '';
     const parsedIsActive =
       dto.isActive === true ||
       dto.isActive === 'true' ||

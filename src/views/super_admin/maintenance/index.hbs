@@ -258,12 +258,12 @@
         title='Pratinjau Tampilan Banner'
       }}
         <p class='font-inter text-sm leading-5 text-[#718096]'>
-          Tampilan banner di bawah ini menyesuaikan secara langsung dengan tanggal dan jam yang Anda isi. Konten pemberitahuan bersifat statis dan otomatis menyesuaikan bahasa pengguna (ID / EN / JA).
+          Tampilan banner di bawah ini menggunakan komponen yang sama dengan yang muncul di halaman pengunjung, User, dan Admin. Konten pemberitahuan bersifat statis dan otomatis menyesuaikan bahasa pengguna (ID / EN / JA).
         </p>
 
         <div class='overflow-hidden rounded-xl border border-[#d9d9d9] bg-[#f8fafc]'>
           {{!-- Chrome bar tiruan --}}
-          <div class='flex items-center justify-between border-b border-[#e5e7eb] bg-white px-4 py-2.5'>
+          <div class='flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] bg-white px-4 py-2.5'>
             <div class='flex items-center gap-1.5'>
               <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
               <span class='h-2.5 w-2.5 rounded-full bg-[#e5e7eb]'></span>
@@ -272,72 +272,36 @@
             <span class='font-inter text-[11px] font-medium text-[#718096]'>
               Tampilan Banner di Atas Halaman
             </span>
-            <span class='w-10'></span>
-          </div>
-
-          {{!-- Banner persis seperti maintenance_banner/index.hbs --}}
-          <div class='border-b border-[#68BBE3]/30 bg-gradient-to-r from-[#003060] via-[#04457B] to-[#055C90] px-4 py-3 text-white sm:px-6'>
-            <div class='flex items-start justify-between gap-3 sm:items-center sm:gap-4'>
-              <div class='flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-3.5'>
-                <span
-                  class='mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white/15 bg-white/10 text-[#68BBE3] sm:mt-0'
-                  aria-hidden='true'
-                >
-                  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-5 w-5'>
-                    <path d='M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5' />
-                    <path d='M16 2v4' />
-                    <path d='M8 2v4' />
-                    <path d='M3 10h5' />
-                    <path d='M17.5 17.5 16 16.3V14' />
-                    <circle cx='16' cy='16' r='6' />
-                  </svg>
-                </span>
-
-                <div class='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5'>
-                  <span class='inline-flex items-center gap-1.5 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 font-inter text-[11px] font-semibold leading-4 text-[#92400E]'>
-                    <span class='h-1.5 w-1.5 rounded-full bg-[#D97706]'></span>
-                    Jadwal Maintenance
-                  </span>
-
-                  <span class='inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 font-inter text-xs font-medium text-white'>
-                    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#68BBE3]' aria-hidden='true'>
-                      <rect width='18' height='18' x='3' y='4' rx='2' />
-                      <path d='M16 2v4M8 2v4M3 10h18' />
-                    </svg>
-                    <span x-text='previewDate()'></span>
-                  </span>
-
-                  <span class='inline-flex items-center gap-1.5 rounded-lg bg-[#E4F1F7] px-2.5 py-0.5 font-inter text-xs font-semibold text-[#003060]'>
-                    <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-3.5 w-3.5 text-[#055C90]' aria-hidden='true'>
-                      <circle cx='12' cy='12' r='10' />
-                      <path d='M12 6v6l4 2' />
-                    </svg>
-                    <span x-text='previewTime()'></span>
-                  </span>
-
-                  <span
-                    x-show='previewCountdown()'
-                    x-cloak
-                    x-text='previewCountdown()'
-                    class='inline-flex items-center rounded-full border border-[#FDE68A]/40 bg-[#FFFBEB]/15 px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#FEF3C7]'
-                  ></span>
-
-                  <p class='font-inter text-xs leading-5 text-[#E4F1F7]'>
-                    Harap simpan pekerjaan Anda; layanan berpotensi terganggu sementara.
-                  </p>
-                </div>
-              </div>
-
-              <span
-                class='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white/80'
-                aria-hidden='true'
+            <div class='inline-flex items-center rounded-lg border border-[#e5e7eb] bg-[#f8fafc] p-0.5' role='group' aria-label='Bahasa pratinjau banner'>
+              <button
+                type='button'
+                @click="previewLang = 'en'"
+                :class="previewLang === 'en' ? 'bg-[#003060] text-white shadow-sm' : 'text-[#718096] hover:text-[#003060]'"
+                class='cursor-pointer rounded-md px-2 py-0.5 font-inter text-[11px] font-semibold transition-colors'
               >
-                <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' class='h-3.5 w-3.5'>
-                  <path d='M1 1 13 13M13 1 1 13' />
-                </svg>
-              </span>
+                EN
+              </button>
+              <button
+                type='button'
+                @click="previewLang = 'id'"
+                :class="previewLang === 'id' ? 'bg-[#003060] text-white shadow-sm' : 'text-[#718096] hover:text-[#003060]'"
+                class='cursor-pointer rounded-md px-2 py-0.5 font-inter text-[11px] font-semibold transition-colors'
+              >
+                ID
+              </button>
+              <button
+                type='button'
+                @click="previewLang = 'ja'"
+                :class="previewLang === 'ja' ? 'bg-[#003060] text-white shadow-sm' : 'text-[#718096] hover:text-[#003060]'"
+                class='cursor-pointer rounded-md px-2 py-0.5 font-inter text-[11px] font-semibold transition-colors'
+              >
+                JA
+              </button>
             </div>
           </div>
+
+          {{!-- Banner langsung memakai partial global agar 100% sama dengan User & Admin --}}
+          {{> components/ui/maintenance_banner/index preview=true}}
 
           <div class='px-4 py-6 text-center font-inter text-xs text-[#94a3b8]'>
             Konten halaman Pengunjung, User, atau Admin berada di bawah banner ini.
@@ -358,7 +322,9 @@
 <script type='application/json' id='maintenance-initial-state'>
   {
     "startTime": {{{jsonSafe startTimeInput}}},
-    "endTime": {{{jsonSafe endTimeInput}}}
+    "endTime": {{{jsonSafe endTimeInput}}},
+    "previewDefaultLang": {{{jsonSafe previewDefaultLang}}},
+    "previewLocales": {{{jsonSafe previewLocales}}}
   }
 </script>
 
@@ -382,6 +348,10 @@
 
     return {
       loading: false,
+      previewLang: initial.previewDefaultLang || 'en',
+      previewLocales: initial.previewLocales || {},
+      nowTick: Date.now(),
+      countdownTimer: null,
       formData: {
         startDate: startParts.date,
         startClock: startParts.clock,
@@ -405,6 +375,13 @@
         this.$watch('formData.startClock', () => this.validateScheduleGroup());
         this.$watch('formData.endDate', () => this.validateScheduleGroup());
         this.$watch('formData.endClock', () => this.validateScheduleGroup());
+        this.countdownTimer = setInterval(() => {
+          this.nowTick = Date.now();
+        }, 30000);
+      },
+
+      destroy() {
+        if (this.countdownTimer) clearInterval(this.countdownTimer);
       },
 
       toWibParts(date) {
@@ -554,7 +531,44 @@
         event.target.submit();
       },
 
+      previewLocale() {
+        return (
+          this.previewLocales[this.previewLang] ||
+          this.previewLocales.en ||
+          this.previewLocales.id || {
+            intlLocale: 'en-US',
+            dateUnset: 'Date not set',
+            timeUnset: 'Time not set',
+            untilPrefix: 'Until ',
+            untilSuffix: '',
+            startsPrefix: 'Starts ',
+            startsSuffix: '',
+            estEndPrefix: 'Est. end ',
+            estEndSuffix: '',
+            ariaLabel: 'Maintenance Schedule Notice',
+            badge: 'Scheduled Maintenance',
+            message: 'Please save your work; service may be temporarily disrupted.',
+            closeAriaLabel: 'Close maintenance schedule notice',
+            closeTitle: 'Close',
+            startsIn: 'Starts in {duration}',
+            units: {
+              day: '{count} day',
+              days: '{count} days',
+              hour: '{count} hour',
+              hours: '{count} hours',
+              minute: '{count} minute',
+              minutes: '{count} minutes',
+            },
+          }
+        );
+      },
+
+      previewText(key) {
+        return this.previewLocale()[key] || '';
+      },
+
       previewDate() {
+        const loc = this.previewLocale();
         const s = this.parseWibDateTime(this.formData.startDate, this.formData.startClock || '00:00');
         const effectiveEndDate = this.formData.endDate || this.formData.startDate;
         const e = this.formData.endClock
@@ -563,10 +577,10 @@
             ? this.parseWibDateTime(this.formData.endDate, '00:00')
             : null;
 
-        if (!s && !e) return 'Tanggal belum ditentukan';
+        if (!s && !e) return loc.dateUnset;
 
         const fullFmt = (d) =>
-          d.toLocaleDateString('id-ID', {
+          d.toLocaleDateString(loc.intlLocale, {
             weekday: 'long',
             day: 'numeric',
             month: 'short',
@@ -574,7 +588,7 @@
             timeZone: 'Asia/Jakarta',
           });
         const shortFmt = (d) =>
-          d.toLocaleDateString('id-ID', {
+          d.toLocaleDateString(loc.intlLocale, {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
@@ -587,38 +601,43 @@
           return sShort === eShort ? fullFmt(s) : sShort + ' - ' + eShort;
         }
         if (s) return fullFmt(s);
-        return 'Sampai ' + fullFmt(e);
+        return loc.untilPrefix + fullFmt(e) + loc.untilSuffix;
       },
 
       previewTime() {
+        const loc = this.previewLocale();
         const hasStartClock = Boolean((this.formData.startClock || '').trim());
         const hasEndClock = Boolean((this.formData.endClock || '').trim());
         if (hasStartClock && hasEndClock) {
           return this.formData.startClock + ' - ' + this.formData.endClock + ' WIB';
         }
         if (hasStartClock) {
-          return 'Mulai ' + this.formData.startClock + ' WIB';
+          return loc.startsPrefix + this.formData.startClock + ' WIB' + loc.startsSuffix;
         }
         if (hasEndClock) {
-          return 'Estimasi selesai ' + this.formData.endClock + ' WIB';
+          return loc.estEndPrefix + this.formData.endClock + ' WIB' + loc.estEndSuffix;
         }
-        return 'Jam belum ditentukan';
+        return loc.timeUnset;
       },
 
       previewCountdown() {
         const s = this.parseWibDateTime(this.formData.startDate, this.formData.startClock);
         if (!s) return '';
-        const diff = s.getTime() - Date.now();
+        const diff = s.getTime() - this.nowTick;
         if (diff <= 0) return '';
+        const loc = this.previewLocale();
         const totalMin = Math.max(1, Math.ceil(diff / 60000));
         const days = Math.floor(totalMin / 1440);
         const hours = Math.floor((totalMin % 1440) / 60);
         const mins = totalMin % 60;
         const parts = [];
-        if (days > 0) parts.push(days + ' hari');
-        if (hours > 0) parts.push(hours + ' jam');
-        if (mins > 0 || parts.length === 0) parts.push(mins + ' menit');
-        return 'Dimulai dalam ' + parts.join(' ');
+        const units = loc.units || {};
+        if (days > 0) parts.push((days === 1 ? units.day : units.days).replace('{count}', String(days)));
+        if (hours > 0) parts.push((hours === 1 ? units.hour : units.hours).replace('{count}', String(hours)));
+        if (mins > 0 || parts.length === 0) {
+          parts.push((mins === 1 ? units.minute : units.minutes).replace('{count}', String(mins)));
+        }
+        return (loc.startsIn || 'Starts in {duration}').replace('{duration}', parts.join(' '));
       },
     };
   }
