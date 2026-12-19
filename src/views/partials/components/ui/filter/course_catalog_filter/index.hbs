@@ -27,6 +27,14 @@
       showPayment: {{#if (eq showPayment false)}}false{{else}}true{{/if}},
       limit: 12,
       initialLimit: 12,
+      _imgObserver: null,
+      _imgQueue: [],
+      _imgInFlight: 0,
+      _imgMaxConcurrent: 3,
+      _imgDispatchDelayMs: 120,
+      _imgLastDispatchAt: 0,
+      _imgQueueTimer: null,
+      _imgRetryDelays: [800, 1800, 3500],
       courseTypes: [
         {{#if courseTypes}}
           {{#each courseTypes}}
@@ -57,14 +65,184 @@
         ['search', 'selectedCategory', 'selectedCourseType', 'selectedPayment'].forEach(function(prop) {
           self.$watch(prop, function() {
             self.limit = self.initialLimit;
+            self.scheduleObserveImages();
           });
         });
+
+        this.setupImageObserver();
+        this.scheduleObserveImages();
+      },
+      destroy() {
+        if (this._imgObserver) {
+          this._imgObserver.disconnect();
+          this._imgObserver = null;
+        }
+        if (this._imgQueueTimer) {
+          clearTimeout(this._imgQueueTimer);
+          this._imgQueueTimer = null;
+        }
+      },
+      setupImageObserver() {
+        var self = this;
+        if (this._imgObserver) {
+          this._imgObserver.disconnect();
+          this._imgObserver = null;
+        }
+        if (typeof IntersectionObserver !== 'undefined') {
+          this._imgObserver = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+              if (!entry.isIntersecting) return;
+              var img = entry.target;
+              if (self._imgObserver) self._imgObserver.unobserve(img);
+              self.enqueueImage(img);
+            });
+          }, {
+            rootMargin: '250px 0px',
+            threshold: 0.01
+          });
+        }
+      },
+      scheduleObserveImages() {
+        var self = this;
+        this.$nextTick(function() {
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function() {
+              self.observeVisibleImages();
+            });
+          } else {
+            self.observeVisibleImages();
+          }
+        });
+      },
+      observeVisibleImages() {
+        var self = this;
+        if (!this.$el) return;
+        if (!this._imgObserver && typeof IntersectionObserver !== 'undefined') {
+          this.setupImageObserver();
+        }
+        var imgs = this.$el.querySelectorAll('img[data-catalog-img]');
+        imgs.forEach(function(img) {
+          var state = img.dataset.imgState;
+          if (state === 'queued' || state === 'loading' || state === 'retrying' || state === 'done') {
+            return;
+          }
+          if (img.offsetParent === null) {
+            return;
+          }
+          if (self._imgObserver) {
+            self._imgObserver.unobserve(img);
+            self._imgObserver.observe(img);
+          } else {
+            self.enqueueImage(img);
+          }
+        });
+      },
+      enqueueImage(img) {
+        if (!img || img.dataset.imgState === 'queued' || img.dataset.imgState === 'loading' || img.dataset.imgState === 'done') {
+          return;
+        }
+        img.dataset.imgState = 'queued';
+        this._imgQueue.push(img);
+        this.processImageQueue();
+      },
+      processImageQueue() {
+        var self = this;
+        while (this._imgInFlight < this._imgMaxConcurrent && this._imgQueue.length > 0) {
+          var now = Date.now();
+          var wait = this._imgDispatchDelayMs - (now - this._imgLastDispatchAt);
+          if (wait > 0) {
+            if (!this._imgQueueTimer) {
+              this._imgQueueTimer = setTimeout(function() {
+                self._imgQueueTimer = null;
+                self.processImageQueue();
+              }, wait);
+            }
+            return;
+          }
+          var img = this._imgQueue.shift();
+          if (!img || img.dataset.imgState === 'done') continue;
+          if (img.offsetParent === null) {
+            img.dataset.imgState = '';
+            continue;
+          }
+          this._imgLastDispatchAt = Date.now();
+          this.loadSingleImage(img);
+        }
+      },
+      loadSingleImage(img) {
+        var self = this;
+        var baseSrc = img.dataset.src;
+        var fallbackSrc = img.dataset.fallback || '/public/image/specialProgram/bgJapan.png';
+        var attempt = Number(img.dataset.imgAttempt || '0');
+
+        if (!baseSrc) {
+          img.dataset.imgState = 'done';
+          img.onerror = null;
+          img.onload = function() { img.classList.remove('opacity-0'); };
+          img.src = fallbackSrc;
+          if (img.complete) img.classList.remove('opacity-0');
+          return;
+        }
+
+        img.dataset.imgState = 'loading';
+        this._imgInFlight += 1;
+
+        var settled = false;
+        var finish = function(succeeded) {
+          if (settled) return;
+          settled = true;
+          img.onload = null;
+          img.onerror = null;
+          self._imgInFlight = Math.max(0, self._imgInFlight - 1);
+
+          if (succeeded) {
+            img.dataset.imgState = 'done';
+            img.classList.remove('opacity-0');
+          } else if (attempt < self._imgRetryDelays.length) {
+            var nextAttempt = attempt + 1;
+            img.dataset.imgAttempt = String(nextAttempt);
+            img.dataset.imgState = 'retrying';
+            var delay = self._imgRetryDelays[attempt] + Math.floor(Math.random() * 400);
+            setTimeout(function() {
+              if (img.dataset.imgState !== 'retrying') return;
+              if (img.offsetParent === null) {
+                img.dataset.imgState = '';
+                return;
+              }
+              self.enqueueImage(img);
+            }, delay);
+          } else {
+            img.dataset.imgState = 'done';
+            img.onload = function() { img.classList.remove('opacity-0'); };
+            img.onerror = null;
+            img.src = fallbackSrc;
+            if (img.complete) img.classList.remove('opacity-0');
+          }
+
+          self.processImageQueue();
+        };
+
+        var targetSrc = baseSrc;
+        if (attempt > 0) {
+          var sep = baseSrc.indexOf('?') === -1 ? '?' : '&';
+          targetSrc = baseSrc + sep + '_r=' + attempt;
+        }
+
+        img.onload = function() { finish(true); };
+        img.onerror = function() { finish(false); };
+        img.src = targetSrc;
+
+        if (img.complete && img.naturalWidth > 0) {
+          finish(true);
+        }
       },
       loadMore() {
         this.limit = this.items.length;
+        this.scheduleObserveImages();
       },
       showLess() {
         this.limit = this.initialLimit;
+        this.scheduleObserveImages();
         if (this.$el && this.$el.scrollIntoView) {
           this.$el.scrollIntoView({ behavior: 'smooth' });
         }
@@ -93,6 +271,7 @@
         this.selectedPayment = '';
         this.activeDropdown = null;
         this.limit = this.initialLimit;
+        this.scheduleObserveImages();
       },
       getCategoryLabel() {
         if (this.selectedCategory === 'hacker') return "Hacker";
