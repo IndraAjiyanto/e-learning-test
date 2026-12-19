@@ -30,12 +30,14 @@
           {{#each courses}}
             <div
               x-show="visibleIds.includes('{{this.id}}')"
+              x-cloak
               x-transition.opacity.duration.200ms
               class="w-full flex"
             >
               {{> components/ui/card/program_showcase/index
                   id=this.id
                   image=this.image
+                  deferImage=true
                   icon=(default this.icon "fa-solid fa-graduation-cap")
                   title=this.name
                   checkPaid=this.checkPaid
