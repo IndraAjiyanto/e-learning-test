@@ -229,11 +229,44 @@ document.addEventListener("DOMContentLoaded", function(){
 </script>
 
 <script>
+    const INITIAL_VOICE_ANSWERS = {{{jsonSafe (default savedVoiceAnswers (obj))}}} || {};
+    const QUIZ_QUESTIONS_META = [{{#each pertanyaan}}{{#unless @first}},{{/unless}}{ id: "{{id}}", isVoiceNote: {{#if isVoiceNote}}true{{else}}false{{/if}} }{{/each}}];
+
     function quiz() {
         return {
             currentQuestion: 0,
             answeredQuestions: [],
-            
+            voiceAnswers: { ...INITIAL_VOICE_ANSWERS },
+            voiceErrors: {},
+            voiceFallbackMode: {},
+            fallbackDrafts: {},
+            pendingAudioBlobs: {},
+            recordingQuestionId: null,
+            savingVoiceQuestionId: null,
+            recordingSeconds: 0,
+            interimTranscript: '',
+            finalTranscript: '',
+            speechSupported: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+            speechErrorActive: false,
+            _mediaRecorder: null,
+            _audioStream: null,
+            _recordingChunks: [],
+            _recognition: null,
+            _recordingTimerId: null,
+            _autoStopTimerId: null,
+            _noSpeechTimerId: null,
+            _hasSpoken: false,
+            _isStoppingVoice: false,
+            _discardRecording: false,
+            _speechErrorCode: '',
+            _recordingMimeType: 'audio/webm',
+
+            get recordingTimerFormatted() {
+                const mins = String(Math.floor(this.recordingSeconds / 60)).padStart(2, '0');
+                const secs = String(this.recordingSeconds % 60).padStart(2, '0');
+                return `${mins}:${secs}`;
+            },
+
             init() {
                 this.$el.addEventListener('change', (e) => {
                     if (e.target.type === 'radio') {
@@ -244,6 +277,9 @@ document.addEventListener("DOMContentLoaded", function(){
                     this.updateAnsweredStatus();
                 });
                 this.$watch('currentQuestion', () => {
+                    if (this.recordingQuestionId) {
+                        this.cancelVoiceRecording();
+                    }
                     this.$el.querySelectorAll('audio').forEach((audio) => {
                         audio.pause();
                         audio.currentTime = 0;
@@ -251,31 +287,394 @@ document.addEventListener("DOMContentLoaded", function(){
                 });
                 this.updateAnsweredStatus();
             },
-            
+
             updateAnsweredStatus() {
-                const questionIds = [{{#each pertanyaan}}{{#unless @first}},{{/unless}}"{{id}}"{{/each}}];
-                this.answeredQuestions = questionIds.map((qId, index) => {
-                    const input = this.$el.querySelector(`input[name="q-${qId}"]:checked`);
+                this.answeredQuestions = QUIZ_QUESTIONS_META.map((q) => {
+                    if (q.isVoiceNote) {
+                        const saved = this.voiceAnswers[q.id];
+                        return Boolean(saved && saved.transcriptText && saved.voiceAudioUrl);
+                    }
+                    const input = this.$el.querySelector(`input[name="q-${q.id}"]:checked`);
                     return input !== null;
                 });
             },
-            
+
+            getVoiceAttemptCount(questionId) {
+                return Number(this.voiceAnswers[questionId]?.attemptCount ?? 0);
+            },
+
+            getRemainingVoiceAttempts(questionId) {
+                const max = Number(this.voiceAnswers[questionId]?.maxAttempts ?? 3);
+                return Math.max(0, max - this.getVoiceAttemptCount(questionId));
+            },
+
+            isVoiceLimitReached(questionId) {
+                return this.getRemainingVoiceAttempts(questionId) <= 0;
+            },
+
+            getRecordButtonLabel(questionId) {
+                const used = this.getVoiceAttemptCount(questionId);
+                const max = Number(this.voiceAnswers[questionId]?.maxAttempts ?? 3);
+                if (used === 0) return 'Mulai Rekam Voice Note';
+                const remaining = Math.max(0, max - used);
+                if (remaining <= 0) return 'Batas Percobaan Habis (3/3)';
+                return `Rekam Ulang (Sisa ${remaining}x)`;
+            },
+
+            async startVoiceRecording(questionId, lang) {
+                if (this.recordingQuestionId || this.savingVoiceQuestionId) return;
+                if (this.isVoiceLimitReached(questionId)) {
+                    this.voiceErrors[questionId] = 'Batas maksimal 3 kali percobaan voice note untuk soal ini telah tercapai.';
+                    return;
+                }
+                this.voiceErrors[questionId] = '';
+
+                if (!window.isSecureContext) {
+                    this.voiceErrors[questionId] = 'Perekaman mikrofon memerlukan koneksi HTTPS atau localhost.';
+                    return;
+                }
+                if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                    this.voiceErrors[questionId] = 'Browser Anda tidak mendukung perekaman mikrofon.';
+                    return;
+                }
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    this._audioStream = stream;
+
+                    const formats = [
+                        'audio/webm;codecs=opus',
+                        'audio/webm',
+                        'audio/mp4',
+                        'audio/ogg',
+                    ];
+                    const mimeType = formats.find(
+                        (type) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type),
+                    );
+                    const recorder = mimeType
+                        ? new MediaRecorder(stream, { mimeType })
+                        : new MediaRecorder(stream);
+
+                    this._mediaRecorder = recorder;
+                    this._recordingMimeType = (recorder.mimeType || mimeType || 'audio/webm').split(';')[0].toLowerCase();
+                    this._recordingChunks = [];
+                    this._hasSpoken = false;
+                    this._isStoppingVoice = false;
+                    this._discardRecording = false;
+                    this._speechErrorCode = '';
+                    this.speechErrorActive = false;
+                    this.interimTranscript = '';
+                    this.finalTranscript = '';
+                    this.recordingSeconds = 0;
+                    this.recordingQuestionId = questionId;
+                    this.voiceFallbackMode[questionId] = false;
+
+                    recorder.ondataavailable = (event) => {
+                        if (event.data && event.data.size > 0) {
+                            this._recordingChunks.push(event.data);
+                        }
+                        const totalSize = this._recordingChunks.reduce((sum, c) => sum + c.size, 0);
+                        if (totalSize > 19 * 1024 * 1024) {
+                            this.stopVoiceRecording();
+                        }
+                    };
+
+                    recorder.onerror = () => {
+                        this.voiceErrors[questionId] = 'Terjadi kesalahan saat merekam audio. Silakan coba lagi.';
+                        this.cancelVoiceRecording();
+                    };
+
+                    recorder.onstop = () => {
+                        this._handleRecordingStop(questionId);
+                    };
+
+                    recorder.start(500);
+                    this._recordingTimerId = setInterval(() => {
+                        this.recordingSeconds += 1;
+                        if (this.recordingSeconds >= 120) {
+                            this.stopVoiceRecording();
+                        }
+                    }, 1000);
+
+                    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    if (SpeechRecognitionCtor) {
+                        const recognition = new SpeechRecognitionCtor();
+                        recognition.lang = lang || 'id-ID';
+                        recognition.continuous = true;
+                        recognition.interimResults = true;
+
+                        const scheduleAutoStop = (delayMs) => {
+                            if (this._autoStopTimerId) {
+                                clearTimeout(this._autoStopTimerId);
+                            }
+                            this._autoStopTimerId = setTimeout(() => {
+                                if (this.recordingQuestionId === questionId && !this._isStoppingVoice && !this._discardRecording) {
+                                    this.stopVoiceRecording();
+                                }
+                            }, delayMs);
+                        };
+
+                        this._noSpeechTimerId = setTimeout(() => {
+                            if (this.recordingQuestionId === questionId && !this._hasSpoken && !this._isStoppingVoice) {
+                                this.voiceErrors[questionId] = 'Tidak ada suara yang terdeteksi. Silakan klik rekam dan ucapkan jawaban Anda.';
+                                this.cancelVoiceRecording();
+                            }
+                        }, 15000);
+
+                        recognition.onresult = (event) => {
+                            let interim = '';
+                            let hasNewFinal = false;
+                            for (let i = event.resultIndex; i < event.results.length; i++) {
+                                const result = event.results[i];
+                                const transcript = result[0]?.transcript || '';
+                                if (result.isFinal) {
+                                    this.finalTranscript = (this.finalTranscript + ' ' + transcript).trim();
+                                    hasNewFinal = true;
+                                } else {
+                                    interim += transcript;
+                                }
+                            }
+                            this.interimTranscript = interim.trim();
+
+                            const combined = (this.finalTranscript + ' ' + this.interimTranscript).trim();
+                            if (combined.length > 0) {
+                                this._hasSpoken = true;
+                                if (this._noSpeechTimerId) {
+                                    clearTimeout(this._noSpeechTimerId);
+                                    this._noSpeechTimerId = null;
+                                }
+                                scheduleAutoStop(hasNewFinal && !this.interimTranscript ? 1200 : 1800);
+                            }
+                        };
+
+                        recognition.onspeechend = () => {
+                            if (this._hasSpoken && !this._isStoppingVoice && !this._discardRecording) {
+                                scheduleAutoStop(1000);
+                            }
+                        };
+
+                        recognition.onerror = (event) => {
+                            if (event.error && event.error !== 'no-speech' && event.error !== 'aborted') {
+                                this._speechErrorCode = event.error;
+                                this.speechErrorActive = true;
+                            }
+                        };
+
+                        recognition.onend = () => {
+                            if (this.recordingQuestionId === questionId && this._mediaRecorder?.state === 'recording' && !this._discardRecording) {
+                                if (this._hasSpoken && !this._isStoppingVoice) {
+                                    this.stopVoiceRecording();
+                                } else if (!this._speechErrorCode) {
+                                    try {
+                                        recognition.start();
+                                    } catch (e) {}
+                                }
+                            }
+                        };
+
+                        this._recognition = recognition;
+                        try {
+                            recognition.start();
+                        } catch (e) {
+                            this._speechErrorCode = 'start-failed';
+                            this.speechErrorActive = true;
+                        }
+                    }
+                } catch (err) {
+                    this._cleanupMediaTracks();
+                    this.recordingQuestionId = null;
+                    this.voiceErrors[questionId] = err?.name === 'NotAllowedError'
+                        ? 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser lalu coba lagi.'
+                        : 'Gagal mengakses mikrofon. Pastikan perangkat mikrofon tersedia.';
+                }
+            },
+
+            stopVoiceRecording() {
+                if (!this.recordingQuestionId || this._isStoppingVoice) return;
+                this._isStoppingVoice = true;
+                this._discardRecording = false;
+                this._stopTimersAndRecognition();
+                if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') {
+                    this._mediaRecorder.stop();
+                }
+            },
+
+            cancelVoiceRecording() {
+                this._isStoppingVoice = true;
+                this._discardRecording = true;
+                this._stopTimersAndRecognition();
+                if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') {
+                    this._mediaRecorder.stop();
+                } else {
+                    this._cleanupMediaTracks();
+                    this.recordingQuestionId = null;
+                    this.interimTranscript = '';
+                    this.finalTranscript = '';
+                    this._isStoppingVoice = false;
+                }
+            },
+
+            _stopTimersAndRecognition() {
+                if (this._autoStopTimerId) {
+                    clearTimeout(this._autoStopTimerId);
+                    this._autoStopTimerId = null;
+                }
+                if (this._noSpeechTimerId) {
+                    clearTimeout(this._noSpeechTimerId);
+                    this._noSpeechTimerId = null;
+                }
+                if (this._recordingTimerId) {
+                    clearInterval(this._recordingTimerId);
+                    this._recordingTimerId = null;
+                }
+                if (this._recognition) {
+                    try {
+                        this._recognition.onend = null;
+                        this._recognition.stop();
+                    } catch (e) {}
+                }
+            },
+
+            _cleanupMediaTracks() {
+                if (this._audioStream) {
+                    this._audioStream.getTracks().forEach((t) => t.stop());
+                    this._audioStream = null;
+                }
+                this._mediaRecorder = null;
+                this._recognition = null;
+            },
+
+            async _handleRecordingStop(questionId) {
+                const chunks = this._recordingChunks;
+                const mimeType = this._recordingMimeType || chunks[0]?.type || 'audio/webm';
+                const wasDiscarded = this._discardRecording;
+                const speechErr = this._speechErrorCode;
+
+                // Tunggu sebentar agar event result terakhir dari SpeechRecognition sempat masuk
+                await new Promise((resolve) => setTimeout(resolve, 350));
+
+                const transcript = (this.finalTranscript + ' ' + this.interimTranscript).trim();
+                this._cleanupMediaTracks();
+                this._recordingChunks = [];
+                this.recordingQuestionId = null;
+                this.interimTranscript = '';
+                this.finalTranscript = '';
+                this._isStoppingVoice = false;
+                this._hasSpoken = false;
+
+                if (wasDiscarded) return;
+
+                const blob = new Blob(chunks, { type: mimeType });
+                if (!blob.size) {
+                    this.voiceErrors[questionId] = 'Rekaman audio kosong. Silakan coba rekam ulang.';
+                    return;
+                }
+
+                const ext = mimeType.includes('mp4')
+                    ? 'm4a'
+                    : mimeType.includes('ogg')
+                        ? 'ogg'
+                        : mimeType.includes('aac')
+                            ? 'aac'
+                            : 'webm';
+                const audioFile = new File([blob], `voice-note.${ext}`, { type: mimeType });
+
+                if (!this.speechSupported || speechErr === 'network' || speechErr === 'service-not-allowed' || speechErr === 'start-failed') {
+                    this.pendingAudioBlobs[questionId] = audioFile;
+                    this.fallbackDrafts[questionId] = transcript || this.voiceAnswers[questionId]?.transcriptText || '';
+                    this.voiceFallbackMode[questionId] = true;
+                    return;
+                }
+
+                if (!transcript) {
+                    this.voiceErrors[questionId] = 'Tidak ada suara atau kata yang terdeteksi. Silakan rekam ulang dengan jelas.';
+                    return;
+                }
+
+                await this._uploadVoiceAnswer(questionId, audioFile, transcript);
+            },
+
+            async saveFallbackVoiceAnswer(questionId) {
+                const file = this.pendingAudioBlobs[questionId];
+                const transcript = (this.fallbackDrafts[questionId] || '').trim();
+                if (!file) {
+                    this.voiceErrors[questionId] = 'Rekaman audio tidak ditemukan. Silakan rekam ulang.';
+                    return;
+                }
+                if (!transcript) {
+                    this.voiceErrors[questionId] = 'Mohon isi teks sesuai ucapan pada voice note Anda.';
+                    return;
+                }
+                await this._uploadVoiceAnswer(questionId, file, transcript);
+                if (!this.voiceErrors[questionId]) {
+                    this.voiceFallbackMode[questionId] = false;
+                    delete this.pendingAudioBlobs[questionId];
+                }
+            },
+
+            async _uploadVoiceAnswer(questionId, file, transcriptText) {
+                this.savingVoiceQuestionId = questionId;
+                this.voiceErrors[questionId] = '';
+
+                try {
+                    const formData = new FormData();
+                    formData.append('questionsId', questionId);
+                    formData.append('transcriptText', transcriptText);
+                    formData.append('audio', file);
+
+                    const response = await fetch('/answer-users/voice-answer', {
+                        method: 'POST',
+                        body: formData,
+                    });
+
+                    if (response.status === 401 || response.redirected) {
+                        showSessionExpiredNotification();
+                        this.voiceErrors[questionId] = 'Sesi login telah habis. Silakan login ulang di tab baru lalu coba lagi.';
+                        return;
+                    }
+
+                    const data = await response.json();
+                    if (!response.ok || !data.success) {
+                        throw new Error(data.message || 'Gagal menyimpan voice note.');
+                    }
+
+                    this.voiceAnswers = {
+                        ...this.voiceAnswers,
+                        [questionId]: {
+                            voiceAudioUrl: data.voiceAudioUrl,
+                            transcriptText: data.transcriptText,
+                            similarityScore: data.similarityScore ?? null,
+                            similarityThreshold: data.similarityThreshold ?? 75,
+                            isCorrect: data.isCorrect ?? null,
+                            attemptCount: data.attemptCount ?? (this.getVoiceAttemptCount(questionId) + 1),
+                            maxAttempts: data.maxAttempts ?? 3,
+                        },
+                    };
+                    hideSessionExpiredNotification();
+                    this.updateAnsweredStatus();
+                } catch (err) {
+                    this.voiceErrors[questionId] = err?.message || 'Gagal mengunggah voice note ke server.';
+                } finally {
+                    this.savingVoiceQuestionId = null;
+                }
+            },
+
             get answeredCount() {
                 return this.answeredQuestions.filter(answered => answered).length;
             },
-            
+
             nextQuestion() {
                 if (this.currentQuestion < {{pertanyaan.length}} - 1) {
                     this.currentQuestion++;
                 }
             },
-            
+
             prevQuestion() {
                 if (this.currentQuestion > 0) {
                     this.currentQuestion--;
                 }
             },
-            
+
             isAnswered(index) {
                 return this.answeredQuestions[index] || false;
             }

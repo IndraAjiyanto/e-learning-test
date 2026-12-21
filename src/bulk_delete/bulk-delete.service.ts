@@ -48,6 +48,7 @@ import { Voucher } from '../entities/voucher.entity';
 import { Session } from '../entities/session.entity';
 import { Question } from '../entities/question.entity';
 import { Answer } from '../entities/answer.entity';
+import { UserAnswer } from '../entities/user_answer.entity';
 import { Material } from '../entities/materials.entity';
 import { Assignment } from '../entities/assignment.entity';
 import { Attendance } from '../entities/attendance.entity';
@@ -402,6 +403,15 @@ export class BulkDeleteService {
         });
         if (answers.length > 0) {
           await answerRepo.remove(answers);
+        }
+        const userAnswerRepo = manager.getRepository(UserAnswer);
+        const userAnswers = await userAnswerRepo.find({
+          where: { question: { id: In(ids) } },
+          select: ['id', 'voiceAudioUrl'],
+        });
+        if (userAnswers.length > 0) {
+          filesToClean.push(...userAnswers.map((ua) => ua.voiceAudioUrl));
+          await userAnswerRepo.remove(userAnswers);
         }
         filesToClean.push(
           ...answers.flatMap((answer) => [answer.image, answer.audio]),

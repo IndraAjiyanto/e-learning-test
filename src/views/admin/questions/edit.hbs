@@ -6,30 +6,40 @@
 --}}
 {{> components/ui/admin/form/question-media-script}}
 
-<div class='min-h-screen bg-[#F3F3F3] px-4 py-8 sm:px-[34px] sm:py-[42px]'>
-  <div class='max-w-[1052px] mx-auto flex flex-col gap-[28px] items-start'
-    x-data='{
+<script>
+  function editQuestionData() {
+    const isSyllabus = {{#if isSyllabus}}true{{else}}false{{/if}};
+    const isAttempted = {{#if isAttempted}}true{{else}}false{{/if}};
+    const answersList = {{{jsonSafe (default question.answers (array))}}} || [];
+    const correctIndex = answersList.findIndex((a) => Boolean(a && a.isCorrect));
+
+    return {
       ...adminFormGate(),
       ...quizQuestionMediaMixin(),
       loading: false,
-      isSyllabus: {{#if isSyllabus}}true{{else}}false{{/if}},
-      questionOldPhoto: {{#if question.image}}"{{question.image}}"{{else}}null{{/if}},
-      questionOldAudio: {{#if question.audio}}"{{question.audio}}"{{else}}null{{/if}},
+      isSyllabus,
+      isAttempted,
+      questionType: {{#if (eq question.questionType 'voice_note')}}'voice_note'{{else}}'multiple_choice'{{/if}},
+      expectedAnswerText: {{{jsonSafe (default question.expectedAnswerText '')}}},
+      similarityThreshold: {{default question.similarityThreshold 75}},
+      voiceLanguage: {{{jsonSafe (default question.voiceLanguage 'id-ID')}}},
+      questionOldPhoto: {{{jsonSafe (default question.image null)}}},
+      questionOldAudio: {{{jsonSafe (default question.audio null)}}},
       removeQuestionImage: false,
       removeQuestionAudio: false,
-      questionText: {{#if question.questionText}}{{json question.questionText}}{{else if isSyllabus}}"What is the main purpose of User Research in the design process?"{{else}}""{{/if}},
-      optionA: {{#if question.answers.[0].answer}}{{json question.answers.[0].answer}}{{else if isSyllabus}}"Choosing the colors the designer likes most"{{else}}""{{/if}},
-      optionB: {{#if question.answers.[1].answer}}{{json question.answers.[1].answer}}{{else if isSyllabus}}"Understanding user needs, behaviors, and motivations"{{else}}""{{/if}},
-      optionC: {{#if question.answers.[2].answer}}{{json question.answers.[2].answer}}{{else if isSyllabus}}"Creating interface visuals using design software"{{else}}""{{/if}},
-      optionD: {{#if question.answers.[3].answer}}{{json question.answers.[3].answer}}{{else if isSyllabus}}"Determining the backend system technology architecture"{{else}}""{{/if}},
-      optionImageA: {{#if question.answers.[0].image}}{{json question.answers.[0].image}}{{else}}null{{/if}},
-      optionImageB: {{#if question.answers.[1].image}}{{json question.answers.[1].image}}{{else}}null{{/if}},
-      optionImageC: {{#if question.answers.[2].image}}{{json question.answers.[2].image}}{{else}}null{{/if}},
-      optionImageD: {{#if question.answers.[3].image}}{{json question.answers.[3].image}}{{else}}null{{/if}},
-      optionAudioA: {{#if question.answers.[0].audio}}{{json question.answers.[0].audio}}{{else}}null{{/if}},
-      optionAudioB: {{#if question.answers.[1].audio}}{{json question.answers.[1].audio}}{{else}}null{{/if}},
-      optionAudioC: {{#if question.answers.[2].audio}}{{json question.answers.[2].audio}}{{else}}null{{/if}},
-      optionAudioD: {{#if question.answers.[3].audio}}{{json question.answers.[3].audio}}{{else}}null{{/if}},
+      questionText: {{{jsonSafe (default question.questionText (ternary isSyllabus 'What is the main purpose of User Research in the design process?' ''))}}},
+      optionA: answersList[0]?.answer ?? (isSyllabus ? 'Choosing the colors the designer likes most' : ''),
+      optionB: answersList[1]?.answer ?? (isSyllabus ? 'Understanding user needs, behaviors, and motivations' : ''),
+      optionC: answersList[2]?.answer ?? (isSyllabus ? 'Creating interface visuals using design software' : ''),
+      optionD: answersList[3]?.answer ?? (isSyllabus ? 'Determining the backend system technology architecture' : ''),
+      optionImageA: answersList[0]?.image ?? null,
+      optionImageB: answersList[1]?.image ?? null,
+      optionImageC: answersList[2]?.image ?? null,
+      optionImageD: answersList[3]?.image ?? null,
+      optionAudioA: answersList[0]?.audio ?? null,
+      optionAudioB: answersList[1]?.audio ?? null,
+      optionAudioC: answersList[2]?.audio ?? null,
+      optionAudioD: answersList[3]?.audio ?? null,
       removeOptionImageA: false,
       removeOptionImageB: false,
       removeOptionImageC: false,
@@ -38,21 +48,42 @@
       removeOptionAudioB: false,
       removeOptionAudioC: false,
       removeOptionAudioD: false,
-      selectedAnswer: {{#if isSyllabus}}1{{else}}{{#each question.answers}}{{#if this.isCorrect}}{{@index}}{{/if}}{{/each}}{{/if}},
+      selectedAnswer: isSyllabus ? 1 : (correctIndex >= 0 ? correctIndex : null),
 
       init() {
-        if (this.selectedAnswer === undefined || this.selectedAnswer === "") {
-          this.selectedAnswer = 1;
+        if (this.questionType === 'multiple_choice' && (this.selectedAnswer === null || this.selectedAnswer === undefined || this.selectedAnswer === '')) {
+          this.selectedAnswer = 0;
         }
         this.initMediaModes();
+        if (typeof this.initGate === 'function') {
+          this.initGate();
+        }
+      },
+      setQuestionType(type) {
+        if (this.isAttempted) return;
+        this.questionType = type;
+        this.$nextTick(() => {
+          if (typeof this.recomputeFormValid === 'function') {
+            this.recomputeFormValid();
+          }
+        });
       },
       canSubmit() {
+        if (String(this.questionText).trim() === '') return false;
+        if (this.questionType === 'voice_note') {
+          const threshold = Number(this.similarityThreshold);
+          return (
+            String(this.expectedAnswerText).trim() !== '' &&
+            Number.isFinite(threshold) &&
+            threshold >= 1 &&
+            threshold <= 100
+          );
+        }
         return (
-          String(this.questionText).trim() !== "" &&
-          (String(this.optionA).trim() !== "" || this.hasOptionMedia("A")) &&
-          (String(this.optionB).trim() !== "" || this.hasOptionMedia("B")) &&
-          (String(this.optionC).trim() !== "" || this.hasOptionMedia("C")) &&
-          (String(this.optionD).trim() !== "" || this.hasOptionMedia("D")) &&
+          (String(this.optionA).trim() !== '' || this.hasOptionMedia('A')) &&
+          (String(this.optionB).trim() !== '' || this.hasOptionMedia('B')) &&
+          (String(this.optionC).trim() !== '' || this.hasOptionMedia('C')) &&
+          (String(this.optionD).trim() !== '' || this.hasOptionMedia('D')) &&
           this.selectedAnswer !== null &&
           this.selectedAnswer !== undefined
         );
@@ -61,9 +92,9 @@
         if (window.history.length > 1) {
           window.history.back();
         } else if (this.isSyllabus) {
-          window.location.href = "{{#if question.quiz.id}}/syllabus/quiz/detail/{{question.quiz.id}}{{else if courseId}}/program/detail/program/admin/{{courseId}}{{else}}/program{{/if}}";
+          window.location.href = {{{jsonSafe (ternary question.quiz.id (concat '/syllabus/quiz/detail/' question.quiz.id) (ternary courseId (concat '/program/detail/program/admin/' courseId) '/program'))}}};
         } else {
-          window.location.href = "{{#if question.quiz.id}}/quiz/{{question.quiz.id}}{{else}}/program{{/if}}";
+          window.location.href = {{{jsonSafe (ternary question.quiz.id (concat '/quiz/' question.quiz.id) '/program')}}};
         }
       },
       handleSubmit(e) {
@@ -73,7 +104,13 @@
         }
         this.loading = true;
       }
-    }'>
+    };
+  }
+</script>
+
+<div class='min-h-screen bg-[#F3F3F3] px-4 py-8 sm:px-[34px] sm:py-[42px]'>
+  <div class='max-w-[1052px] mx-auto flex flex-col gap-[28px] items-start'
+    x-data='editQuestionData()'>
 
     {{!-- Title: Heading + Sub heading --}}
     {{> components/ui/admin/text/page-header
@@ -94,6 +131,77 @@
 
       {{!-- Form Logbook: Card Container --}}
       {{#> components/ui/admin/form/form-card noNumber=true}}
+
+        <input type='hidden' name='questionType' :value='questionType' />
+        <div class='box-border w-full flex flex-col gap-[10px] items-start'>
+          <div class='w-full flex flex-wrap items-center justify-between gap-2'>
+            <div>
+              <label class='font-inter font-semibold text-[14px] leading-[20px] text-[#003060]'>
+                Question Answer Type*
+              </label>
+              <p class='font-inter text-xs text-[#737373]'>
+                Choose whether participants select an option or answer with a recorded voice note.
+              </p>
+            </div>
+            {{#if isAttempted}}
+            <span class='inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 font-inter text-[11px] font-semibold text-[#92400E]'>
+              <i class='fa-solid fa-lock text-[10px]'></i>
+              Type locked (quiz already attempted)
+            </span>
+            {{/if}}
+          </div>
+          <div class='grid grid-cols-1 sm:grid-cols-2 gap-3 w-full'>
+            <button
+              type='button'
+              @click='setQuestionType("multiple_choice")'
+              :disabled='isAttempted'
+              :class="[questionType === 'multiple_choice' ? 'border-[#003060] bg-[#F0F7FF] ring-2 ring-[#003060]/15' : 'border-[#D4D4D4] bg-white hover:border-[#94A3B8] hover:bg-[#FAFAFA]', isAttempted ? 'cursor-not-allowed opacity-75' : 'cursor-pointer']"
+              class='relative flex w-full items-start gap-3.5 rounded-[12px] border p-4 text-left transition-all'>
+              <span
+                :class="questionType === 'multiple_choice' ? 'bg-[#003060] text-white' : 'bg-[#E4F1F7] text-[#003060]'"
+                class='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors'>
+                <i class='fa-solid fa-list-check text-base'></i>
+              </span>
+              <div class='min-w-0 flex-1 pr-6'>
+                <p class='font-inter text-[15px] font-bold leading-snug text-[#003060]'>Multiple Choice</p>
+                <p class='mt-0.5 font-inter text-xs leading-relaxed text-[#737373]'>
+                  Participants choose 1 correct answer from options A, B, C, or D.
+                </p>
+              </div>
+              <span
+                x-show="questionType === 'multiple_choice'"
+                x-cloak
+                class='absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#003060] text-white'>
+                <i class='fa-solid fa-check text-[10px]'></i>
+              </span>
+            </button>
+
+            <button
+              type='button'
+              @click='setQuestionType("voice_note")'
+              :disabled='isAttempted'
+              :class="[questionType === 'voice_note' ? 'border-[#003060] bg-[#F0F7FF] ring-2 ring-[#003060]/15' : 'border-[#D4D4D4] bg-white hover:border-[#94A3B8] hover:bg-[#FAFAFA]', isAttempted ? 'cursor-not-allowed opacity-75' : 'cursor-pointer']"
+              class='relative flex w-full items-start gap-3.5 rounded-[12px] border p-4 text-left transition-all'>
+              <span
+                :class="questionType === 'voice_note' ? 'bg-[#003060] text-white' : 'bg-[#E4F1F7] text-[#003060]'"
+                class='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors'>
+                <i class='fa-solid fa-microphone-lines text-base'></i>
+              </span>
+              <div class='min-w-0 flex-1 pr-6'>
+                <p class='font-inter text-[15px] font-bold leading-snug text-[#003060]'>Voice Note (Text Similarity)</p>
+                <p class='mt-0.5 font-inter text-xs leading-relaxed text-[#737373]'>
+                  Participants answer by speaking; speech is matched against expected text.
+                </p>
+              </div>
+              <span
+                x-show="questionType === 'voice_note'"
+                x-cloak
+                class='absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#003060] text-white'>
+                <i class='fa-solid fa-check text-[10px]'></i>
+              </span>
+            </button>
+          </div>
+        </div>
 
         <input type='hidden' name='removeImage' :value='removeQuestionImage ? "true" : ""' />
         <input type='hidden' name='removeAudio' :value='removeQuestionAudio ? "true" : ""' />
@@ -338,8 +446,8 @@
           <p x-show="String(questionText).trim() === ''" x-cloak class="mt-1 text-xs text-[#dc2626] font-inter">Question is required.</p>
         </div>
 
-        {{!-- Answer Options --}}
-        <div class='box-border w-full flex flex-col gap-[14px] items-start'>
+        {{!-- Answer Options (Multiple Choice) --}}
+        <div x-show='questionType === "multiple_choice"' x-cloak class='box-border w-full flex flex-col gap-[14px] items-start'>
           {{> components/ui/admin/form/question-answer-option letter="A" lower="a" index="0" inputName="answer" isEdit=true}}
           {{> components/ui/admin/form/question-answer-option letter="B" lower="b" index="1" inputName="answer" isEdit=true}}
           {{> components/ui/admin/form/question-answer-option letter="C" lower="c" index="2" inputName="answer" isEdit=true}}
@@ -350,6 +458,68 @@
             *Select the circle next to the option to mark the correct answer.
           </p>
           <p x-show="selectedAnswer === null || selectedAnswer === undefined" x-cloak class="-mt-2 text-xs text-[#dc2626] font-inter">Please select the correct answer.</p>
+        </div>
+
+        {{!-- Voice Note Answer Config --}}
+        <div x-show='questionType === "voice_note"' x-cloak style='display: none;' class='box-border w-full flex flex-col gap-[16px] items-start rounded-[12px] border border-[#BFD3E5] bg-[#F8FAFC] p-4'>
+          <div class='w-full flex flex-col sm:flex-row gap-[12px]'>
+            <div class='flex-1 flex flex-col gap-[8px]'>
+              <label for='voiceLanguage' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+                Speech Recognition Language*
+              </label>
+              <select
+                id='voiceLanguage'
+                name='voiceLanguage'
+                x-model='voiceLanguage'
+                :disabled='questionType !== "voice_note"'
+                class='box-border w-full h-[44px] bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] font-inter text-[15px] text-[#171717] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]'>
+                <option value='id-ID'>Bahasa Indonesia (id-ID)</option>
+                <option value='en-US'>English (en-US)</option>
+                <option value='ja-JP'>日本語 / Japanese (ja-JP)</option>
+              </select>
+            </div>
+
+            <div class='sm:w-[240px] flex flex-col gap-[8px]'>
+              <label for='similarityThreshold' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+                Min. Similarity (%)*
+              </label>
+              <input
+                id='similarityThreshold'
+                name='similarityThreshold'
+                type='number'
+                min='1'
+                max='100'
+                x-model='similarityThreshold'
+                :required='questionType === "voice_note"'
+                :disabled='questionType !== "voice_note"'
+                placeholder='75'
+                class='box-border w-full h-[44px] bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] font-inter text-[15px] text-[#171717] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]' />
+              <p x-show="questionType === 'voice_note' && (!similarityThreshold || Number(similarityThreshold) < 1 || Number(similarityThreshold) > 100)" x-cloak class="text-xs text-[#dc2626] font-inter">
+                Threshold must be between 1 and 100.
+              </p>
+            </div>
+          </div>
+
+          <div class='w-full flex flex-col gap-[8px]'>
+            <label for='expectedAnswerText' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+              Expected Answer Text (Reference)*
+            </label>
+            <textarea
+              id='expectedAnswerText'
+              name='expectedAnswerText'
+              x-model='expectedAnswerText'
+              :required='questionType === "voice_note"'
+              :disabled='questionType !== "voice_note"'
+              rows='3'
+              placeholder='Enter the exact expected sentence or phrase to compare with the user voice note transcript...'
+              class='box-border w-full bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] py-[10px] font-inter text-[15px] leading-[22px] text-[#171717] placeholder-[#737373] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]'></textarea>
+            <p class='font-inter text-xs text-[#737373]'>
+              User voice notes will be transcribed to text and matched against this reference text (case-insensitive &amp; punctuation-normalized).
+            </p>
+            <p x-show="questionType === 'voice_note' && String(expectedAnswerText).trim() === ''" x-cloak class="text-xs text-[#dc2626] font-inter">
+              Expected answer text is required.
+            </p>
+          </div>
         </div>
 
       {{/components/ui/admin/form/form-card}}

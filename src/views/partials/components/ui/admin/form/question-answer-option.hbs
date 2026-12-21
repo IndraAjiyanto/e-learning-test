@@ -24,7 +24,7 @@
         </svg>
       </template>
     </button>
-    <input type='radio' name='answers' value='{{index}}' x-model='selectedAnswer' class='hidden' />
+    <input type='radio' name='answers' value='{{index}}' x-model='selectedAnswer' :disabled='questionType === "voice_note"' class='hidden' />
 
     <div class='min-w-0 flex-1 flex flex-col gap-3'>
       {{!-- Header Row --}}
@@ -51,7 +51,8 @@
           type='text'
           name='{{inputName}}'
           x-model='option{{letter}}'
-          :required='!hasOptionMedia("{{letter}}")'
+          :disabled='questionType === "voice_note"'
+          :required='questionType !== "voice_note" && !hasOptionMedia("{{letter}}")'
           placeholder='Enter option {{letter}}...'
           class='h-[24px] w-full border-none bg-transparent p-0 font-inter text-[15px] font-normal leading-[24px] text-[#171717] placeholder-[#737373] outline-none focus:outline-none focus:ring-0'
         />

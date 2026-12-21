@@ -12,6 +12,10 @@
       ...quizQuestionMediaMixin(),
       loading: false,
       isSyllabus: {{#if isSyllabus}}true{{else}}false{{/if}},
+      questionType: "multiple_choice",
+      expectedAnswerText: "",
+      similarityThreshold: 75,
+      voiceLanguage: "id-ID",
       questionText: "",
       optionA: "",
       optionB: "",
@@ -35,9 +39,27 @@
       removeOptionAudioD: false,
       selectedAnswer: null,
 
+      setQuestionType(type) {
+        this.questionType = type;
+        this.$nextTick(() => {
+          if (typeof this.recomputeFormValid === "function") {
+            this.recomputeFormValid();
+          }
+        });
+      },
+
       canSubmit() {
+        if (this.questionText.trim() === "") return false;
+        if (this.questionType === "voice_note") {
+          const threshold = Number(this.similarityThreshold);
+          return (
+            this.expectedAnswerText.trim() !== "" &&
+            Number.isFinite(threshold) &&
+            threshold >= 1 &&
+            threshold <= 100
+          );
+        }
         return (
-          this.questionText.trim() !== "" &&
           (this.optionA.trim() !== "" || this.hasOptionMedia("A")) &&
           (this.optionB.trim() !== "" || this.hasOptionMedia("B")) &&
           (this.optionC.trim() !== "" || this.hasOptionMedia("C")) &&
@@ -76,6 +98,68 @@
 
       {{!-- Inputs Card --}}
       {{#> components/ui/admin/form/form-card noNumber=true}}
+
+        {{!-- Question Answer Type Selector (2 large side-by-side cards) --}}
+        <input type='hidden' name='questionType' :value='questionType' />
+        <div class='box-border w-full flex flex-col gap-[10px] items-start'>
+          <div>
+            <label class='font-inter font-semibold text-[14px] leading-[20px] text-[#003060]'>
+              Question Answer Type*
+            </label>
+            <p class='font-inter text-xs text-[#737373]'>
+              Choose whether participants select an option or answer with a recorded voice note.
+            </p>
+          </div>
+          <div class='grid grid-cols-1 sm:grid-cols-2 gap-3 w-full'>
+            <button
+              type='button'
+              @click='setQuestionType("multiple_choice")'
+              :class="questionType === 'multiple_choice' ? 'border-[#003060] bg-[#F0F7FF] ring-2 ring-[#003060]/15' : 'border-[#D4D4D4] bg-white hover:border-[#94A3B8] hover:bg-[#FAFAFA]'"
+              class='relative flex w-full cursor-pointer items-start gap-3.5 rounded-[12px] border p-4 text-left transition-all'>
+              <span
+                :class="questionType === 'multiple_choice' ? 'bg-[#003060] text-white' : 'bg-[#E4F1F7] text-[#003060]'"
+                class='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors'>
+                <i class='fa-solid fa-list-check text-base'></i>
+              </span>
+              <div class='min-w-0 flex-1 pr-6'>
+                <p class='font-inter text-[15px] font-bold leading-snug text-[#003060]'>Multiple Choice</p>
+                <p class='mt-0.5 font-inter text-xs leading-relaxed text-[#737373]'>
+                  Participants choose 1 correct answer from options A, B, C, or D.
+                </p>
+              </div>
+              <span
+                x-show="questionType === 'multiple_choice'"
+                x-cloak
+                class='absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#003060] text-white'>
+                <i class='fa-solid fa-check text-[10px]'></i>
+              </span>
+            </button>
+
+            <button
+              type='button'
+              @click='setQuestionType("voice_note")'
+              :class="questionType === 'voice_note' ? 'border-[#003060] bg-[#F0F7FF] ring-2 ring-[#003060]/15' : 'border-[#D4D4D4] bg-white hover:border-[#94A3B8] hover:bg-[#FAFAFA]'"
+              class='relative flex w-full cursor-pointer items-start gap-3.5 rounded-[12px] border p-4 text-left transition-all'>
+              <span
+                :class="questionType === 'voice_note' ? 'bg-[#003060] text-white' : 'bg-[#E4F1F7] text-[#003060]'"
+                class='flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors'>
+                <i class='fa-solid fa-microphone-lines text-base'></i>
+              </span>
+              <div class='min-w-0 flex-1 pr-6'>
+                <p class='font-inter text-[15px] font-bold leading-snug text-[#003060]'>Voice Note (Text Similarity)</p>
+                <p class='mt-0.5 font-inter text-xs leading-relaxed text-[#737373]'>
+                  Participants answer by speaking; speech is matched against expected text.
+                </p>
+              </div>
+              <span
+                x-show="questionType === 'voice_note'"
+                x-cloak
+                class='absolute right-3.5 top-3.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#003060] text-white'>
+                <i class='fa-solid fa-check text-[10px]'></i>
+              </span>
+            </button>
+          </div>
+        </div>
 
         {{!-- Question Media Mode Selector (Only one: Image OR Voice Note OR None) --}}
         <div class='box-border w-full flex flex-col gap-[10px] items-start'>
@@ -317,8 +401,8 @@
           <p x-show="String(questionText).trim() === ''" x-cloak class="mt-1 text-xs text-[#dc2626] font-inter">Question is required.</p>
         </div>
 
-        {{!-- Options List --}}
-        <div class='box-border w-full flex flex-col gap-[14px] items-start'>
+        {{!-- Options List (Multiple Choice) --}}
+        <div x-show='questionType === "multiple_choice"' x-cloak class='box-border w-full flex flex-col gap-[14px] items-start'>
           {{> components/ui/admin/form/question-answer-option letter="A" lower="a" index="0" inputName="options" isEdit=false}}
           {{> components/ui/admin/form/question-answer-option letter="B" lower="b" index="1" inputName="options" isEdit=false}}
           {{> components/ui/admin/form/question-answer-option letter="C" lower="c" index="2" inputName="options" isEdit=false}}
@@ -329,6 +413,68 @@
             *Select the circle next to the option to mark the correct answer.
           </p>
           <p x-show="selectedAnswer === null || selectedAnswer === undefined" x-cloak class="-mt-2 text-xs text-[#dc2626] font-inter">Please select the correct answer.</p>
+        </div>
+
+        {{!-- Voice Note Answer Config --}}
+        <div x-show='questionType === "voice_note"' x-cloak style='display: none;' class='box-border w-full flex flex-col gap-[16px] items-start rounded-[12px] border border-[#BFD3E5] bg-[#F8FAFC] p-4'>
+          <div class='w-full flex flex-col sm:flex-row gap-[12px]'>
+            <div class='flex-1 flex flex-col gap-[8px]'>
+              <label for='voiceLanguage' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+                Speech Recognition Language*
+              </label>
+              <select
+                id='voiceLanguage'
+                name='voiceLanguage'
+                x-model='voiceLanguage'
+                :disabled='questionType !== "voice_note"'
+                class='box-border w-full h-[44px] bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] font-inter text-[15px] text-[#171717] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]'>
+                <option value='id-ID'>Bahasa Indonesia (id-ID)</option>
+                <option value='en-US'>English (en-US)</option>
+                <option value='ja-JP'>日本語 / Japanese (ja-JP)</option>
+              </select>
+            </div>
+
+            <div class='sm:w-[240px] flex flex-col gap-[8px]'>
+              <label for='similarityThreshold' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+                Min. Similarity (%)*
+              </label>
+              <input
+                id='similarityThreshold'
+                name='similarityThreshold'
+                type='number'
+                min='1'
+                max='100'
+                x-model='similarityThreshold'
+                :required='questionType === "voice_note"'
+                :disabled='questionType !== "voice_note"'
+                placeholder='75'
+                class='box-border w-full h-[44px] bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] font-inter text-[15px] text-[#171717] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]' />
+              <p x-show="questionType === 'voice_note' && (!similarityThreshold || Number(similarityThreshold) < 1 || Number(similarityThreshold) > 100)" x-cloak class="text-xs text-[#dc2626] font-inter">
+                Threshold must be between 1 and 100.
+              </p>
+            </div>
+          </div>
+
+          <div class='w-full flex flex-col gap-[8px]'>
+            <label for='expectedAnswerText' class='font-inter font-medium text-[14px] leading-[20px] text-[#404040]'>
+              Expected Answer Text (Reference)*
+            </label>
+            <textarea
+              id='expectedAnswerText'
+              name='expectedAnswerText'
+              x-model='expectedAnswerText'
+              :required='questionType === "voice_note"'
+              :disabled='questionType !== "voice_note"'
+              rows='3'
+              placeholder='Enter the exact expected sentence or phrase to compare with the user voice note transcript...'
+              class='box-border w-full bg-[#FFFFFF] border border-[#D4D4D4] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] py-[10px] font-inter text-[15px] leading-[22px] text-[#171717] placeholder-[#737373] focus:border-[#003060] focus:ring-1 focus:ring-[#003060]'></textarea>
+            <p class='font-inter text-xs text-[#737373]'>
+              User voice notes will be transcribed to text and matched against this reference text (case-insensitive &amp; punctuation-normalized).
+            </p>
+            <p x-show="questionType === 'voice_note' && String(expectedAnswerText).trim() === ''" x-cloak class="text-xs text-[#dc2626] font-inter">
+              Expected answer text is required.
+            </p>
+          </div>
         </div>
 
       {{/components/ui/admin/form/form-card}}

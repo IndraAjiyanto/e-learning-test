@@ -60,8 +60,8 @@
               {{questionCount}} {{t 'test.quiz.questionsCount'}}
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
-              <i class="fa-solid fa-list-check text-[0.65rem] text-[#718096]"></i>
-              {{t 'test.quiz.multipleChoice'}}
+              <i class="{{#if hasVoiceNote}}fa-solid fa-microphone-lines{{else}}fa-solid fa-list-check{{/if}} text-[0.65rem] text-[#718096]"></i>
+              {{#if (and hasVoiceNote hasMultipleChoice)}}Pilihan Ganda &amp; Voice Note{{else if hasVoiceNote}}Voice Note{{else}}{{t 'test.quiz.multipleChoice'}}{{/if}}
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1.5 font-inter text-xs font-medium text-[#525252] sm:px-2.5 sm:py-1">
               <i class="fa-regular fa-clock text-[0.65rem] text-[#718096]"></i>

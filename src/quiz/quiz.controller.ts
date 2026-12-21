@@ -166,6 +166,12 @@ export class QuizController {
       }))
       .reverse();
     const best = byTime.reduce((max, s) => Math.max(max, s.score), 0);
+    const passed = byTime.length > 0 && best >= minScore;
+
+    const hasVoiceNote = questions.some((q) => q.questionType === 'voice_note');
+    const hasMultipleChoice = questions.some(
+      (q) => q.questionType !== 'voice_note',
+    );
 
     res.render('user/quiz/quiz', {
       user: req.user,
@@ -175,7 +181,9 @@ export class QuizController {
       attempts,
       best,
       isOngoing,
-      passed: byTime.length > 0 && best >= minScore,
+      passed,
+      hasVoiceNote,
+      hasMultipleChoice,
       questionCount: questions.length,
       bareShell: true,
     });
@@ -253,19 +261,56 @@ export class QuizController {
     );
 
     const savedAnswers: Record<string, string> = {};
+    const savedVoiceAnswers: Record<
+      string,
+      {
+        voiceAudioUrl: string | null;
+        transcriptText: string | null;
+        similarityScore: number | null;
+        similarityThreshold: number;
+        isCorrect: boolean | null;
+        attemptCount: number;
+        maxAttempts: number;
+      }
+    > = {};
     for (const ua of savedUserAnswers) {
       if (ua.question?.id && ua.answer?.id) {
         savedAnswers[ua.question.id] = ua.answer.id;
       }
+      if (ua.question?.id && (ua.voiceAudioUrl || ua.transcriptText)) {
+        savedVoiceAnswers[ua.question.id] = {
+          voiceAudioUrl: ua.voiceAudioUrl ?? null,
+          transcriptText: ua.transcriptText ?? null,
+          similarityScore: ua.similarityScore ?? null,
+          similarityThreshold: ua.question.similarityThreshold ?? 75,
+          isCorrect: ua.isCorrect ?? null,
+          attemptCount: ua.voiceAttemptCount ?? 0,
+          maxAttempts: 3,
+        };
+      }
     }
+
+    // Jangan kirim expectedAnswerText ke browser selama pengerjaan kuis
+    const safeQuestions = questions.map((q) => ({
+      ...q,
+      isVoiceNote: q.questionType === 'voice_note',
+      expectedAnswerText: undefined,
+    }));
+    const hasVoiceNote = questions.some((q) => q.questionType === 'voice_note');
+    const hasMultipleChoice = questions.some(
+      (q) => q.questionType !== 'voice_note',
+    );
 
     if (check) {
       res.render('user/quiz/start', {
         user: req.user,
         quizId,
         quiz,
-        pertanyaan: questions,
+        pertanyaan: safeQuestions,
         savedAnswers,
+        savedVoiceAnswers,
+        hasVoiceNote,
+        hasMultipleChoice,
         isOngoing,
         check,
         bareShell: true,
@@ -275,8 +320,11 @@ export class QuizController {
         user: req.user,
         quizId,
         quiz,
-        pertanyaan: questions,
+        pertanyaan: safeQuestions,
         savedAnswers,
+        savedVoiceAnswers,
+        hasVoiceNote,
+        hasMultipleChoice,
         isOngoing,
         remainingTime,
         check,
