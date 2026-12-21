@@ -24,9 +24,28 @@
 # GOOGLE_LOGIN_CALLBACK_URL ke https://kesatria.wiratek.id (callback Google juga
 # didaftarkan di Google Cloud Console).
 
+# Rate limit per IP. File statis (gambar program, upload, css/js) TIDAK
+# dihitung: satu halaman program memuat >40 file sekaligus (HTTP/2), dan
+# limit_req per IP yang dulu ada di gateway (burst ±40) membuat sebagian
+# gambar /asset/program/... gagal 503. Request dengan key kosong tidak
+# dihitung oleh limit_req.
+# Karena `limit_req` ditulis di level server di bawah, limit_req apa pun yang
+# didefinisikan di level http (mis. /etc/nginx/conf.d/*.conf) tidak diwariskan
+# ke site ini. Cek sisa limit lama: sudo nginx -T | grep -n limit_req
+map $uri $kesatria_limit_key {
+    ~^/(asset|uploads|public)/  "";
+    default                     $binary_remote_addr;
+}
+limit_req_zone $kesatria_limit_key zone=kesatria_req:10m rate=20r/s;
+
 server {
     listen 80;
     server_name kesatria.wiratek.id;
+
+    # Banyak user bisa datang dari satu IP (NAT kampus/kantor): burst dibuat
+    # longgar. 429 (bukan 503 bawaan) supaya mudah dibedakan dari app down.
+    limit_req zone=kesatria_req burst=100 nodelay;
+    limit_req_status 429;
 
     # Upload video materi sampai 100MB
     client_max_body_size 110M;

@@ -125,6 +125,16 @@ dari IP gateway.
 `nginx.conf` di root repo adalah config lama untuk setup PM2 (kesatriaacademy.com),
 tidak dipakai oleh stack Docker ini.
 
+## Deploy dengan `make` (server app)
+
+```bash
+make deploy        # git pull --ff-only main + build + migration + rolling update + health check
+make help          # target lain: ps, logs, health, migrate, rolling-restart, scale N=3, backup-db, ...
+```
+
+`make deploy` menolak jalan kalau branch aktif bukan `main` atau ada perubahan
+lokal pada file yang di-track. Butuh `make` (`sudo apt install -y make`).
+
 ## Deploy manual & migration
 
 Setiap kali menjalankan
