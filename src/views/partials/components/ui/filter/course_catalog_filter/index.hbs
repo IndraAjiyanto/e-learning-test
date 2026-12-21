@@ -30,10 +30,12 @@
       _imgObserver: null,
       _imgQueue: [],
       _imgInFlight: 0,
-      _imgMaxConcurrent: 3,
-      _imgDispatchDelayMs: 120,
+      _imgMaxConcurrent: 6,
+      _imgDispatchDelayMs: 40,
       _imgLastDispatchAt: 0,
       _imgQueueTimer: null,
+      _observeTimer: null,
+      _imgLoadTimeoutMs: 15000,
       _imgRetryDelays: [800, 1800, 3500],
       courseTypes: [
         {{#if courseTypes}}
@@ -81,6 +83,13 @@
           clearTimeout(this._imgQueueTimer);
           this._imgQueueTimer = null;
         }
+        if (this._observeTimer) {
+          clearTimeout(this._observeTimer);
+          this._observeTimer = null;
+        }
+      },
+      isImageVisible(img) {
+        return Boolean(img && img.isConnected && img.getClientRects().length > 0);
       },
       setupImageObserver() {
         var self = this;
@@ -104,6 +113,10 @@
       },
       scheduleObserveImages() {
         var self = this;
+        if (this._observeTimer) {
+          clearTimeout(this._observeTimer);
+          this._observeTimer = null;
+        }
         this.$nextTick(function() {
           if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(function() {
@@ -112,6 +125,10 @@
           } else {
             self.observeVisibleImages();
           }
+          self._observeTimer = setTimeout(function() {
+            self._observeTimer = null;
+            self.observeVisibleImages();
+          }, 250);
         });
       },
       observeVisibleImages() {
@@ -126,7 +143,7 @@
           if (state === 'queued' || state === 'loading' || state === 'retrying' || state === 'done') {
             return;
           }
-          if (img.offsetParent === null) {
+          if (!self.isImageVisible(img)) {
             return;
           }
           if (self._imgObserver) {
@@ -161,7 +178,7 @@
           }
           var img = this._imgQueue.shift();
           if (!img || img.dataset.imgState === 'done') continue;
-          if (img.offsetParent === null) {
+          if (!this.isImageVisible(img)) {
             img.dataset.imgState = '';
             continue;
           }
@@ -174,13 +191,14 @@
         var baseSrc = img.dataset.src;
         var fallbackSrc = img.dataset.fallback || '/public/image/specialProgram/bgJapan.png';
         var attempt = Number(img.dataset.imgAttempt || '0');
+        var reveal = function() { img.classList.remove('opacity-0'); };
 
         if (!baseSrc) {
           img.dataset.imgState = 'done';
-          img.onerror = null;
-          img.onload = function() { img.classList.remove('opacity-0'); };
+          img.onload = reveal;
+          img.onerror = reveal;
           img.src = fallbackSrc;
-          if (img.complete) img.classList.remove('opacity-0');
+          if (img.complete) reveal();
           return;
         }
 
@@ -188,16 +206,20 @@
         this._imgInFlight += 1;
 
         var settled = false;
+        var loadTimer = setTimeout(function() {
+          finish(false);
+        }, this._imgLoadTimeoutMs);
         var finish = function(succeeded) {
           if (settled) return;
           settled = true;
+          clearTimeout(loadTimer);
           img.onload = null;
           img.onerror = null;
           self._imgInFlight = Math.max(0, self._imgInFlight - 1);
 
           if (succeeded) {
             img.dataset.imgState = 'done';
-            img.classList.remove('opacity-0');
+            reveal();
           } else if (attempt < self._imgRetryDelays.length) {
             var nextAttempt = attempt + 1;
             img.dataset.imgAttempt = String(nextAttempt);
@@ -205,7 +227,7 @@
             var delay = self._imgRetryDelays[attempt] + Math.floor(Math.random() * 400);
             setTimeout(function() {
               if (img.dataset.imgState !== 'retrying') return;
-              if (img.offsetParent === null) {
+              if (!self.isImageVisible(img)) {
                 img.dataset.imgState = '';
                 return;
               }
@@ -213,10 +235,10 @@
             }, delay);
           } else {
             img.dataset.imgState = 'done';
-            img.onload = function() { img.classList.remove('opacity-0'); };
-            img.onerror = null;
+            img.onload = reveal;
+            img.onerror = reveal;
             img.src = fallbackSrc;
-            if (img.complete) img.classList.remove('opacity-0');
+            if (img.complete) reveal();
           }
 
           self.processImageQueue();
