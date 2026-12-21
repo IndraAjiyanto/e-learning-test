@@ -73,6 +73,17 @@
       options='activeOptions'
       required=true
       }}
+
+    {{> components/ui/super_admin/form/text_field
+      id='quota'
+      name='quota'
+      field='quota'
+      type='number'
+      label='Available Quota'
+      placeholder='Unlimited'
+      hint='Maximum number of times this voucher can be used. Leave empty for unlimited.'
+      autocomplete='off'
+      }}
     </div>
 
   <div class='flex flex-col gap-1'>

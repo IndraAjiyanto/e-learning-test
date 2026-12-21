@@ -26,6 +26,24 @@
     </div>
 
     <div class='flex flex-col gap-3.5'>
+      <div class='grid grid-cols-1 gap-3 rounded-xl border border-[#d9d9d9] bg-white p-4 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:grid-cols-3 sm:p-5'>
+        <div class='flex flex-col gap-0.5'>
+          <span class='font-inter text-xs font-medium uppercase tracking-wide text-[#737373]'>Voucher Used</span>
+          <span class='font-inter text-lg font-semibold text-[#171717]'>{{default usage.used 0}}</span>
+          <span class='font-inter text-xs text-[#737373]'>{{default usage.approved 0}} paid · {{default usage.pending 0}} pending</span>
+        </div>
+        <div class='flex flex-col gap-0.5'>
+          <span class='font-inter text-xs font-medium uppercase tracking-wide text-[#737373]'>Available Quota</span>
+          <span class='font-inter text-lg font-semibold text-[#171717]'>{{#if voucher.quota}}{{voucher.quota}}{{else}}Unlimited{{/if}}</span>
+        </div>
+        <div class='flex flex-col gap-0.5'>
+          <span class='font-inter text-xs font-medium uppercase tracking-wide text-[#737373]'>Remaining</span>
+          <span class='font-inter text-lg font-semibold {{#if usage.isExhausted}}text-[#dc2626]{{else}}text-[#15803d]{{/if}}'>
+            {{#if voucher.quota}}{{default usage.remaining 0}}{{else}}Unlimited{{/if}}
+          </span>
+        </div>
+      </div>
+
       {{!-- Nilai awal lewat helper json, bukan template literal: kode voucher
            bebas diketik super admin dan bisa memuat karakter yang memecah skrip. --}}
       <form
@@ -36,6 +54,7 @@
           code_voucher: {{json voucher.code_voucher}},
           type: {{json voucher.type}},
           percent: {{json voucher.percent}},
+          quota: {{json voucher.quota}},
           active: {{json voucher.active}},
           courses: {{json courses}},
           users: {{json users}},

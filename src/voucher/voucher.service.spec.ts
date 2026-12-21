@@ -1,10 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { VoucherService } from './voucher.service';
 import { Voucher } from 'src/entities/voucher.entity';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
+import { Payment } from 'src/entities/payment.entity';
 
 describe('VoucherService', () => {
   let service: VoucherService;
@@ -24,6 +25,9 @@ describe('VoucherService', () => {
     find: jest.Mock;
     findBy: jest.Mock;
   };
+  let paymentRepo: {
+    createQueryBuilder: jest.Mock;
+  };
 
   beforeEach(async () => {
     voucherRepo = {
@@ -42,6 +46,9 @@ describe('VoucherService', () => {
       find: jest.fn(),
       findBy: jest.fn(),
     };
+    paymentRepo = {
+      createQueryBuilder: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -57,6 +64,10 @@ describe('VoucherService', () => {
         {
           provide: getRepositoryToken(User),
           useValue: userRepo,
+        },
+        {
+          provide: getRepositoryToken(Payment),
+          useValue: paymentRepo,
         },
       ],
     }).compile();
@@ -160,6 +171,7 @@ describe('VoucherService', () => {
         code_voucher: 'UNIQUECODE',
         type: 'discount',
         percent: '20',
+        quota: '25',
         active: 'true',
       });
 
@@ -167,9 +179,49 @@ describe('VoucherService', () => {
         code_voucher: 'UNIQUECODE',
         type: 'discount',
         percent: 20,
+        quota: 25,
         active: true,
       });
       expect(voucherRepo.save).toHaveBeenCalled();
+    });
+
+    it('stores null quota when quota is omitted or empty', async () => {
+      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+      voucherRepo.create.mockImplementation(
+        (data: Partial<Voucher>) => data as Voucher,
+      );
+      voucherRepo.save.mockImplementation((data: Voucher) =>
+        Promise.resolve({ ...data, id: 'new-id' }),
+      );
+
+      const result = await service.create({
+        code_voucher: 'UNLIMITED',
+        type: 'free',
+        quota: '',
+        active: 'true',
+      });
+
+      expect(result.quota).toBeNull();
+    });
+
+    it('throws BadRequestException when quota is invalid', async () => {
+      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+
+      await expect(
+        service.create({
+          code_voucher: 'BADQUOTA',
+          type: 'free',
+          quota: '0',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.create({
+          code_voucher: 'BADQUOTA2',
+          type: 'free',
+          quota: '1.5',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -202,17 +254,37 @@ describe('VoucherService', () => {
 
       const result = await service.update('v1', {
         code_voucher: 'NEWCODE',
+        quota: '50',
       });
 
       expect(result.code_voucher).toBe('NEWCODE');
+      expect(result.quota).toBe(50);
       expect(voucherRepo.save).toHaveBeenCalled();
+    });
+
+    it('clears quota to null when updated with empty string', async () => {
+      const existing = {
+        id: 'v1',
+        code_voucher: 'OLDCODE',
+        type: 'free',
+        quota: 10,
+      } as Voucher;
+      jest.spyOn(service, 'findOne').mockResolvedValue(existing);
+      voucherRepo.save.mockImplementation((data: Voucher) =>
+        Promise.resolve(data),
+      );
+
+      const result = await service.update('v1', {
+        quota: '',
+      });
+
+      expect(result.quota).toBeNull();
     });
   });
 
   describe('validateVoucher', () => {
     const mockCourse = { id: 'c1', name: 'Course 1' } as Course;
     const mockUser1 = { id: 'u1', username: 'user1' } as User;
-    const mockUser2 = { id: 'u2', username: 'user2' } as User;
 
     it('allows redemption for public voucher with no target users', async () => {
       voucherRepo.findOne.mockResolvedValue({
@@ -307,6 +379,113 @@ describe('VoucherService', () => {
 
       expect(result.discountAmount).toBe(150000);
       expect(result.finalTotal).toBe(0);
+    });
+
+    it('allows redemption when quota has remaining slots', async () => {
+      voucherRepo.findOne.mockResolvedValue({
+        id: 'v1',
+        code_voucher: 'LIMITED5',
+        active: true,
+        type: 'discount',
+        percent: 20,
+        quota: 5,
+        courses: [],
+        allowed_users: [],
+      });
+      const countSpy = jest
+        .spyOn(service, 'countUsedByCode')
+        .mockResolvedValue(4);
+
+      const result = await service.validateVoucher(
+        'LIMITED5',
+        'c1',
+        100000,
+        'u1',
+      );
+
+      expect(countSpy).toHaveBeenCalledWith('LIMITED5');
+      expect(result.discountAmount).toBe(20000);
+      expect(result.finalTotal).toBe(80000);
+    });
+
+    it('rejects redemption when voucher quota is exhausted', async () => {
+      voucherRepo.findOne.mockResolvedValue({
+        id: 'v1',
+        code_voucher: 'LIMITED5',
+        active: true,
+        type: 'discount',
+        percent: 20,
+        quota: 5,
+        courses: [],
+        allowed_users: [],
+      });
+      jest.spyOn(service, 'countUsedByCode').mockResolvedValue(5);
+
+      await expect(
+        service.validateVoucher('LIMITED5', 'c1', 100000, 'u1'),
+      ).rejects.toThrow('Kuota voucher sudah habis.');
+    });
+  });
+
+  describe('getUsageCountsMap', () => {
+    it('returns empty map when no codes provided', async () => {
+      const map = await service.getUsageCountsMap([]);
+      expect(map.size).toBe(0);
+      expect(paymentRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('counts only approved payments in used while keeping pending separately', async () => {
+      const qb = {
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        getRawMany: jest
+          .fn()
+          .mockResolvedValue([
+            { code: 'diskon50', approved: '2', pending: '1' },
+          ]),
+      };
+      paymentRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const map = await service.getUsageCountsMap(['DISKON50', 'FREE100']);
+
+      expect(map.get('diskon50')).toEqual({
+        used: 2,
+        approved: 2,
+        pending: 1,
+      });
+      expect(map.get('free100')).toBeUndefined();
+    });
+  });
+
+  describe('countUsedByCode', () => {
+    it('returns 0 when code is blank', async () => {
+      const count = await service.countUsedByCode('   ');
+      expect(count).toBe(0);
+      expect(paymentRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('counts only approved payments for the voucher code', async () => {
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getCount: jest.fn().mockResolvedValue(2),
+      };
+      paymentRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const count = await service.countUsedByCode('  DISKON50 ');
+
+      expect(paymentRepo.createQueryBuilder).toHaveBeenCalledWith('payment');
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'LOWER(TRIM(payment.voucher_code)) = :code',
+        { code: 'diskon50' },
+      );
+      expect(qb.andWhere).toHaveBeenCalledWith('payment.process = :approved', {
+        approved: 'approved',
+      });
+      expect(count).toBe(2);
     });
   });
 });

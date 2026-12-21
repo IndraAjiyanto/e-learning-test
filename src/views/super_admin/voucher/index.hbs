@@ -45,15 +45,16 @@
         createLabel='Create Voucher'
       }}
 
-      {{#> components/ui/super_admin/table/card tableClass='min-w-[1002px]'}}
+      {{#> components/ui/super_admin/table/card tableClass='min-w-[1100px]'}}
         <colgroup>
               <template x-if='selectMode'><col class='w-[48px]' /></template>
           <col class='w-[150px]' />
-          <col class='w-[110px]' />
+          <col class='w-[100px]' />
           <col class='w-[90px]' />
-          <col class='w-[120px]' />
           <col class='w-[110px]' />
-          <col class='w-[306px]' />
+          <col class='w-[170px]' />
+          <col class='w-[110px]' />
+          <col class='w-[254px]' />
           <col class='w-[116px]' />
         </colgroup>
         <thead>
@@ -63,6 +64,7 @@
             {{> components/ui/super_admin/table/header_cell label='Type' }}
             {{> components/ui/super_admin/table/header_cell label='Percent' }}
             {{> components/ui/super_admin/table/header_cell label='Status' }}
+            {{> components/ui/super_admin/table/header_cell label='Usage' }}
             {{> components/ui/super_admin/table/header_cell label='Programs' }}
             {{> components/ui/super_admin/table/header_cell label='Target Users' }}
             {{> components/ui/super_admin/table/header_cell label='Action' }}
@@ -105,6 +107,37 @@
                 }}
               {{/components/ui/super_admin/table/cell}}
 
+              {{#> components/ui/super_admin/table/cell}}
+                <div class='flex flex-col gap-1'>
+                  <div class='flex flex-wrap items-center gap-1.5'>
+                    <span
+                      class='font-inter text-sm font-semibold leading-5 text-[#171717]'
+                      x-text="row.quota != null ? (row.used_count || 0) + ' / ' + row.quota : (row.used_count || 0) + ' / ∞'"
+                    ></span>
+                    <template x-if='row.quota != null && (row.used_count || 0) >= row.quota'>
+                      <span class='inline-flex items-center rounded-2xl bg-[#fef2f2] px-2 py-0.5 font-inter text-xs font-medium leading-[18px] text-[#dc2626]'>
+                        Full
+                      </span>
+                    </template>
+                    <template x-if='row.quota != null && (row.used_count || 0) < row.quota'>
+                      <span
+                        class='inline-flex items-center rounded-2xl bg-[#f0fdf4] px-2 py-0.5 font-inter text-xs font-medium leading-[18px] text-[#15803d]'
+                        x-text="(row.quota - (row.used_count || 0)) + ' left'"
+                      ></span>
+                    </template>
+                    <template x-if='row.quota == null'>
+                      <span class='inline-flex items-center rounded-2xl bg-[#f5f5f5] px-2 py-0.5 font-inter text-xs font-medium leading-[18px] text-[#525252]'>
+                        Unlimited
+                      </span>
+                    </template>
+                  </div>
+                  <span
+                    class='font-inter text-xs leading-4 text-[#737373]'
+                    x-text="(row.approved_count || 0) + ' paid · ' + (row.pending_count || 0) + ' pending'"
+                  ></span>
+                </div>
+              {{/components/ui/super_admin/table/cell}}
+
               {{!-- Voucher tanpa program berlaku untuk semua program. --}}
               {{> components/ui/super_admin/table/cell
                 text='row.courses && row.courses.length ? row.courses.length + " program" : "All programs"'
@@ -128,7 +161,7 @@
             </tr>
           </template>
 
-          {{#> components/ui/super_admin/table/message_row show='rows.length === 0' colspan='8'}}
+          {{#> components/ui/super_admin/table/message_row show='rows.length === 0' colspan='9'}}
             No vouchers found.
           {{/components/ui/super_admin/table/message_row}}
         </tbody>

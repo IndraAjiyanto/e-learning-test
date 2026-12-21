@@ -269,6 +269,7 @@ export class PaymentsService {
             0,
           );
         let discountAmount = 0;
+        let appliedVoucherCode: string | null = null;
 
         if (promoCode) {
           try {
@@ -279,6 +280,8 @@ export class PaymentsService {
               createPaymentDto.userId,
             );
             discountAmount = validationResult.discountAmount;
+            appliedVoucherCode =
+              validationResult.voucher?.code_voucher || promoCode;
           } catch (err: unknown) {
             console.warn(
               '[PaymentsService] Invalid voucher on manual installment:',
@@ -296,8 +299,10 @@ export class PaymentsService {
           user: user,
           course: course,
           installment: installments,
-          voucher_code: promoCode || null,
-          voucher_discount_total: promoCode ? pricing.totalDiscount : null,
+          voucher_code: appliedVoucherCode,
+          voucher_discount_total: appliedVoucherCode
+            ? pricing.totalDiscount
+            : null,
           pricing_snapshot: {
             totalOriginal: pricing.totalOriginal,
             totalDiscount: pricing.totalDiscount,
@@ -362,6 +367,7 @@ export class PaymentsService {
       const basePrice = promo && promo > 0 ? promo : price;
       let discountAmount = 0;
       let finalTotal = basePrice;
+      let appliedVoucherCode: string | null = null;
 
       if (promoCode) {
         try {
@@ -373,6 +379,8 @@ export class PaymentsService {
           );
           discountAmount = validationResult.discountAmount;
           finalTotal = validationResult.finalTotal;
+          appliedVoucherCode =
+            validationResult.voucher?.code_voucher || promoCode;
         } catch (err: unknown) {
           console.warn(
             '[PaymentsService] Invalid voucher on manual payment:',
@@ -385,8 +393,10 @@ export class PaymentsService {
         ...createPaymentDto,
         user: user,
         course: course,
-        voucher_code: promoCode || null,
-        voucher_discount_total: promoCode ? Number(discountAmount) : null,
+        voucher_code: appliedVoucherCode,
+        voucher_discount_total: appliedVoucherCode
+          ? Number(discountAmount)
+          : null,
       });
       const saved = await this.paymentRepository.save(payment);
       await this.invoiceService
@@ -1413,6 +1423,7 @@ export class PaymentsService {
 
     let discountAmount = 0;
     let finalTotal = basePrice;
+    let appliedVoucherCode: string | null = null;
 
     if (promoCode) {
       const validationResult = await this.voucherService.validateVoucher(
@@ -1423,6 +1434,7 @@ export class PaymentsService {
       );
       discountAmount = validationResult.discountAmount;
       finalTotal = validationResult.finalTotal;
+      appliedVoucherCode = validationResult.voucher?.code_voucher || promoCode;
     }
 
     // Pengecekan kapasitas / kuota program sebelum membuat invoice / payment
@@ -1446,8 +1458,10 @@ export class PaymentsService {
         undefined,
       referalSource: formData?.referal_source || undefined,
       attend_program: formData?.attend_program ? true : false,
-      voucher_code: promoCode || null,
-      voucher_discount_total: promoCode ? Number(discountAmount) : null,
+      voucher_code: appliedVoucherCode,
+      voucher_discount_total: appliedVoucherCode
+        ? Number(discountAmount)
+        : null,
     });
 
     await this.paymentRepository.save(payment);
@@ -1458,7 +1472,7 @@ export class PaymentsService {
         selectedInstallment,
         discountAmount,
       );
-      payment.voucher_discount_total = promoCode
+      payment.voucher_discount_total = appliedVoucherCode
         ? installmentPricing.totalDiscount
         : null;
       payment.pricing_snapshot = {

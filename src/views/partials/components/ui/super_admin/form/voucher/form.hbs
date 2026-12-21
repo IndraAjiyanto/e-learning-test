@@ -25,11 +25,12 @@
       code_voucher: 'Voucher Code',
       type: 'Type',
       percent: 'Discount Percent',
+      quota: 'Available Quota',
       active: 'Status',
     };
 
     // Urutan ini juga urutan fokus saat submit gagal.
-    const PATHS = ['code_voucher', 'type', 'percent', 'active'];
+    const PATHS = ['code_voucher', 'type', 'percent', 'quota', 'active'];
 
     // Id yang dipasang select_field pada trigger-nya berbeda dari id field.
     const FOCUS_ID = { type: 'type-trigger', active: 'active-trigger' };
@@ -47,6 +48,15 @@
         return '';
       }
 
+      if (field === 'quota') {
+        if (!val) return '';
+        const n = Number(val);
+        if (!Number.isInteger(n) || n < 1) {
+          return `${LABEL.quota} must be a whole number of at least 1.`;
+        }
+        return '';
+      }
+
       if (!val) return `${LABEL[field]} is required.`;
 
       if (field === 'code_voucher' && val.length < 3) {
@@ -60,6 +70,7 @@
       code_voucher,
       type,
       percent,
+      quota,
       active,
       courses,
       users,
@@ -115,11 +126,12 @@
           code_voucher: code_voucher || '',
           type: type || '',
           percent: percent == null ? '' : String(percent),
+          quota: quota == null ? '' : String(quota),
           // Voucher baru default aktif, sama seperti default kolom di database.
           active: active == null ? 'true' : String(active),
         },
-        formErrors: { code_voucher: '', type: '', percent: '', active: '' },
-        touched: { code_voucher: false, type: false, percent: false, active: false },
+        formErrors: { code_voucher: '', type: '', percent: '', quota: '', active: '' },
+        touched: { code_voucher: false, type: false, percent: false, quota: false, active: false },
 
         // Hasil cek kode dari server. `codeTaken` menandai kode sudah dipakai
         // voucher lain; `codeChecking` aktif selama cek berjalan (debounce/fetch).
