@@ -31,6 +31,9 @@ export class Voucher {
   @Column({ type: 'boolean', default: true })
   active: boolean;
 
+  @Column({ type: 'int', nullable: true })
+  quota?: number | null;
+
   @Column({ unique: true })
   @Generated('uuid')
   url_code: string;

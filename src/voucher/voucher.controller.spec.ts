@@ -9,6 +9,8 @@ describe('VoucherController', () => {
   let controller: VoucherController;
   let service: {
     findAll: jest.Mock;
+    getUsageCountsMap: jest.Mock;
+    getUsageForCode: jest.Mock;
     findAllUsers: jest.Mock;
     findAllCourses: jest.Mock;
     findOne: jest.Mock;
@@ -21,6 +23,10 @@ describe('VoucherController', () => {
   beforeEach(async () => {
     service = {
       findAll: jest.fn(),
+      getUsageCountsMap: jest.fn().mockResolvedValue(new Map()),
+      getUsageForCode: jest
+        .fn()
+        .mockResolvedValue({ used: 0, approved: 0, pending: 0 }),
       findAllUsers: jest.fn(),
       findAllCourses: jest.fn(),
       findOne: jest.fn(),
@@ -45,6 +51,59 @@ describe('VoucherController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('findAll', () => {
+    it('enriches vouchers with usage counts and remaining quota', async () => {
+      service.findAll.mockResolvedValue([
+        {
+          id: 'v1',
+          code_voucher: 'PROMO10',
+          quota: 10,
+          allowed_users: [],
+        },
+        {
+          id: 'v2',
+          code_voucher: 'UNLIM',
+          quota: null,
+          allowed_users: [],
+        },
+      ]);
+      service.getUsageCountsMap.mockResolvedValue(
+        new Map([['promo10', { used: 3, approved: 3, pending: 1 }]]),
+      );
+      const render = jest.fn();
+      const res = { render } as unknown as Response;
+      const req = {
+        user: { id: 'admin1' },
+        flash: jest.fn().mockReturnValue([]),
+      } as unknown as Request;
+
+      await controller.findAll(res, req);
+
+      expect(render).toHaveBeenCalledTimes(1);
+      const [viewName, viewModel] = render.mock.calls[0] as [
+        string,
+        { vouchers: Array<Record<string, unknown>> },
+      ];
+      expect(viewName).toBe('super_admin/voucher/index');
+      expect(viewModel.vouchers).toEqual([
+        expect.objectContaining({
+          id: 'v1',
+          used_count: 3,
+          approved_count: 3,
+          pending_count: 1,
+          remaining_quota: 7,
+        }),
+        expect.objectContaining({
+          id: 'v2',
+          used_count: 0,
+          approved_count: 0,
+          pending_count: 0,
+          remaining_quota: null,
+        }),
+      ]);
+    });
   });
 
   describe('checkCode', () => {

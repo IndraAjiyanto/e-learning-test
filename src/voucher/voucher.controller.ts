@@ -45,6 +45,9 @@ export class VoucherController {
   async findAll(@Res() res: Response, @Req() req: Request) {
     try {
       const vouchersRaw = await this.voucherService.findAll();
+      const usageMap = await this.voucherService.getUsageCountsMap(
+        vouchersRaw.map((v) => v.code_voucher),
+      );
 
       const vouchers = vouchersRaw.map((v) => {
         let targetLabel = 'Public (All Users)';
@@ -54,7 +57,25 @@ export class VoucherController {
           );
           targetLabel = allowedNames.join(', ');
         }
-        return { ...v, target_users_label: targetLabel };
+        const usage = usageMap.get(
+          (v.code_voucher ?? '').trim().toLowerCase(),
+        ) ?? {
+          used: 0,
+          approved: 0,
+          pending: 0,
+        };
+        const remainingQuota =
+          v.quota !== null && v.quota !== undefined
+            ? Math.max(0, v.quota - usage.used)
+            : null;
+        return {
+          ...v,
+          target_users_label: targetLabel,
+          used_count: usage.used,
+          approved_count: usage.approved,
+          pending_count: usage.pending,
+          remaining_quota: remainingQuota,
+        };
       });
 
       res.render('super_admin/voucher/index', {
@@ -155,11 +176,26 @@ export class VoucherController {
     try {
       // voucher.courses sudah di-load untuk pre-fill search-select
       const voucher = await this.voucherService.findOne(id);
+      const usageStats = await this.voucherService.getUsageForCode(
+        voucher.code_voucher,
+      );
+      const remaining =
+        voucher.quota !== null && voucher.quota !== undefined
+          ? Math.max(0, voucher.quota - usageStats.used)
+          : null;
       const courses = await this.voucherService.findAllCourses();
       const users = await this.voucherService.findAllUsers();
       res.render('super_admin/voucher/edit', {
         user: req.user,
         voucher,
+        usage: {
+          ...usageStats,
+          remaining,
+          isExhausted:
+            voucher.quota !== null &&
+            voucher.quota !== undefined &&
+            usageStats.used >= voucher.quota,
+        },
         courses,
         users,
         error: req.flash('error')[0],

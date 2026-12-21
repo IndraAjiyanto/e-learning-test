@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,6 +9,7 @@ import { ILike, In, Repository } from 'typeorm';
 import { Voucher } from 'src/entities/voucher.entity';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
+import { Payment } from 'src/entities/payment.entity';
 
 import { CreateVoucherDto } from './dto/create-voucher.dto';
 import { UpdateVoucherDto } from './dto/update-voucher.dto';
@@ -23,6 +25,25 @@ function parseFloat(val: unknown): number | null {
   if (val === null || val === undefined || val === '') return null;
   const n = Number(val);
   return isNaN(n) ? null : n;
+}
+
+function parseQuota(val: unknown): number | null {
+  if (val === null || val === undefined) return null;
+  const raw = typeof val === 'string' ? val.trim() : val;
+  if (raw === '') return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new BadRequestException(
+      'Voucher quota must be a whole number greater than or equal to 1.',
+    );
+  }
+  return n;
+}
+
+export interface VoucherUsageStats {
+  used: number;
+  approved: number;
+  pending: number;
 }
 
 const UUID_REGEX =
@@ -48,6 +69,9 @@ export class VoucherService {
 
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+
+    @InjectRepository(Payment)
+    private readonly paymentRepository: Repository<Payment>,
   ) {}
 
   // Cari voucher berdasarkan kode, tanpa membedakan besar/kecil huruf.
@@ -82,6 +106,7 @@ export class VoucherService {
       code_voucher: dto.code_voucher,
       type: dto.type,
       percent: dto.type === 'discount' ? parseFloat(dto.percent) : null,
+      quota: parseQuota(dto.quota),
       active: parseBool(dto.active),
     });
 
@@ -160,6 +185,7 @@ export class VoucherService {
       voucher.code_voucher = dto.code_voucher;
     }
     if (dto.type !== undefined) voucher.type = dto.type;
+    if (dto.quota !== undefined) voucher.quota = parseQuota(dto.quota);
     if (dto.active !== undefined) voucher.active = parseBool(dto.active);
 
     // percent hanya disimpan jika type = 'discount'
@@ -204,6 +230,79 @@ export class VoucherService {
     });
   }
 
+  // Hitung jumlah penggunaan voucher (hanya payment yang berhasil / approved)
+  async getUsageCountsMap(
+    codes: string[],
+  ): Promise<Map<string, VoucherUsageStats>> {
+    const normalizedCodes = Array.from(
+      new Set(
+        (codes || [])
+          .map((c) => (c ?? '').trim().toLowerCase())
+          .filter((c) => c.length > 0),
+      ),
+    );
+    const result = new Map<string, VoucherUsageStats>();
+    if (normalizedCodes.length === 0) return result;
+
+    const rows = await this.paymentRepository
+      .createQueryBuilder('payment')
+      .select('LOWER(TRIM(payment.voucher_code))', 'code')
+      .addSelect(
+        `SUM(CASE WHEN payment.process = 'approved' THEN 1 ELSE 0 END)`,
+        'approved',
+      )
+      .addSelect(
+        `SUM(CASE WHEN payment.process = 'process' THEN 1 ELSE 0 END)`,
+        'pending',
+      )
+      .where('payment.voucher_code IS NOT NULL')
+      .andWhere("TRIM(payment.voucher_code) <> ''")
+      .andWhere('payment.process != :rejected', { rejected: 'rejected' })
+      .andWhere('LOWER(TRIM(payment.voucher_code)) IN (:...codes)', {
+        codes: normalizedCodes,
+      })
+      .groupBy('LOWER(TRIM(payment.voucher_code))')
+      .getRawMany<{
+        code: string;
+        approved: string;
+        pending: string;
+      }>();
+
+    for (const row of rows) {
+      const approved = Number(row.approved) || 0;
+      const pending = Number(row.pending) || 0;
+      result.set(row.code, {
+        used: approved,
+        approved,
+        pending,
+      });
+    }
+
+    return result;
+  }
+
+  async getUsageForCode(code: string): Promise<VoucherUsageStats> {
+    const normalized = (code ?? '').trim().toLowerCase();
+    if (!normalized) return { used: 0, approved: 0, pending: 0 };
+    const map = await this.getUsageCountsMap([normalized]);
+    return map.get(normalized) ?? { used: 0, approved: 0, pending: 0 };
+  }
+
+  // Hitung penggunaan voucher hanya dari payment yang sudah berhasil (approved)
+  async countUsedByCode(code: string): Promise<number> {
+    const normalized = (code ?? '').trim().toLowerCase();
+    if (!normalized) return 0;
+    return this.paymentRepository
+      .createQueryBuilder('payment')
+      .where('payment.voucher_code IS NOT NULL')
+      .andWhere("TRIM(payment.voucher_code) <> ''")
+      .andWhere('LOWER(TRIM(payment.voucher_code)) = :code', {
+        code: normalized,
+      })
+      .andWhere('payment.process = :approved', { approved: 'approved' })
+      .getCount();
+  }
+
   // Validasi voucher untuk frontend
   async validateVoucher(
     code: string,
@@ -218,6 +317,13 @@ export class VoucherService {
 
     if (!voucher) {
       throw new Error('Voucher tidak ditemukan atau tidak aktif.');
+    }
+
+    if (voucher.quota !== null && voucher.quota !== undefined) {
+      const usedCount = await this.countUsedByCode(voucher.code_voucher);
+      if (usedCount >= voucher.quota) {
+        throw new Error('Kuota voucher sudah habis.');
+      }
     }
 
     // Jika courses ada isinya, pastikan courseId pembeli ada di daftar tersebut
