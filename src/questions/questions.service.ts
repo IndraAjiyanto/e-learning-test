@@ -6,13 +6,23 @@ import {
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Question } from 'src/entities/question.entity';
+import {
+  Question,
+  QuestionType,
+  VoiceLanguage,
+} from 'src/entities/question.entity';
 import { Repository } from 'typeorm';
 import { Session } from 'src/entities/session.entity';
 import { Answer } from 'src/entities/answer.entity';
 import { Quiz } from 'src/entities/quiz.entity';
 import * as fs from 'fs/promises';
 import * as path from 'path';
+
+const ALLOWED_VOICE_LANGUAGES: readonly VoiceLanguage[] = [
+  'id-ID',
+  'en-US',
+  'ja-JP',
+];
 
 @Injectable()
 export class QuestionsService {
@@ -25,6 +35,19 @@ export class QuestionsService {
   @InjectRepository(Quiz)
   private readonly quizRepository: Repository<Quiz>;
 
+  normalizeThreshold(raw?: number | string | null): number {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 75;
+    return Math.min(100, Math.max(1, Math.round(parsed)));
+  }
+
+  normalizeVoiceLanguage(raw?: string | null): VoiceLanguage {
+    if (raw && (ALLOWED_VOICE_LANGUAGES as readonly string[]).includes(raw)) {
+      return raw as VoiceLanguage;
+    }
+    return 'id-ID';
+  }
+
   async create(createQuestionDto: CreateQuestionDto) {
     const quiz = await this.quizRepository.findOne({
       where: { id: createQuestionDto.quizId },
@@ -32,8 +55,33 @@ export class QuestionsService {
     if (!quiz) {
       throw new NotFoundException('Quiz not found');
     }
+
+    const questionType: QuestionType =
+      createQuestionDto.questionType === 'voice_note'
+        ? 'voice_note'
+        : 'multiple_choice';
+
+    const expectedAnswerText =
+      questionType === 'voice_note'
+        ? (createQuestionDto.expectedAnswerText || '').trim()
+        : null;
+
+    if (questionType === 'voice_note' && !expectedAnswerText) {
+      throw new BadRequestException(
+        'Expected answer text is required for voice note questions.',
+      );
+    }
+
     const questions = this.questionRepository.create({
       questionText: createQuestionDto.questionText,
+      questionType,
+      expectedAnswerText,
+      similarityThreshold: this.normalizeThreshold(
+        createQuestionDto.similarityThreshold,
+      ),
+      voiceLanguage: this.normalizeVoiceLanguage(
+        createQuestionDto.voiceLanguage,
+      ),
       image: createQuestionDto.image,
       audio: createQuestionDto.audio,
       quiz: quiz,
@@ -64,13 +112,28 @@ export class QuestionsService {
     updateQuestionDto: UpdateQuestionDto,
     answerImages?: Array<string | null | undefined>,
     answerAudios?: Array<string | null | undefined>,
+    allowTypeSwitch = false,
   ) {
     const questions = await this.findOne(questionId);
     if (!questions) {
       throw new NotFoundException('Question not found');
     }
 
+    const previousType = questions.questionType;
+    const requestedType: QuestionType =
+      updateQuestionDto.questionType === 'voice_note'
+        ? 'voice_note'
+        : updateQuestionDto.questionType === 'multiple_choice'
+          ? 'multiple_choice'
+          : previousType;
+
+    const targetType: QuestionType =
+      allowTypeSwitch || requestedType === previousType
+        ? requestedType
+        : previousType;
+
     questions.questionText = updateQuestionDto.questionText;
+    questions.questionType = targetType;
     if (updateQuestionDto.image !== undefined) {
       questions.image = updateQuestionDto.image;
     }
@@ -78,15 +141,72 @@ export class QuestionsService {
       questions.audio = updateQuestionDto.audio;
     }
 
+    if (targetType === 'voice_note') {
+      const expectedAnswerText = (
+        updateQuestionDto.expectedAnswerText ??
+        questions.expectedAnswerText ??
+        ''
+      ).trim();
+
+      if (!expectedAnswerText) {
+        throw new BadRequestException(
+          'Expected answer text is required for voice note questions.',
+        );
+      }
+
+      questions.expectedAnswerText = expectedAnswerText;
+      if (updateQuestionDto.similarityThreshold !== undefined) {
+        questions.similarityThreshold = this.normalizeThreshold(
+          updateQuestionDto.similarityThreshold,
+        );
+      }
+      if (updateQuestionDto.voiceLanguage !== undefined) {
+        questions.voiceLanguage = this.normalizeVoiceLanguage(
+          updateQuestionDto.voiceLanguage,
+        );
+      }
+
+      if (previousType !== 'voice_note') {
+        const oldAnswers = await this.answerRepository.find({
+          where: { question: { id: questionId } },
+        });
+        if (oldAnswers.length > 0) {
+          await this.answerRepository.remove(oldAnswers);
+        }
+      }
+
+      return await this.questionRepository.save(questions);
+    }
+
+    const answerList = updateQuestionDto.answer || [];
     const oldAnswers = await this.answerRepository.find({
       where: { question: { id: questionId } },
     });
+
+    if (previousType === 'voice_note') {
+      if (answerList.length === 0) {
+        throw new BadRequestException('Answer options are required.');
+      }
+      questions.expectedAnswerText = null;
+      await this.questionRepository.save(questions);
+
+      const createdAnswers = answerList.map((text, index) =>
+        this.answerRepository.create({
+          answer: text,
+          image: answerImages?.[index] ?? null,
+          audio: answerAudios?.[index] ?? null,
+          isCorrect: Number(updateQuestionDto.answers) === index,
+          question: questions,
+        }),
+      );
+      return await this.answerRepository.save(createdAnswers);
+    }
 
     if (!oldAnswers || oldAnswers.length === 0) {
       throw new NotFoundException('Answer not found');
     }
 
-    if (oldAnswers.length !== updateQuestionDto.answer.length) {
+    if (oldAnswers.length !== answerList.length) {
       throw new BadRequestException(
         'The number of answers cannot be changed after a user has attempted this quiz',
       );
@@ -95,7 +215,7 @@ export class QuestionsService {
     await this.questionRepository.save(questions);
 
     oldAnswers.forEach((answer, index) => {
-      answer.answer = updateQuestionDto.answer[index];
+      answer.answer = answerList[index];
       answer.isCorrect = Number(updateQuestionDto.answers) === index;
       if (answerImages?.[index] !== undefined) {
         answer.image = answerImages[index] ?? null;
@@ -113,13 +233,12 @@ export class QuestionsService {
     const answers = await this.answerRepository.find({
       where: { question: { id: questionId } },
     });
-    if (!answers) {
-      throw new NotFoundException('Answer not found');
-    }
     if (!questions) {
       throw new NotFoundException('Question not found');
     }
-    await this.answerRepository.remove(answers);
+    if (answers && answers.length > 0) {
+      await this.answerRepository.remove(answers);
+    }
     await this.questionRepository.remove(questions);
   }
 

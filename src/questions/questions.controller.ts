@@ -118,24 +118,44 @@ export class QuestionsController {
         createQuestionDto.audio,
         'Question',
       );
-      for (let i = 0; i < createQuestionDto.options.length; i++) {
-        this.assertSingleMedia(
-          uploaded.uploadedAnswerImageUrls?.[i],
-          uploaded.uploadedAnswerAudioUrls?.[i],
-          `Answer ${['A', 'B', 'C', 'D'][i] ?? i + 1}`,
-        );
+
+      const isVoiceNote = createQuestionDto.questionType === 'voice_note';
+      const options = Array.isArray(createQuestionDto.options)
+        ? createQuestionDto.options
+        : [];
+
+      if (isVoiceNote) {
+        if (!createQuestionDto.expectedAnswerText?.trim()) {
+          throw new BadRequestException(
+            'Expected answer text is required for voice note questions.',
+          );
+        }
+      } else {
+        if (options.length === 0) {
+          throw new BadRequestException('Answer options are required.');
+        }
+        for (let i = 0; i < options.length; i++) {
+          this.assertSingleMedia(
+            uploaded.uploadedAnswerImageUrls?.[i],
+            uploaded.uploadedAnswerAudioUrls?.[i],
+            `Answer ${['A', 'B', 'C', 'D'][i] ?? i + 1}`,
+          );
+        }
       }
 
       const questions = await this.questionsService.create(createQuestionDto);
       questionSaved = true;
-      for (let i = 0; i < createQuestionDto.options.length; i++) {
-        await this.answersService.create({
-          questionsId: questions['id'],
-          answer: createQuestionDto.options[i],
-          image: uploaded.uploadedAnswerImageUrls?.[i] ?? null,
-          audio: uploaded.uploadedAnswerAudioUrls?.[i] ?? null,
-          is_correct: i === Number(createQuestionDto.answers),
-        });
+
+      if (!isVoiceNote) {
+        for (let i = 0; i < options.length; i++) {
+          await this.answersService.create({
+            questionsId: questions['id'],
+            answer: options[i],
+            image: uploaded.uploadedAnswerImageUrls?.[i] ?? null,
+            audio: uploaded.uploadedAnswerAudioUrls?.[i] ?? null,
+            is_correct: i === Number(createQuestionDto.answers),
+          });
+        }
       }
 
       flashToast(
@@ -194,7 +214,14 @@ export class QuestionsController {
     @Param('questionId') questionId: string,
   ) {
     const question = await this.questionsService.findOne(questionId);
-    res.render('admin/questions/edit', { user: req.user, question });
+    const isAttempted = question.quiz?.id
+      ? await this.quizService.hasAttempts(question.quiz.id)
+      : false;
+    res.render('admin/questions/edit', {
+      user: req.user,
+      question,
+      isAttempted,
+    });
   }
 
   @Roles('user')
@@ -291,6 +318,15 @@ export class QuestionsController {
         'Question',
       );
 
+      const hasAttempts = await this.quizService.hasAttempts(quizId);
+      const previousType = questions.questionType;
+      const targetType =
+        !hasAttempts &&
+        (updateQuestionDto.questionType === 'voice_note' ||
+          updateQuestionDto.questionType === 'multiple_choice')
+          ? updateQuestionDto.questionType
+          : previousType;
+      const isVoiceNote = targetType === 'voice_note';
       const removeAnswerImages: Record<string, string | undefined> = {
         A: body.removeAnswerImageA,
         B: body.removeAnswerImageB,
@@ -314,24 +350,27 @@ export class QuestionsController {
         return uploadedUrl || removeAudio ? (uploadedUrl ?? null) : undefined;
       });
 
-      ['A', 'B', 'C', 'D'].forEach((letter, index) => {
-        const existingAnswer = questions.answers?.[index];
-        const finalImg =
-          answerImages[index] !== undefined
-            ? answerImages[index]
-            : existingAnswer?.image;
-        const finalAud =
-          answerAudios[index] !== undefined
-            ? answerAudios[index]
-            : existingAnswer?.audio;
-        this.assertSingleMedia(finalImg, finalAud, `Answer ${letter}`);
-      });
+      if (!isVoiceNote) {
+        ['A', 'B', 'C', 'D'].forEach((letter, index) => {
+          const existingAnswer = questions.answers?.[index];
+          const finalImg =
+            answerImages[index] !== undefined
+              ? answerImages[index]
+              : existingAnswer?.image;
+          const finalAud =
+            answerAudios[index] !== undefined
+              ? answerAudios[index]
+              : existingAnswer?.audio;
+          this.assertSingleMedia(finalImg, finalAud, `Answer ${letter}`);
+        });
+      }
 
       await this.questionsService.update(
         questionId,
         updateQuestionDto,
         answerImages,
         answerAudios,
+        !hasAttempts,
       );
       updateSaved = true;
       if (questions.image && updateQuestionDto.image !== undefined) {
@@ -340,22 +379,31 @@ export class QuestionsController {
       if (questions.audio && updateQuestionDto.audio !== undefined) {
         await this.questionsService.deleteFile(questions.audio);
       }
-      await Promise.all(
-        questions.answers
-          .filter(
-            (answer, index) =>
-              answer.image && answerImages[index] !== undefined,
-          )
-          .map((answer) => this.questionsService.deleteFile(answer.image!)),
-      );
-      await Promise.all(
-        questions.answers
-          .filter(
-            (answer, index) =>
-              answer.audio && answerAudios[index] !== undefined,
-          )
-          .map((answer) => this.questionsService.deleteFile(answer.audio!)),
-      );
+      if (isVoiceNote && previousType !== 'voice_note') {
+        await Promise.all(
+          questions.answers
+            .flatMap((answer) => [answer.image, answer.audio])
+            .filter((url): url is string => Boolean(url))
+            .map((url) => this.questionsService.deleteFile(url)),
+        );
+      } else if (!isVoiceNote) {
+        await Promise.all(
+          questions.answers
+            .filter(
+              (answer, index) =>
+                answer.image && answerImages[index] !== undefined,
+            )
+            .map((answer) => this.questionsService.deleteFile(answer.image!)),
+        );
+        await Promise.all(
+          questions.answers
+            .filter(
+              (answer, index) =>
+                answer.audio && answerAudios[index] !== undefined,
+            )
+            .map((answer) => this.questionsService.deleteFile(answer.audio!)),
+        );
+      }
       flashToast(
         req,
         'Changes Saved',

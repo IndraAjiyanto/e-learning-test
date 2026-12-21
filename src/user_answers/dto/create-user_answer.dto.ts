@@ -1,7 +1,9 @@
 import {
   IsArray,
   IsInt,
+  IsNotEmpty,
   IsOptional,
+  IsString,
   IsUUID,
   ValidateNested,
 } from 'class-validator';
@@ -24,4 +26,13 @@ export class CreateUserAnswerDto {
   @ValidateNested({ each: true })
   @Type(() => UserAnswerDto)
   answerUser: UserAnswerDto[];
+}
+
+export class SaveVoiceAnswerDto {
+  @IsUUID()
+  questionsId: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Transcript text is required.' })
+  transcriptText: string;
 }

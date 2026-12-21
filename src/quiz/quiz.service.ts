@@ -189,6 +189,19 @@ export class QuizService {
     });
     const ids = questions.map((q) => q.id);
     if (ids.length > 0) {
+      const existingUserAnswers = await this.userAnswerRepository.find({
+        where: {
+          user: { id: userId },
+          question: { id: In(ids) },
+        },
+        select: ['id', 'voiceAudioUrl'],
+      });
+      await Promise.all(
+        existingUserAnswers
+          .map((ua) => ua.voiceAudioUrl)
+          .filter((url): url is string => Boolean(url))
+          .map((url) => this.deleteQuestionMedia(url)),
+      );
       await this.userAnswerRepository.delete({
         user: { id: userId },
         question: { id: In(ids) },
@@ -424,6 +437,13 @@ export class QuizService {
                 select: ['image', 'audio'],
               })
             : [];
+        const userVoiceAudios =
+          questionIds.length > 0
+            ? await em.find(UserAnswer, {
+                where: { question: { id: In(questionIds) } },
+                select: ['voiceAudioUrl'],
+              })
+            : [];
         if (questionIds.length > 0) {
           await em.delete(UserAnswer, {
             question: { id: In(questionIds) },
@@ -437,6 +457,7 @@ export class QuizService {
         return [
           ...questions.flatMap((question) => [question.image, question.audio]),
           ...answerImages.flatMap((answer) => [answer.image, answer.audio]),
+          ...userVoiceAudios.map((ua) => ua.voiceAudioUrl),
         ];
       },
     );
@@ -451,7 +472,8 @@ export class QuizService {
   private async deleteQuestionMedia(url: string): Promise<void> {
     if (
       !url.startsWith('/asset/quiz_question/') &&
-      !url.startsWith('/asset/quiz_answer/')
+      !url.startsWith('/asset/quiz_answer/') &&
+      !url.startsWith('/asset/user_quiz_voice/')
     ) {
       return;
     }

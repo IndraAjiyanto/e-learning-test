@@ -295,10 +295,16 @@
                 <button
                   type='button'
                   @click="toggleQuestion('{{this.id}}')"
-                  class='flex-1 min-w-0 flex flex-row items-center justify-between gap-[20px] text-left hover:text-[#003060] transition-colors focus:outline-none cursor-pointer'>
+                  class='flex-1 min-w-0 flex flex-row items-center justify-between gap-[12px] text-left hover:text-[#003060] transition-colors focus:outline-none cursor-pointer'>
                   <span class='font-inter font-normal text-[16px] leading-[20px] text-[#171717] flex-1 truncate'>
                     {{add @index 1}}. {{this.questionText}}
                   </span>
+                  {{#if (eq this.questionType 'voice_note')}}
+                  <span class='shrink-0 inline-flex items-center gap-1 rounded-full bg-[#E4F1F7] px-2.5 py-0.5 font-inter text-[11px] font-semibold text-[#003060]'>
+                    <i class='fa-solid fa-microphone text-[10px]'></i>
+                    Voice Note ({{this.voiceLanguage}} · ≥{{this.similarityThreshold}}%)
+                  </span>
+                  {{/if}}
                   <svg
                     xmlns='http://www.w3.org/2000/svg'
                     viewBox='0 0 24 24'
@@ -330,6 +336,18 @@
                 {{/if}}
 
                 {{!-- Options List --}}
+                {{#if (eq this.questionType 'voice_note')}}
+                <div class='box-border w-full bg-[#F0FDF4] border border-[#22C55E] shadow-[0px_1px_2px_rgba(0,0,0,0.05)] rounded-[8px] px-[14px] py-[12px] flex flex-col gap-2'>
+                  <div class='flex flex-wrap items-center justify-between gap-2'>
+                    <span class='font-inter text-xs font-semibold text-[#15803D]'>Expected Answer Text (Voice Note Reference)</span>
+                    <div class='flex items-center gap-1.5'>
+                      <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>Lang: {{this.voiceLanguage}}</span>
+                      <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>Min Similarity: {{this.similarityThreshold}}%</span>
+                    </div>
+                  </div>
+                  <p class='font-inter text-[15px] leading-[22px] font-medium text-[#166534] break-words'>{{this.expectedAnswerText}}</p>
+                </div>
+                {{else}}
                 <div class='box-border w-full flex flex-col gap-[10px] items-start'>
                   {{#each this.answers}}
                     {{#if this.isCorrect}}
@@ -378,6 +396,7 @@
                     {{/if}}
                   {{/each}}
                 </div>
+                {{/if}}
 
                 {{!-- Question Actions (Delete + Edit) --}}
                 <div class='flex flex-row items-center gap-[12px]'>

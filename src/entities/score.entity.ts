@@ -18,6 +18,9 @@ export class Score {
   @Column()
   score: number;
 
+  @Column({ type: 'text', nullable: true })
+  details?: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
