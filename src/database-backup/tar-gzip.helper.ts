@@ -1,8 +1,11 @@
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as fsPromises from 'node:fs/promises';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { pathToFileURL } from 'node:url';
+import { isMainThread, threadId, Worker } from 'node:worker_threads';
 import * as zlib from 'node:zlib';
 
 const TAR_BLOCK_SIZE = 512;
@@ -232,34 +235,258 @@ async function* generateTarStreamChunks(
 
 export interface TarGzipOptions {
   compressionLevel?: number;
+  /**
+   * Jalankan proses pembuatan arsip `.tar.gz` di Worker Thread terpisah agar
+   * traversal ribuan file, penyusunan header TAR/PAX, checksum, dan kompresi
+   * tidak membebani Main Thread (Event Loop HTTP).
+   * Default: `true` saat dipanggil dari Main Thread.
+   */
+  useWorkerThread?: boolean;
+  /**
+   * Opsional: membatalkan proses worker lebih awal jika sinyal di-abort.
+   */
+  signal?: AbortSignal;
 }
+
+export interface TarGzipResult {
+  fileCount: number;
+  executedInWorker: boolean;
+  workerThreadId: number;
+}
+
+export interface TarGzipWorkerData {
+  sourceDir: string;
+  archiveRootName: string;
+  outputFilePath: string;
+  options?: Pick<TarGzipOptions, 'compressionLevel'>;
+  helperFilePath: string;
+  helperFileUrl: string;
+}
+
+export type TarGzipWorkerResponse =
+  | {
+      ok: true;
+      result: TarGzipResult;
+    }
+  | {
+      ok: false;
+      error: {
+        name: string;
+        message: string;
+        code?: string;
+        stack?: string;
+      };
+    };
 
 const DEFAULT_GZIP_COMPRESSION_LEVEL = 6;
 
+function normalizeCompressionLevel(requestedLevel?: number): number {
+  return typeof requestedLevel === 'number' &&
+    Number.isInteger(requestedLevel) &&
+    requestedLevel >= 0 &&
+    requestedLevel <= 9
+    ? requestedLevel
+    : DEFAULT_GZIP_COMPRESSION_LEVEL;
+}
+
 /**
- * Streams a directory into a POSIX ustar `.tar.gz` file with constant memory usage.
+ * Menjalankan streaming direktori ke file POSIX ustar `.tar.gz` langsung di thread pemanggil.
+ * Digunakan oleh `tar-gzip.worker.ts` (atau sebagai fallback saat `useWorkerThread: false`).
+ */
+export async function createTarGzipArchiveInCurrentThread(
+  sourceDir: string,
+  archiveRootName: string,
+  outputFilePath: string,
+  options?: Pick<TarGzipOptions, 'compressionLevel'>,
+): Promise<{ fileCount: number }> {
+  // Validasi direktori sumber sebelum membuka writeStream agar tidak meninggalkan
+  // file kosong atau file handle terbuka saat path sumber tidak valid.
+  const rootStat = await fsPromises.stat(sourceDir);
+  if (!rootStat.isDirectory()) {
+    throw new Error(`Path sumber backup bukan direktori: ${sourceDir}`);
+  }
+
+  const stats = { fileCount: 0 };
+  const tarStream = Readable.from(
+    generateTarStreamChunks(sourceDir, archiveRootName, stats),
+  );
+  const level = normalizeCompressionLevel(options?.compressionLevel);
+  const gzip = zlib.createGzip({ level });
+  const writeStream = fs.createWriteStream(outputFilePath);
+
+  try {
+    await pipeline(tarStream, gzip, writeStream);
+    return stats;
+  } catch (err) {
+    if (!writeStream.closed) {
+      writeStream.destroy();
+      await once(writeStream, 'close').catch(() => undefined);
+    }
+    throw err;
+  }
+}
+
+function resolveWorkerAndHelperPaths(): {
+  workerScriptPath: string;
+  helperFilePath: string;
+  helperFileUrl: string;
+} {
+  const compiledWorker = path.join(__dirname, 'tar-gzip.worker.js');
+  const compiledHelper = path.join(__dirname, 'tar-gzip.helper.js');
+
+  if (__filename.endsWith('.js') && fs.existsSync(compiledWorker)) {
+    return {
+      workerScriptPath: compiledWorker,
+      helperFilePath: compiledHelper,
+      helperFileUrl: pathToFileURL(compiledHelper).href,
+    };
+  }
+
+  const tsWorker = path.join(__dirname, 'tar-gzip.worker.ts');
+  const tsHelper = path.join(__dirname, 'tar-gzip.helper.ts');
+  if (fs.existsSync(tsWorker)) {
+    return {
+      workerScriptPath: tsWorker,
+      helperFilePath: tsHelper,
+      helperFileUrl: pathToFileURL(tsHelper).href,
+    };
+  }
+
+  return {
+    workerScriptPath: compiledWorker,
+    helperFilePath: compiledHelper,
+    helperFileUrl: pathToFileURL(compiledHelper).href,
+  };
+}
+
+function runTarGzipWorker(
+  sourceDir: string,
+  archiveRootName: string,
+  outputFilePath: string,
+  options?: TarGzipOptions,
+): Promise<TarGzipResult> {
+  if (options?.signal?.aborted) {
+    return Promise.reject(new Error('Proses arsip tar.gz dibatalkan.'));
+  }
+
+  const { workerScriptPath, helperFilePath, helperFileUrl } =
+    resolveWorkerAndHelperPaths();
+
+  const payload: TarGzipWorkerData = {
+    sourceDir,
+    archiveRootName,
+    outputFilePath,
+    options: {
+      compressionLevel: options?.compressionLevel,
+    },
+    helperFilePath,
+    helperFileUrl,
+  };
+
+  return new Promise<TarGzipResult>((resolve, reject) => {
+    let settled = false;
+    const worker = new Worker(workerScriptPath, {
+      workerData: payload,
+      // Kosongkan execArgv agar worker tidak mewarisi flag debug/preload seperti
+      // --inspect-brk atau register hook dari proses utama; redam warning ESM-reparse
+      // saat Node 24 mengeksekusi file .ts secara langsung (mis. di Jest).
+      execArgv: workerScriptPath.endsWith('.ts')
+        ? ['--no-warnings=MODULE_TYPELESS_PACKAGE_JSON']
+        : [],
+    });
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      void worker.terminate();
+      reject(new Error('Proses arsip tar.gz dibatalkan.'));
+    };
+
+    if (options?.signal) {
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const cleanupAbortListener = () => {
+      if (options?.signal) {
+        options.signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    worker.on('message', (msg: TarGzipWorkerResponse) => {
+      if (settled) return;
+      settled = true;
+      cleanupAbortListener();
+
+      if (msg.ok) {
+        resolve(msg.result);
+        return;
+      }
+
+      const reconstructed = new Error(
+        msg.error.message,
+      ) as NodeJS.ErrnoException;
+      reconstructed.name = msg.error.name || 'Error';
+      if (msg.error.code) {
+        reconstructed.code = msg.error.code;
+      }
+      if (msg.error.stack) {
+        reconstructed.stack = msg.error.stack;
+      }
+      reject(reconstructed);
+    });
+
+    worker.on('error', (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanupAbortListener();
+      reject(err);
+    });
+
+    worker.on('exit', (code: number) => {
+      if (settled) return;
+      settled = true;
+      cleanupAbortListener();
+      if (code !== 0) {
+        reject(
+          new Error(
+            `Worker tar-gzip berhenti secara tidak terduga dengan kode exit ${code}.`,
+          ),
+        );
+      } else {
+        reject(
+          new Error('Worker tar-gzip selesai tanpa mengirimkan hasil arsip.'),
+        );
+      }
+    });
+  });
+}
+
+/**
+ * Mengarsipkan direktori menjadi file POSIX ustar `.tar.gz` dengan penggunaan memori konstan.
+ * Secara default berjalan di Worker Thread terpisah ketika dipanggil dari Main Thread
+ * sehingga Event Loop utama NestJS tetap responsif.
  */
 export async function createTarGzipArchive(
   sourceDir: string,
   archiveRootName: string,
   outputFilePath: string,
   options?: TarGzipOptions,
-): Promise<{ fileCount: number }> {
-  const stats = { fileCount: 0 };
-  const tarStream = Readable.from(
-    generateTarStreamChunks(sourceDir, archiveRootName, stats),
-  );
-  const requestedLevel = options?.compressionLevel;
-  const level =
-    typeof requestedLevel === 'number' &&
-    Number.isInteger(requestedLevel) &&
-    requestedLevel >= 0 &&
-    requestedLevel <= 9
-      ? requestedLevel
-      : DEFAULT_GZIP_COMPRESSION_LEVEL;
-  const gzip = zlib.createGzip({ level });
-  const writeStream = fs.createWriteStream(outputFilePath);
+): Promise<TarGzipResult> {
+  const shouldUseWorker = isMainThread && options?.useWorkerThread !== false;
 
-  await pipeline(tarStream, gzip, writeStream);
-  return stats;
+  if (!shouldUseWorker) {
+    const { fileCount } = await createTarGzipArchiveInCurrentThread(
+      sourceDir,
+      archiveRootName,
+      outputFilePath,
+      options,
+    );
+    return {
+      fileCount,
+      executedInWorker: !isMainThread,
+      workerThreadId: threadId,
+    };
+  }
+
+  return runTarGzipWorker(sourceDir, archiveRootName, outputFilePath, options);
 }
