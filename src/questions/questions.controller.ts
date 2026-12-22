@@ -214,9 +214,12 @@ export class QuestionsController {
     @Param('questionId') questionId: string,
   ) {
     const question = await this.questionsService.findOne(questionId);
-    const isAttempted = question.quiz?.id
+    const hasAttempts = question.quiz?.id
       ? await this.quizService.hasAttempts(question.quiz.id)
       : false;
+    const isAttempted =
+      hasAttempts &&
+      !this.questionsService.hasMissingMultipleChoiceAnswers(question);
     res.render('admin/questions/edit', {
       user: req.user,
       question,
@@ -319,9 +322,12 @@ export class QuestionsController {
       );
 
       const hasAttempts = await this.quizService.hasAttempts(quizId);
+      const canSwitchType =
+        !hasAttempts ||
+        this.questionsService.hasMissingMultipleChoiceAnswers(questions);
       const previousType = questions.questionType;
       const targetType =
-        !hasAttempts &&
+        canSwitchType &&
         (updateQuestionDto.questionType === 'voice_note' ||
           updateQuestionDto.questionType === 'multiple_choice')
           ? updateQuestionDto.questionType
@@ -370,7 +376,7 @@ export class QuestionsController {
         updateQuestionDto,
         answerImages,
         answerAudios,
-        !hasAttempts,
+        canSwitchType,
       );
       updateSaved = true;
       if (questions.image && updateQuestionDto.image !== undefined) {

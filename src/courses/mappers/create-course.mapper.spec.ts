@@ -1,7 +1,13 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateCoursesDto } from '../dto/create-courses.dto';
-import { mapCreateProgram, mapUpdateProgram } from './create-course.mapper';
+import {
+  buildLinkPreviewMeta,
+  extractCourseErrorMessage,
+  mapCreateProgram,
+  mapUpdateProgram,
+  parseIdList,
+} from './create-course.mapper';
 
 describe('create-course.mapper (Schedule & Location optional for non_bootcamp)', () => {
   const baseBody = {
@@ -119,5 +125,43 @@ describe('create-course.mapper (Schedule & Location optional for non_bootcamp)',
     );
     expect(freeDto.day).toBeUndefined();
     expect(freeDto.month).toBeUndefined();
+  });
+
+  describe('parseIdList, extractCourseErrorMessage & buildLinkPreviewMeta', () => {
+    it('parses array, JSON array string, and comma-separated string into clean ID list', () => {
+      expect(parseIdList(['id-1', '', 'id-2'])).toEqual(['id-1', 'id-2']);
+      expect(parseIdList('["id-1","id-2"]')).toEqual(['id-1', 'id-2']);
+      expect(parseIdList('id-1, id-2 , ')).toEqual(['id-1', 'id-2']);
+      expect(parseIdList('')).toEqual([]);
+      expect(parseIdList(undefined)).toEqual([]);
+    });
+
+    it('extracts error messages from Nest HttpException arrays, Error objects, and fallback', () => {
+      const httpValidationErr = {
+        getResponse: () => ({ message: ['name is required', 'invalid url'] }),
+      };
+      expect(extractCourseErrorMessage(httpValidationErr, 'fallback')).toBe(
+        'name is required, invalid url',
+      );
+      expect(extractCourseErrorMessage(new Error('Boom'), 'fallback')).toBe(
+        'Boom',
+      );
+      expect(extractCourseErrorMessage(null, 'fallback')).toBe('fallback');
+    });
+
+    it('builds EditorJS link preview metadata safely for valid and invalid URLs', () => {
+      expect(buildLinkPreviewMeta('https://nestjs.com/docs')).toEqual({
+        success: 1,
+        link: 'https://nestjs.com/docs',
+        meta: {
+          title: 'nestjs.com',
+          description: '',
+          image: { url: '' },
+        },
+      });
+      expect(buildLinkPreviewMeta('not-a-valid-url').meta.title).toBe(
+        'not-a-valid-url',
+      );
+    });
   });
 });

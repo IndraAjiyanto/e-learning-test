@@ -14,6 +14,22 @@ import { Alumni } from 'src/entities/alumni.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Installment } from 'src/entities/installment.entity';
 import { dateHelpers } from 'src/common/helpers/date.helpers';
+import { REFERAL_SOURCES } from 'src/entities/types/referal-source';
+import { capabilitiesForCourse } from '../program-type';
+import { CourseLearningService } from './course-learning.service';
+
+const UUID_V4_LIKE_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PROGRAM_CURRENT_STATUS_OPTIONS = [
+  'University Student',
+  'Fresh Graduate',
+  'Job Seeker',
+  'Employee',
+  'Freelancer',
+  'Entrepreneur',
+  'Other',
+];
 
 @Injectable()
 export class CourseCatalogService {
@@ -42,7 +58,14 @@ export class CourseCatalogService {
     private readonly portfolioRepository: Repository<Portofolios>,
     @InjectRepository(Installment)
     private readonly installmentsRepository: Repository<Installment>,
+    private readonly learningService: CourseLearningService,
   ) {}
+
+  private assertValidCourseUuid(courseId: string): void {
+    if (!UUID_V4_LIKE_REGEX.test(courseId)) {
+      throw new NotFoundException('Course not found');
+    }
+  }
 
   async findOneCategory(categoryId: string) {
     const category = await this.categoryRepository.findOne({
@@ -317,5 +340,195 @@ export class CourseCatalogService {
       .where('course.id = :courseId', { courseId })
       .orderBy('portfolio.createdAt', 'DESC')
       .getMany();
+  }
+
+  async getCourseInstallmentSummary(courseId: string) {
+    const installments = await this.findCourseInstallments(courseId);
+    const usedNumbers = installments.map((i) => Number(i.month));
+    const availableMonths = [3].filter((n) => !usedNumbers.includes(n));
+    return { availableMonths, installments };
+  }
+
+  async getDetailProgramFragmentData(userId: string, courseId?: string) {
+    const courses = await this.learningService.findMyCourse(userId);
+    const selectedCourseId = courseId ? String(courseId) : courses[0]?.id;
+    const activeCourse =
+      courses.find((c) => c.id === selectedCourseId) ?? courses[0];
+
+    const [technologies, mentors, course_flows] = activeCourse?.id
+      ? await Promise.all([
+          this.findCourseTechnologies(activeCourse.id),
+          this.findCourseMentors(activeCourse.id),
+          this.findCourseFlows(activeCourse.id),
+        ])
+      : [[], [], []];
+
+    return {
+      course: activeCourse,
+      technologies,
+      mentors,
+      course_flows,
+      caps: capabilitiesForCourse(activeCourse),
+    };
+  }
+
+  async getAuthenticatedProgramDetailView(courseId: string, userId: string) {
+    this.assertValidCourseUuid(courseId);
+    const course = await this.findOneCourse(courseId);
+
+    const [
+      check_user,
+      kelass,
+      courseQuestions,
+      course_benefits,
+      technologies,
+      installments,
+      studentList,
+      mentors,
+      course_flows,
+    ] = await Promise.all([
+      this.learningService.checkUserInCourse(course.id, userId),
+      this.allClassExcept(course.id),
+      this.findCourseQuestions(courseId),
+      this.findProgramBenefit(courseId),
+      this.findCourseTechnologies(courseId),
+      this.findCourseInstallments(courseId),
+      this.learningService.sumStudent(course.id),
+      this.findCourseMentors(course.id),
+      this.findCourseFlows(course.id),
+    ]);
+
+    const faqs = courseQuestions.map((cq) => ({
+      question: cq.questions,
+      answer: cq.answers,
+    }));
+    course.programBenefits = course_benefits;
+    const caps = capabilitiesForCourse(course);
+
+    if (course.checkPaid === false) {
+      return {
+        view: 'detail_program/free_program/index',
+        data: {
+          course,
+          caps,
+          course_flows,
+          kelass,
+          check_user,
+          studentList,
+          faqs,
+          course_benefits,
+          technologies,
+          installments,
+          mentors,
+          currentStatusOptions: PROGRAM_CURRENT_STATUS_OPTIONS,
+          referalSourceOptions: REFERAL_SOURCES,
+        },
+      };
+    }
+
+    return {
+      view: 'detail_program/paid_program/index',
+      data: {
+        course,
+        caps,
+        category: course.category,
+        kelass,
+        check_user,
+        studentList,
+        courseQuestions,
+        faqs,
+        course_flows,
+        course_benefits,
+        technologies,
+        installments,
+        mentors,
+      },
+    };
+  }
+
+  async getPublicProgramDetailView(courseId: string, userId?: string) {
+    this.assertValidCourseUuid(courseId);
+
+    if (userId) {
+      const launchCourse = await this.findOneUserLaunchCourse(courseId);
+      const isUserInCourse = launchCourse.userCourses.some(
+        (u) => u.user?.id === userId,
+      );
+      if (isUserInCourse) {
+        return {
+          status: 'enrolled_redirect' as const,
+          redirectUrl: `/program/myProgram/${userId}?courseId=${launchCourse.id}`,
+        };
+      }
+    }
+
+    const course = await this.findOneUserCourse(courseId);
+    const [
+      courseQuestions,
+      course_benefits,
+      technologies,
+      installments,
+      studentList,
+      mentors,
+      course_flows,
+      userActivePayment,
+    ] = await Promise.all([
+      this.findCourseQuestions(courseId),
+      this.findProgramBenefit(courseId),
+      this.findCourseTechnologies(courseId),
+      this.findCourseInstallments(courseId),
+      this.learningService.sumStudent(course.id),
+      this.findCourseMentors(course.id),
+      this.findCourseFlows(courseId),
+      userId
+        ? this.learningService.findUserActivePayment(userId, courseId)
+        : Promise.resolve(null),
+    ]);
+
+    const faqs = courseQuestions.map((cq) => ({
+      question: cq.questions,
+      answer: cq.answers,
+    }));
+    course.programBenefits = course_benefits;
+    const caps = capabilitiesForCourse(course);
+
+    if (course.checkPaid === false) {
+      return {
+        status: 'render' as const,
+        view: 'detail_program/free_program/index',
+        data: {
+          course,
+          caps,
+          course_flows,
+          course_benefits,
+          studentList,
+          technologies,
+          installments,
+          mentors,
+          faqs,
+          currentStatusOptions: PROGRAM_CURRENT_STATUS_OPTIONS,
+          referalSourceOptions: REFERAL_SOURCES,
+        },
+      };
+    }
+
+    return {
+      status: 'render' as const,
+      view: 'detail_program/paid_program/index',
+      data: {
+        userActivePayment,
+        course,
+        caps,
+        category: course.category,
+        studentList,
+        courseQuestions,
+        faqs,
+        course_flows,
+        course_benefits,
+        technologies,
+        installments,
+        mentors,
+      },
+    };
   }
 }

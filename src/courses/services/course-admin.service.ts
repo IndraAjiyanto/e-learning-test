@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ValidationPipe,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
@@ -9,7 +10,16 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { CreateCoursesDto } from '../dto/create-courses.dto';
 import { UpdateCoursesDto } from '../dto/update-courses.dto';
-import { capabilitiesFor } from '../program-type';
+import { capabilitiesFor, capabilitiesForCourse } from '../program-type';
+import {
+  mapCreateProgram,
+  mapUpdateProgram,
+  parseIdList,
+} from '../mappers/create-course.mapper';
+import { CourseCatalogService } from './course-catalog.service';
+import { PaymentSettingsService } from 'src/payment-settings/payment-settings.service';
+import { PortfoliosService } from 'src/portfolios/portfolios.service';
+import { FinalAssignmentService } from 'src/final_assignment/final_assignment.service';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
 import { Category } from 'src/entities/category.entity';
@@ -67,7 +77,413 @@ export class CourseAdminService {
     private readonly paymentRepository: Repository<Payment>,
     @InjectRepository(Registration)
     private readonly registrationRepository: Repository<Registration>,
+    private readonly catalogService: CourseCatalogService,
+    private readonly paymentSettingsService: PaymentSettingsService,
+    private readonly portfoliosService: PortfoliosService,
+    private readonly finalAssignmentService: FinalAssignmentService,
   ) {}
+
+  private readonly validationPipe = new ValidationPipe({
+    whitelist: true,
+    transform: true,
+  });
+
+  async buildValidatedCreateDto(
+    body: Record<string, unknown>,
+    user?: { id?: string; role?: string },
+    categoryId?: string,
+  ): Promise<CreateCoursesDto> {
+    const payload = categoryId ? { ...body, categoryId } : body;
+    const dto = mapCreateProgram(payload, user);
+    if (categoryId) {
+      dto.categoryId = categoryId;
+    }
+    await this.validationPipe.transform(dto, {
+      type: 'body',
+      metatype: CreateCoursesDto,
+      data: '',
+    });
+    if (
+      capabilitiesFor(dto.programType).hasScheduleAndLocation &&
+      (!dto.startDate || !dto.endDate)
+    ) {
+      throw new BadRequestException('Start date and end date are required');
+    }
+    return dto;
+  }
+
+  private resolveCreateMentorIds(
+    dto: CreateCoursesDto,
+    user?: { id: string; role: string },
+  ): string[] {
+    if (!user) return [];
+    if (user.role === 'super_admin') {
+      if (dto.mentoringsIds && dto.mentoringsIds.length > 0) {
+        return dto.mentoringsIds;
+      }
+      return dto.mentoringsId ? [dto.mentoringsId] : [];
+    }
+    return [
+      user.id,
+      ...(dto.mentoringsIds || []),
+      ...(dto.mentoringsId ? [dto.mentoringsId] : []),
+    ];
+  }
+
+  async createFromPayload(
+    body: Record<string, unknown>,
+    user?: { id: string; role: string },
+    categoryId?: string,
+  ) {
+    const dto = await this.buildValidatedCreateDto(body, user, categoryId);
+    const course = await this.create(dto);
+    const mentorIds = this.resolveCreateMentorIds(dto, user);
+    if (mentorIds.length > 0) {
+      await this.syncMentorings(mentorIds, course.id);
+    }
+    return course;
+  }
+
+  async updateFromPayload(
+    courseId: string,
+    body: Record<string, unknown>,
+    user?: { id?: string; role?: string },
+    hasUploadedImage = false,
+  ) {
+    const existing = await this.findOne(courseId);
+    const previousImage = existing.image;
+    const dto = mapUpdateProgram(body, user);
+    await this.validationPipe.transform(dto, {
+      type: 'body',
+      metatype: UpdateCoursesDto,
+      data: '',
+    });
+
+    const targetMentorIds =
+      dto.mentoringsIds !== undefined
+        ? dto.mentoringsIds
+        : dto.mentoringsId
+          ? [dto.mentoringsId]
+          : undefined;
+
+    if (targetMentorIds !== undefined) {
+      await this.syncMentorings(targetMentorIds, existing.id);
+    }
+
+    const updated = await this.update(courseId, dto);
+
+    if (hasUploadedImage && previousImage) {
+      await this.deleteFile(previousImage);
+    }
+
+    return updated;
+  }
+
+  async removeWithAssets(courseId: string, force = false) {
+    const course = await this.findOneAdminCourse(courseId);
+    if (!course) {
+      throw new NotFoundException('Program not found');
+    }
+    const previousImage = course.image;
+    await this.remove(courseId, force);
+    if (previousImage) {
+      await this.deleteFile(previousImage);
+    }
+  }
+
+  async removeManyByRawIds(rawIds: unknown) {
+    return this.removeMany(parseIdList(rawIds));
+  }
+
+  async getAdminIndexData(user: { id: string; role: string }) {
+    const isSuperAdmin = user.role === 'super_admin';
+    const [paymentSettings, mentorings, categories] = await Promise.all([
+      this.paymentSettingsService.effective(),
+      isSuperAdmin ? this.findMentoring() : Promise.resolve([]),
+      this.catalogService.findCategory(),
+    ]);
+    return {
+      paymentSettings,
+      mentorings,
+      categories,
+      isSuperAdmin,
+    };
+  }
+
+  async filterAdminCourses(
+    query: {
+      search?: string;
+      alphabet?: string;
+      status?: string;
+      process?: string;
+      mentor?: string;
+      category?: string;
+      page?: string;
+      limit?: string;
+    },
+    user: { id: string; role: string },
+  ) {
+    const currentPage = Math.max(1, parseInt(query.page || '1', 10) || 1);
+    const itemsPerPage = Math.min(
+      100,
+      Math.max(1, parseInt(query.limit || '5', 10) || 5),
+    );
+
+    const result = await this.findPaginatedCourses({
+      search: query.search || undefined,
+      alphabet: query.alphabet || undefined,
+      status: query.status || undefined,
+      process: query.process || undefined,
+      mentor:
+        user.role === 'super_admin' ? query.mentor || undefined : undefined,
+      category: query.category || undefined,
+      page: currentPage,
+      limit: itemsPerPage,
+      userId: user.role === 'admin' ? user.id : undefined,
+    });
+
+    return {
+      data: result.data,
+      totalItems: result.total,
+      totalPages: Math.ceil(result.total / itemsPerPage),
+      currentPage,
+    };
+  }
+
+  async getCreateFormLookups() {
+    const [category, courseType, technologies, mentorings] = await Promise.all([
+      this.catalogService.findCategory(),
+      this.catalogService.findCourseTypes(),
+      this.catalogService.findTechnologies(),
+      this.findMentoring(),
+    ]);
+    return { category, courseType, technologies, mentorings };
+  }
+
+  async getEditFormData(courseId: string) {
+    const course = await this.findOneAdminCourse(courseId);
+    if (!course) {
+      return null;
+    }
+
+    const [category, courseType, technologies, mentorings, structureLock] =
+      await Promise.all([
+        this.catalogService.findCategory(),
+        this.catalogService.findCourseTypes(),
+        this.catalogService.findTechnologies(),
+        this.findMentoring(),
+        this.checkLearningStructureLock(courseId),
+      ]);
+
+    return {
+      course,
+      category,
+      courseType,
+      technologies,
+      mentorings,
+      learningStructureLocked: structureLock.isLocked,
+      learningStructureLockHint: structureLock.hint || structureLock.reason,
+    };
+  }
+
+  async getAddUserFormData(courseId: string) {
+    const [users, student, course] = await Promise.all([
+      this.findUser(),
+      this.findStudent(courseId),
+      this.findOne(courseId),
+    ]);
+    return { users, student, course };
+  }
+
+  async getPortfolioGuideFormData(courseId: string) {
+    const [course, guide] = await Promise.all([
+      this.findOne(courseId),
+      this.portfoliosService.getPortfolioGuide(courseId),
+    ]);
+    return { course, guide };
+  }
+
+  async getPortfolioGuideDetailData(courseId: string) {
+    const course = await this.findOneAdminCourse(courseId);
+    if (!course) {
+      return { status: 'course_not_found' as const };
+    }
+    const guide = await this.portfoliosService.getPortfolioGuide(courseId);
+    if (!guide) {
+      return { status: 'guide_not_found' as const };
+    }
+    const portfolioGuideLocked =
+      await this.portfoliosService.hasPortfolioForCourse(courseId);
+    return {
+      status: 'ok' as const,
+      course,
+      guide,
+      portfolioGuideLocked,
+    };
+  }
+
+  async deletePortfolioGuideIfUnlocked(courseId: string) {
+    if (await this.portfoliosService.hasPortfolioForCourse(courseId)) {
+      return { locked: true as const };
+    }
+    await this.portfoliosService.deletePortfolioGuide(courseId);
+    return { locked: false as const };
+  }
+
+  async getCreateFinalAssignmentFormData(courseId: string) {
+    const course = await this.findOne(courseId);
+    if (!capabilitiesForCourse(course).finalAssignment) {
+      return {
+        status: 'redirect' as const,
+        redirectUrl: `/program/detail/program/admin/${courseId}`,
+      };
+    }
+    const existing = await this.finalAssignmentService.findByCourse(courseId);
+    if (existing) {
+      return {
+        status: 'redirect' as const,
+        redirectUrl: `/program/edit-final-assignment/${courseId}`,
+      };
+    }
+    return {
+      status: 'ok' as const,
+      course,
+      courseId,
+    };
+  }
+
+  async saveFinalAssignment(
+    courseId: string,
+    payload: { title?: unknown; description?: unknown; content?: unknown },
+  ) {
+    const course = await this.findOne(courseId);
+    if (!capabilitiesForCourse(course).finalAssignment) {
+      return { supported: false as const };
+    }
+    const toSafeString = (val: unknown) =>
+      typeof val === 'string'
+        ? val
+        : typeof val === 'number' || typeof val === 'boolean'
+          ? String(val)
+          : '';
+    await this.finalAssignmentService.createOrUpdate(courseId, {
+      title: toSafeString(payload?.title),
+      description: toSafeString(payload?.description),
+      content: toSafeString(payload?.content),
+    });
+    return { supported: true as const };
+  }
+
+  async getEditFinalAssignmentFormData(courseId: string) {
+    const course = await this.findOne(courseId);
+    if (!capabilitiesForCourse(course).finalAssignment) {
+      return { status: 'unsupported' as const };
+    }
+    const finalAssignment =
+      await this.finalAssignmentService.findByCourse(courseId);
+    if (finalAssignment?.id) {
+      const hasApproved =
+        await this.finalAssignmentService.hasApprovedSubmission(
+          finalAssignment.id,
+        );
+      if (hasApproved) {
+        return { status: 'locked' as const };
+      }
+    }
+    return {
+      status: 'ok' as const,
+      course,
+      courseId,
+      finalAssignment,
+    };
+  }
+
+  async getDetailFinalAssignmentData(courseId: string) {
+    const course = await this.findOne(courseId).catch(() => null);
+    if (!capabilitiesForCourse(course).finalAssignment) {
+      return { supported: false as const };
+    }
+    const finalAssignment = await this.finalAssignmentService.findByCourse(
+      courseId,
+      true,
+    );
+    const submissions = finalAssignment?.id
+      ? await this.finalAssignmentService.getSubmissions(finalAssignment.id)
+      : [];
+    return {
+      supported: true as const,
+      course,
+      courseId: course?.id || courseId,
+      finalAssignment,
+      submissions,
+    };
+  }
+
+  async getAdminCourseDetailView(
+    courseId: string,
+    role: string,
+    categoryId?: string,
+  ) {
+    const hasFinalWeek = async () =>
+      (await this.weeksRepository.count({
+        where: { course: { id: courseId }, isFinal: true },
+      })) > 0;
+
+    if (role === 'admin') {
+      const course = await this.findOneAdminCourse(courseId);
+      if (!course) {
+        return { status: 'not_found' as const };
+      }
+      const [lastWeek, portfolioGuide] = await Promise.all([
+        hasFinalWeek(),
+        this.portfoliosService.getPortfolioGuide(courseId),
+      ]);
+      const portfolioGuideLocked =
+        !!portfolioGuide &&
+        (await this.portfoliosService.hasPortfolioForCourse(courseId));
+      const caps = capabilitiesForCourse(course);
+      const view =
+        course.programType === 'non_bootcamp' || caps.structure === 'syllabus'
+          ? 'admin/course/detail_syllabus'
+          : 'admin/course/detail';
+
+      return {
+        status: 'ok' as const,
+        view,
+        data: {
+          course,
+          lastWeek,
+          categoryId,
+          caps,
+          portfolioGuide,
+          portfolioGuideLocked,
+        },
+      };
+    }
+
+    const course = await this.findOne(courseId);
+    const [lastWeek, portfolioGuide] = await Promise.all([
+      hasFinalWeek(),
+      this.portfoliosService.getPortfolioGuide(courseId),
+    ]);
+    const portfolioGuideLocked =
+      !!portfolioGuide &&
+      (await this.portfoliosService.hasPortfolioForCourse(courseId));
+    const caps = capabilitiesForCourse(course);
+
+    return {
+      status: 'ok' as const,
+      view: 'super_admin/course/detail',
+      data: {
+        course,
+        categoryId,
+        lastWeek,
+        caps,
+        portfolioGuide,
+        portfolioGuideLocked,
+      },
+    };
+  }
 
   async findOne(courseId: string) {
     const course = await this.courseRepository.findOne({

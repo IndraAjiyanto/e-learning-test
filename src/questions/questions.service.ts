@@ -89,10 +89,23 @@ export class QuestionsService {
     return await this.questionRepository.save(questions);
   }
 
+  hasMissingMultipleChoiceAnswers(
+    question: Pick<Question, 'questionType'> & { answers?: Answer[] | null },
+  ): boolean {
+    return (
+      question.questionType !== 'voice_note' &&
+      (!question.answers || question.answers.length === 0)
+    );
+  }
+
   async findQuestions(quizId: string) {
     return await this.questionRepository.find({
       where: { quiz: { id: quizId } },
       relations: ['answers.userAnswers'],
+      order: {
+        createdAt: 'ASC',
+        answers: { createdAt: 'ASC', id: 'ASC' },
+      },
     });
   }
 
@@ -100,6 +113,9 @@ export class QuestionsService {
     const questions = await this.questionRepository.findOne({
       where: { id: questionId },
       relations: ['answers', 'quiz'],
+      order: {
+        answers: { createdAt: 'ASC', id: 'ASC' },
+      },
     });
     if (!questions) {
       throw new NotFoundException('Question not found');
@@ -120,6 +136,8 @@ export class QuestionsService {
     }
 
     const previousType = questions.questionType;
+    const canSwitchType =
+      allowTypeSwitch || this.hasMissingMultipleChoiceAnswers(questions);
     const requestedType: QuestionType =
       updateQuestionDto.questionType === 'voice_note'
         ? 'voice_note'
@@ -128,7 +146,7 @@ export class QuestionsService {
           : previousType;
 
     const targetType: QuestionType =
-      allowTypeSwitch || requestedType === previousType
+      canSwitchType || requestedType === previousType
         ? requestedType
         : previousType;
 
@@ -178,12 +196,22 @@ export class QuestionsService {
       return await this.questionRepository.save(questions);
     }
 
-    const answerList = updateQuestionDto.answer || [];
+    const rawAnswers = updateQuestionDto.answer ?? updateQuestionDto.options;
+    const answerList = Array.isArray(rawAnswers)
+      ? rawAnswers
+      : typeof rawAnswers === 'string'
+        ? [rawAnswers]
+        : [];
     const oldAnswers = await this.answerRepository.find({
       where: { question: { id: questionId } },
+      order: { createdAt: 'ASC', id: 'ASC' },
     });
+    const correctAnswerIndex = Number(updateQuestionDto.answers ?? 0);
 
-    if (previousType === 'voice_note') {
+    // Buat baris jawaban baru apabila soal sebelumnya voice_note ATAU belum memiliki
+    // baris jawaban di DB (misalnya soal voice_note yang kolom questionType-nya
+    // ter-reset menjadi 'multiple_choice' akibat synchronize: true).
+    if (previousType === 'voice_note' || oldAnswers.length === 0) {
       if (answerList.length === 0) {
         throw new BadRequestException('Answer options are required.');
       }
@@ -195,28 +223,42 @@ export class QuestionsService {
           answer: text,
           image: answerImages?.[index] ?? null,
           audio: answerAudios?.[index] ?? null,
-          isCorrect: Number(updateQuestionDto.answers) === index,
+          isCorrect: correctAnswerIndex === index,
           question: questions,
         }),
       );
       return await this.answerRepository.save(createdAnswers);
     }
 
-    if (!oldAnswers || oldAnswers.length === 0) {
-      throw new NotFoundException('Answer not found');
-    }
-
     if (oldAnswers.length !== answerList.length) {
-      throw new BadRequestException(
-        'The number of answers cannot be changed after a user has attempted this quiz',
+      if (!canSwitchType) {
+        throw new BadRequestException(
+          'The number of answers cannot be changed after a user has attempted this quiz',
+        );
+      }
+      if (answerList.length === 0) {
+        throw new BadRequestException('Answer options are required.');
+      }
+      await this.answerRepository.remove(oldAnswers);
+      await this.questionRepository.save(questions);
+
+      const recreatedAnswers = answerList.map((text, index) =>
+        this.answerRepository.create({
+          answer: text,
+          image: answerImages?.[index] ?? oldAnswers[index]?.image ?? null,
+          audio: answerAudios?.[index] ?? oldAnswers[index]?.audio ?? null,
+          isCorrect: correctAnswerIndex === index,
+          question: questions,
+        }),
       );
+      return await this.answerRepository.save(recreatedAnswers);
     }
 
     await this.questionRepository.save(questions);
 
     oldAnswers.forEach((answer, index) => {
       answer.answer = answerList[index];
-      answer.isCorrect = Number(updateQuestionDto.answers) === index;
+      answer.isCorrect = correctAnswerIndex === index;
       if (answerImages?.[index] !== undefined) {
         answer.image = answerImages[index] ?? null;
       }

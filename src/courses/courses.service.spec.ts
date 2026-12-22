@@ -32,6 +32,10 @@ import { Session } from 'src/entities/session.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Syllabus } from 'src/entities/syllabus.entity';
 import { FinalAssignment } from 'src/entities/final_assignment.entity';
+import { UsersService } from 'src/users/users.service';
+import { PortfoliosService } from 'src/portfolios/portfolios.service';
+import { FinalAssignmentService } from 'src/final_assignment/final_assignment.service';
+import { PaymentSettingsService } from 'src/payment-settings/payment-settings.service';
 
 describe('CoursesService', () => {
   let service: CoursesService;
@@ -136,6 +140,43 @@ describe('CoursesService', () => {
         {
           provide: getRepositoryToken(FinalAssignment),
           useValue: finalAssignmentRepo,
+        },
+        {
+          provide: UsersService,
+          useValue: {
+            findOne: jest.fn(),
+            findAllLogbooks: jest.fn(),
+            findPortfolio: jest.fn(),
+            findCertificateCourseIds: jest.fn(),
+            getDashboardData: jest.fn(),
+            findWithCourses: jest.fn(),
+          },
+        },
+        {
+          provide: PortfoliosService,
+          useValue: {
+            getPortfolioGuide: jest.fn(),
+            hasPortfolioForCourse: jest.fn(),
+            deletePortfolioGuide: jest.fn(),
+            hasCompletedLearning: jest.fn(),
+          },
+        },
+        {
+          provide: FinalAssignmentService,
+          useValue: {
+            findByCourse: jest.fn(),
+            hasApprovedSubmission: jest.fn(),
+            createOrUpdate: jest.fn(),
+            getSubmissions: jest.fn(),
+            findSubmissionByUser: jest.fn(),
+            isLocked: jest.fn(),
+          },
+        },
+        {
+          provide: PaymentSettingsService,
+          useValue: {
+            effective: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -381,7 +422,11 @@ describe('CoursesService', () => {
         createQueryBuilder: jest.fn().mockReturnValue(scoreQueryBuilderMock),
       };
 
-      (courseRepo as any).manager = {
+      (
+        courseRepo as unknown as {
+          manager: { getRepository: jest.Mock };
+        }
+      ).manager = {
         getRepository: jest.fn((entity) => {
           if (entity === Syllabus) return syllabusRepoMock;
           return scoreRepoMock;
@@ -447,7 +492,11 @@ describe('CoursesService', () => {
         createQueryBuilder: jest.fn().mockReturnValue(scoreQueryBuilderMock),
       };
 
-      (courseRepo as any).manager = {
+      (
+        courseRepo as unknown as {
+          manager: { getRepository: jest.Mock };
+        }
+      ).manager = {
         getRepository: jest.fn((entity) => {
           if (entity === Syllabus) return syllabusRepoMock;
           return scoreRepoMock;
@@ -481,7 +530,7 @@ describe('CoursesService', () => {
         { id: 'u2', username: 'mentor2', role: 'admin' },
       ];
       userRepo.find.mockResolvedValue(mockUsers);
-      mentoringRepo.create.mockImplementation((dto) => dto);
+      mentoringRepo.create.mockImplementation((dto: unknown) => dto);
       mentoringRepo.save.mockResolvedValue([]);
       mentoringRepo.find.mockResolvedValue([
         { id: 'm1', course: mockCourse, user: mockUsers[0] },
@@ -519,7 +568,7 @@ describe('CoursesService', () => {
       const mockUsers = [{ id: 'u3', username: 'mentor3', role: 'admin' }];
       userRepo.find.mockResolvedValue(mockUsers);
       mentoringRepo.remove.mockResolvedValue([]);
-      mentoringRepo.create.mockImplementation((dto) => dto);
+      mentoringRepo.create.mockImplementation((dto: unknown) => dto);
       mentoringRepo.save.mockResolvedValue([]);
       mentoringRepo.find.mockResolvedValue([
         existingMentoring2,
@@ -537,7 +586,7 @@ describe('CoursesService', () => {
     });
 
     it('createMentoring should call syncMentorings when an array of IDs is provided', async () => {
-      const spy = jest.spyOn(service, 'syncMentorings').mockResolvedValue([] as any);
+      const spy = jest.spyOn(service, 'syncMentorings').mockResolvedValue([]);
 
       await service.createMentoring(['u1', 'u2'], 'c1');
 
@@ -545,11 +594,118 @@ describe('CoursesService', () => {
     });
 
     it('updateMentoring should call syncMentorings with array', async () => {
-      const spy = jest.spyOn(service, 'syncMentorings').mockResolvedValue([] as any);
+      const spy = jest.spyOn(service, 'syncMentorings').mockResolvedValue([]);
 
       await service.updateMentoring(['u1', 'u2'], 'c1');
 
       expect(spy).toHaveBeenCalledWith(['u1', 'u2'], 'c1');
+    });
+  });
+
+  describe('getEditFormData & getStartLearningFragmentView (moved from controller)', () => {
+    it('getEditFormData returns null when course is not found', async () => {
+      courseRepo.findOne.mockResolvedValue(null);
+      const result = await service.getEditFormData('missing-id');
+      expect(result).toBeNull();
+    });
+
+    it('getEditFormData returns lock info and lookup lists when course exists', async () => {
+      const mockCourse = {
+        id: 'course-2',
+        name: 'Bootcamp Android',
+        programType: 'bootcamp',
+      };
+      courseRepo.findOne.mockResolvedValue(mockCourse);
+      weeksRepo.count.mockResolvedValue(1);
+      portfolioGuideRepo.count.mockResolvedValue(0);
+      finalAssignmentRepo.count.mockResolvedValue(0);
+      syllabusRepo.count.mockResolvedValue(0);
+
+      const result = await service.getEditFormData('course-2');
+
+      expect(result).not.toBeNull();
+      expect(result?.course).toEqual(mockCourse);
+      expect(result?.learningStructureLocked).toBe(true);
+      expect(result?.learningStructureLockHint).toContain('already has week');
+    });
+
+    it.each([
+      ['launch', false],
+      ['learning', false],
+      ['done', false],
+      ['unlaunch', true],
+    ])(
+      'getStartLearningFragmentView handles non_bootcamp status "%s" -> isProgramNotStarted=%s',
+      async (status, expectedNotStarted) => {
+        const mockCourse = {
+          id: 'nb-1',
+          name: 'Faster Class',
+          programType: 'non_bootcamp',
+          status,
+        } as unknown as Course;
+
+        jest.spyOn(service, 'findMyCourse').mockResolvedValue([mockCourse]);
+        const learningSvc = (
+          service as unknown as { learningService: CourseLearningService }
+        ).learningService;
+        jest.spyOn(learningSvc, 'findMyCourse').mockResolvedValue([mockCourse]);
+        jest.spyOn(learningSvc, 'findSyllabusForUser').mockResolvedValue([]);
+
+        const res = await service.getStartLearningFragmentView(
+          'user-1',
+          'nb-1',
+        );
+        expect(res?.view).toBe(
+          'partials/user/sidebar_user_profile/my_learning/start_learning/non_bootcamp',
+        );
+        expect(res?.data.isNonBootcamp).toBe(true);
+        expect(res?.data.isProgramNotStarted).toBe(expectedNotStarted);
+      },
+    );
+
+    it('getStartLearningFragmentView marks bootcamp as not started when status is launch and computes week progress', async () => {
+      const mockCourse = {
+        id: 'bc-1',
+        name: 'Fullstack Bootcamp',
+        programType: 'bootcamp',
+        status: 'launch',
+      } as unknown as Course;
+
+      const learningSvc = (
+        service as unknown as { learningService: CourseLearningService }
+      ).learningService;
+      jest.spyOn(learningSvc, 'findMyCourse').mockResolvedValue([mockCourse]);
+      jest.spyOn(learningSvc, 'findWeeks').mockResolvedValue([
+        {
+          id: 'w1',
+          weekNumber: 1,
+          weekProgresses: [{ process: true, quiz: true }],
+        } as unknown as Weeks,
+        {
+          id: 'w2',
+          weekNumber: 2,
+          weekProgresses: [{ process: true, quiz: false }],
+        } as unknown as Weeks,
+      ]);
+      jest.spyOn(learningSvc, 'getUserCourseRelation').mockResolvedValue(null);
+      jest.spyOn(learningSvc, 'findOnePortfolio').mockResolvedValue(null);
+
+      const res = await service.getStartLearningFragmentView('user-1', 'bc-1');
+      expect(res?.view).toBe(
+        'partials/user/sidebar_user_profile/my_learning/start_learning/index',
+      );
+      expect(res?.data.isNonBootcamp).toBe(false);
+      expect(res?.data.isProgramNotStarted).toBe(true);
+      expect(res?.data).toMatchObject({
+        progress: {
+          totalWeeks: 2,
+          completedWeeks: 1,
+          percent: 50,
+          currentWeekId: 'w2',
+          currentWeekNumber: 2,
+          allDone: false,
+        },
+      });
     });
   });
 });

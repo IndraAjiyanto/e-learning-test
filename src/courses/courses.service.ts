@@ -115,6 +115,25 @@ export class CoursesService {
     return this.catalogService.findCoursePortfolios(courseId);
   }
 
+  getCourseInstallmentSummary(courseId: string) {
+    return this.catalogService.getCourseInstallmentSummary(courseId);
+  }
+
+  getDetailProgramFragmentData(userId: string, courseId?: string) {
+    return this.catalogService.getDetailProgramFragmentData(userId, courseId);
+  }
+
+  getAuthenticatedProgramDetailView(courseId: string, userId: string) {
+    return this.catalogService.getAuthenticatedProgramDetailView(
+      courseId,
+      userId,
+    );
+  }
+
+  getPublicProgramDetailView(courseId: string, userId?: string) {
+    return this.catalogService.getPublicProgramDetailView(courseId, userId);
+  }
+
   // ======================== STUDENT LEARNING & ENROLLMENT ========================
 
   addUserToCourse(userId: string, courseId: string) {
@@ -123,6 +142,13 @@ export class CoursesService {
 
   removeMultipleCourseUsers(userIds: string[], courseId: string) {
     return this.learningService.removeMultipleCourseUsers(userIds, courseId);
+  }
+
+  removeMultipleCourseUsersByRawIds(rawIds: unknown, courseId: string) {
+    return this.learningService.removeMultipleCourseUsersByRawIds(
+      rawIds,
+      courseId,
+    );
   }
 
   removeCourseUser(userId: string, courseId: string) {
@@ -198,6 +224,38 @@ export class CoursesService {
 
   findSyllabusForUser(courseId: string, userId: string) {
     return this.learningService.findSyllabusForUser(courseId, userId);
+  }
+
+  getMyProgramShellData(
+    targetUserId: string,
+    currentUserId: string,
+    query: { courseId?: string; tab?: string },
+  ) {
+    return this.learningService.getMyProgramShellData(
+      targetUserId,
+      currentUserId,
+      query,
+    );
+  }
+
+  getStartLearningFragmentView(userId: string, courseId?: string) {
+    return this.learningService.getStartLearningFragmentView(userId, courseId);
+  }
+
+  getPortfolioGuideFragmentData(userId: string, courseId?: string) {
+    return this.learningService.getPortfolioGuideFragmentData(userId, courseId);
+  }
+
+  getAssignmentFragmentData(userId: string, courseId?: string) {
+    return this.learningService.getAssignmentFragmentData(userId, courseId);
+  }
+
+  getWeeklyTabFragmentData(userId: string, courseId?: string) {
+    return this.learningService.getWeeklyTabFragmentData(userId, courseId);
+  }
+
+  getSessionDetailViewData(sessionId: string, userId: string) {
+    return this.learningService.getSessionDetailViewData(sessionId, userId);
   }
 
   // ======================== ADMIN, LIFECYCLE & MENTORING ========================
@@ -337,5 +395,110 @@ export class CoursesService {
 
   deleteFile(url: string) {
     return this.adminService.deleteFile(url);
+  }
+
+  createFromPayload(
+    body: Record<string, unknown>,
+    user?: { id: string; role: string },
+    categoryId?: string,
+  ) {
+    return this.adminService.createFromPayload(body, user, categoryId);
+  }
+
+  updateFromPayload(
+    courseId: string,
+    body: Record<string, unknown>,
+    user?: { id?: string; role?: string },
+    hasUploadedImage = false,
+  ) {
+    return this.adminService.updateFromPayload(
+      courseId,
+      body,
+      user,
+      hasUploadedImage,
+    );
+  }
+
+  removeWithAssets(courseId: string, force = false) {
+    return this.adminService.removeWithAssets(courseId, force);
+  }
+
+  removeManyByRawIds(rawIds: unknown) {
+    return this.adminService.removeManyByRawIds(rawIds);
+  }
+
+  getAdminIndexData(user: { id: string; role: string }) {
+    return this.adminService.getAdminIndexData(user);
+  }
+
+  filterAdminCourses(
+    query: {
+      search?: string;
+      alphabet?: string;
+      status?: string;
+      process?: string;
+      mentor?: string;
+      category?: string;
+      page?: string;
+      limit?: string;
+    },
+    user: { id: string; role: string },
+  ) {
+    return this.adminService.filterAdminCourses(query, user);
+  }
+
+  getCreateFormLookups() {
+    return this.adminService.getCreateFormLookups();
+  }
+
+  getEditFormData(courseId: string) {
+    return this.adminService.getEditFormData(courseId);
+  }
+
+  getAddUserFormData(courseId: string) {
+    return this.adminService.getAddUserFormData(courseId);
+  }
+
+  getPortfolioGuideFormData(courseId: string) {
+    return this.adminService.getPortfolioGuideFormData(courseId);
+  }
+
+  getPortfolioGuideDetailData(courseId: string) {
+    return this.adminService.getPortfolioGuideDetailData(courseId);
+  }
+
+  deletePortfolioGuideIfUnlocked(courseId: string) {
+    return this.adminService.deletePortfolioGuideIfUnlocked(courseId);
+  }
+
+  getCreateFinalAssignmentFormData(courseId: string) {
+    return this.adminService.getCreateFinalAssignmentFormData(courseId);
+  }
+
+  saveFinalAssignment(
+    courseId: string,
+    payload: { title?: unknown; description?: unknown; content?: unknown },
+  ) {
+    return this.adminService.saveFinalAssignment(courseId, payload);
+  }
+
+  getEditFinalAssignmentFormData(courseId: string) {
+    return this.adminService.getEditFinalAssignmentFormData(courseId);
+  }
+
+  getDetailFinalAssignmentData(courseId: string) {
+    return this.adminService.getDetailFinalAssignmentData(courseId);
+  }
+
+  getAdminCourseDetailView(
+    courseId: string,
+    role: string,
+    categoryId?: string,
+  ) {
+    return this.adminService.getAdminCourseDetailView(
+      courseId,
+      role,
+      categoryId,
+    );
   }
 }

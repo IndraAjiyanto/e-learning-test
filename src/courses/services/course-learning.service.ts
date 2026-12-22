@@ -4,12 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  In,
-  ObjectLiteral,
-  Repository,
-  SelectQueryBuilder,
-} from 'typeorm';
+import { In, ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
 import { UserCourse } from 'src/entities/user_course.entity';
@@ -30,6 +25,14 @@ import { Payment } from 'src/entities/payment.entity';
 import { Registration } from 'src/entities/registration.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Syllabus } from 'src/entities/syllabus.entity';
+import { UsersService } from 'src/users/users.service';
+import { PortfoliosService } from 'src/portfolios/portfolios.service';
+import { FinalAssignmentService } from 'src/final_assignment/final_assignment.service';
+import {
+  capabilitiesForCourse,
+  certificateTemplateForCourse,
+} from '../program-type';
+import { parseIdList } from '../mappers/create-course.mapper';
 
 @Injectable()
 export class CourseLearningService {
@@ -60,7 +63,22 @@ export class CourseLearningService {
     private readonly registrationRepository: Repository<Registration>,
     @InjectRepository(Portofolios)
     private readonly portfolioRepository: Repository<Portofolios>,
+    private readonly usersService: UsersService,
+    private readonly portfoliosService: PortfoliosService,
+    private readonly finalAssignmentService: FinalAssignmentService,
   ) {}
+
+  private resolveActiveCourse(
+    courses: Course[],
+    courseId?: string,
+  ): Course | undefined {
+    const selectedCourseId = courseId ? String(courseId) : courses[0]?.id;
+    return courses.find((c) => c.id === selectedCourseId) ?? courses[0];
+  }
+
+  removeMultipleCourseUsersByRawIds(rawIds: unknown, courseId: string) {
+    return this.removeMultipleCourseUsers(parseIdList(rawIds), courseId);
+  }
 
   async addUserToCourse(userId: string, courseId: string) {
     const user = await this.userRepository.findOne({
@@ -848,5 +866,350 @@ export class CourseLearningService {
         prevHasQuiz,
       };
     });
+  }
+
+  async getMyProgramShellData(
+    targetUserId: string,
+    currentUserId: string,
+    query: { courseId?: string; tab?: string },
+  ) {
+    const [
+      course,
+      category,
+      courseType,
+      profileUser,
+      logbooks,
+      portfolio,
+      certificateCourseIds,
+      dashboardData,
+      enrolments,
+    ] = await Promise.all([
+      this.findMyCourse(targetUserId),
+      this.findCategoryMyProgram(targetUserId),
+      this.findMyProgramCourseTypes(targetUserId),
+      this.usersService.findOne(targetUserId),
+      this.usersService.findAllLogbooks(targetUserId),
+      this.usersService.findPortfolio(targetUserId),
+      this.usersService.findCertificateCourseIds(targetUserId),
+      this.usersService.getDashboardData(currentUserId),
+      this.usersService.findWithCourses(targetUserId),
+    ]);
+
+    const userWithCourses = { userCourses: course.map((c) => ({ course: c })) };
+    const activeCourse = this.resolveActiveCourse(course, query.courseId);
+    const portfolioCourseIds = portfolio
+      .map((item) => item.course?.id)
+      .filter((cid): cid is string => Boolean(cid));
+
+    const { dashboardStats, ongoingCourses, programComposition } =
+      dashboardData;
+    const caps = capabilitiesForCourse(activeCourse);
+
+    let initialSection =
+      String(query.tab || '') || (query.courseId ? 'uiux' : 'learning');
+    if (
+      initialSection === 'assignment' &&
+      !caps.finalAssignment &&
+      caps.structure !== 'weeks'
+    ) {
+      initialSection = 'uiux';
+    }
+
+    const stats = activeCourse
+      ? await this.findLearningStats(activeCourse.id, targetUserId)
+      : null;
+    const activeCourseCompleted = !!enrolments?.userCourses?.find(
+      (uc) => uc.course?.id === activeCourse?.id && uc.progress,
+    );
+
+    const isNonBootcamp =
+      activeCourse?.programType === 'non_bootcamp' ||
+      (activeCourse?.programType as string) === 'non_bootcamp';
+    const isProgramNotStarted = isNonBootcamp
+      ? activeCourse?.status === 'unlaunch'
+      : activeCourse?.status === 'launch' ||
+        activeCourse?.status === 'unlaunch';
+
+    return {
+      course,
+      activeCourse,
+      category,
+      courseType,
+      userWithCourses,
+      logbooks,
+      portfolio,
+      portfolioCourseIds,
+      certificateCourseIds,
+      hasBiodata: Boolean(profileUser.biodata?.fullName?.trim()),
+      certificateTemplates: Object.fromEntries(
+        course.map((item) => [item.id, certificateTemplateForCourse(item)]),
+      ),
+      activeSection: query.courseId ? 'uiux' : 'learning',
+      initialSection,
+      stats,
+      activeCourseCompleted,
+      caps,
+      isProgramNotStarted,
+      programCaps: Object.fromEntries(
+        course.map((c) => [c.id, capabilitiesForCourse(c)]),
+      ),
+      dashboardStats,
+      ongoingCourses,
+      programComposition,
+      bareShell: true,
+    };
+  }
+
+  async getStartLearningFragmentView(userId: string, courseId?: string) {
+    const course = await this.findMyCourse(userId);
+    const activeCourse = this.resolveActiveCourse(course, courseId);
+
+    if (!activeCourse) {
+      return null;
+    }
+
+    const isNonBootcamp =
+      activeCourse.programType === 'non_bootcamp' ||
+      (activeCourse.programType as string) === 'non_bootcamp';
+    const isProgramNotStarted = isNonBootcamp
+      ? activeCourse.status === 'unlaunch'
+      : activeCourse.status === 'launch' || activeCourse.status === 'unlaunch';
+    const caps = capabilitiesForCourse(activeCourse);
+
+    if (isNonBootcamp) {
+      const syllabuses = await this.findSyllabusForUser(
+        activeCourse.id,
+        userId,
+      );
+
+      return {
+        view: 'partials/user/sidebar_user_profile/my_learning/start_learning/non_bootcamp',
+        data: {
+          course: activeCourse,
+          syllabuses,
+          caps,
+          isProgramNotStarted,
+          isNonBootcamp: true,
+        },
+      };
+    }
+
+    const [minggu, user_kelas, portfolio] = await Promise.all([
+      this.findWeeks(activeCourse.id, userId),
+      this.getUserCourseRelation(userId, activeCourse.id),
+      this.findOnePortfolio(userId, activeCourse.id),
+    ]);
+
+    const weekState = (w: (typeof minggu)[number]) => {
+      const p = w.weekProgresses?.[0];
+      return { unlocked: p?.process === true, done: p?.quiz === true };
+    };
+    const totalWeeks = minggu.length;
+    const completedWeeks = minggu.filter((w) => weekState(w).done).length;
+    const currentWeek =
+      minggu.find((w) => {
+        const st = weekState(w);
+        return st.unlocked && !st.done;
+      }) ?? null;
+    const progress = {
+      totalWeeks,
+      completedWeeks,
+      percent: totalWeeks ? Math.round((completedWeeks / totalWeeks) * 100) : 0,
+      currentWeekId: currentWeek?.id ?? null,
+      currentWeekNumber: currentWeek?.weekNumber ?? null,
+      allDone: totalWeeks > 0 && completedWeeks === totalWeeks,
+    };
+
+    return {
+      view: 'partials/user/sidebar_user_profile/my_learning/start_learning/index',
+      data: {
+        course: activeCourse,
+        minggu,
+        progress,
+        user_kelas,
+        portfolio,
+        caps,
+        isProgramNotStarted,
+        isNonBootcamp: false,
+      },
+    };
+  }
+
+  async getPortfolioGuideFragmentData(userId: string, courseId?: string) {
+    const course = await this.findMyCourse(userId);
+    const activeCourse = this.resolveActiveCourse(course, courseId);
+
+    const [guide, unlocked] = activeCourse?.id
+      ? await Promise.all([
+          this.portfoliosService.getPortfolioGuide(activeCourse.id),
+          this.portfoliosService.hasCompletedLearning(userId, activeCourse.id),
+        ])
+      : [null, false];
+
+    return {
+      course: activeCourse,
+      guide,
+      unlocked,
+      caps: capabilitiesForCourse(activeCourse),
+    };
+  }
+
+  async getAssignmentFragmentData(userId: string, courseId?: string) {
+    const course = await this.findMyCourse(userId);
+    const activeCourse = this.resolveActiveCourse(course, courseId);
+    const caps = capabilitiesForCourse(activeCourse);
+
+    if (caps.finalAssignment) {
+      const finalAssignment = activeCourse?.id
+        ? await this.finalAssignmentService.findByCourse(activeCourse.id)
+        : null;
+      const [finalAssignmentSubmission, isLocked] = await Promise.all([
+        finalAssignment?.id && userId
+          ? this.finalAssignmentService.findSubmissionByUser(
+              finalAssignment.id,
+              userId,
+            )
+          : Promise.resolve(null),
+        activeCourse?.id && userId
+          ? this.finalAssignmentService.isLocked(activeCourse.id, userId)
+          : Promise.resolve(false),
+      ]);
+
+      return {
+        course: activeCourse,
+        stats: null,
+        weekSummaries: null,
+        caps,
+        finalAssignment,
+        finalAssignmentSubmission,
+        isLocked,
+      };
+    }
+
+    if (caps.structure !== 'weeks') {
+      return {
+        course: activeCourse,
+        stats: null,
+        weekSummaries: null,
+        caps,
+        finalAssignment: null,
+        finalAssignmentSubmission: null,
+      };
+    }
+
+    const [stats, weekSummaries] = await Promise.all([
+      activeCourse?.id
+        ? this.findLearningStats(activeCourse.id, userId)
+        : Promise.resolve(null),
+      this.findWeekSummaries(activeCourse?.id, userId),
+    ]);
+
+    return {
+      course: activeCourse,
+      stats,
+      weekSummaries,
+      caps,
+      finalAssignment: null,
+      finalAssignmentSubmission: null,
+    };
+  }
+
+  async getWeeklyTabFragmentData(userId: string, courseId?: string) {
+    const course = await this.findMyCourse(userId);
+    const activeCourse = this.resolveActiveCourse(course, courseId);
+
+    const [stats, weekSummaries] = await Promise.all([
+      activeCourse?.id
+        ? this.findLearningStats(activeCourse.id, userId)
+        : Promise.resolve(null),
+      this.findWeekSummaries(activeCourse?.id, userId),
+    ]);
+
+    return {
+      course: activeCourse,
+      stats,
+      weekSummaries,
+      caps: capabilitiesForCourse(activeCourse),
+    };
+  }
+
+  async getSessionDetailViewData(sessionId: string, userId: string) {
+    const detail = await this.findSessionDetail(sessionId, userId);
+
+    if (!detail.unlocked) {
+      return {
+        unlocked: false as const,
+        redirectUrl: `/program/myProgram/${userId}?courseId=${detail.course.id}`,
+      };
+    }
+
+    const byType = (t: string) =>
+      detail.session.materials.filter((m) => m.fileType === t);
+    const materialGroups = [
+      { type: 'pdf', icon: 'fa-file-pdf', items: byType('pdf') },
+      { type: 'ppt', icon: 'fa-file-powerpoint', items: byType('ppt') },
+      { type: 'video', icon: 'fa-circle-play', items: byType('video') },
+    ].filter((g) => g.items.length > 0);
+
+    const assignments = detail.session.assignments.map((a) => {
+      const answer = a.taskAnswers?.[0] ?? null;
+      const status: 'not_submitted' | 'in_review' | 'approved' | 'rejected' =
+        !answer
+          ? 'not_submitted'
+          : answer.process === 'approved'
+            ? 'approved'
+            : answer.process === 'rejected'
+              ? 'rejected'
+              : 'in_review';
+      return { ...a, answer, status, submitted: !!answer };
+    });
+    const logbook = detail.session.logbooks?.[0] ?? null;
+
+    const sessionCaps = capabilitiesForCourse(
+      detail.session?.weeks?.course ?? null,
+    );
+
+    const steps = [
+      { key: 'attendance', done: detail.attended, available: true },
+      {
+        key: 'materials',
+        done: detail.session.materials.length > 0 && detail.attended,
+        available: detail.session.materials.length > 0,
+      },
+      {
+        key: 'assignment',
+        done:
+          assignments.length > 0 &&
+          assignments.every((a) => a.status === 'approved'),
+        available: assignments.length > 0,
+      },
+      {
+        key: 'logbook',
+        done: detail.logbookDone,
+        available: sessionCaps.logbookEnabled,
+      },
+    ];
+    const stepsAvailable = steps.filter((x) => x.available);
+    const stepsDone = stepsAvailable.filter((x) => x.done).length;
+
+    return {
+      unlocked: true as const,
+      data: {
+        ...detail,
+        caps: sessionCaps,
+        materialGroups,
+        materialsCount: detail.session.materials.length,
+        materialsLocked: !detail.attended,
+        assignments,
+        logbook,
+        steps,
+        stepsDone,
+        stepsTotal: stepsAvailable.length,
+        stepsPercent: stepsAvailable.length
+          ? Math.round((stepsDone / stepsAvailable.length) * 100)
+          : 0,
+        bareShell: true,
+      },
+    };
   }
 }
