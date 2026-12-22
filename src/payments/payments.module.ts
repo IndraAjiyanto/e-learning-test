@@ -1,6 +1,9 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { PaymentsController } from './payments.controller';
+import { PaymentEnrollmentService } from './services/payment-enrollment.service';
+import { PaymentCheckoutService } from './services/payment-checkout.service';
+import { PaymentInstallmentQueryService } from './services/payment-installment-query.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
@@ -40,7 +43,17 @@ import { PaymentSettingsModule } from 'src/payment-settings/payment-settings.mod
     PaymentSettingsModule,
   ],
   controllers: [PaymentsController, ApiPaymentController],
-  providers: [PaymentsService],
-  exports: [PaymentsService],
+  providers: [
+    PaymentsService,
+    PaymentEnrollmentService,
+    PaymentCheckoutService,
+    PaymentInstallmentQueryService,
+  ],
+  exports: [
+    PaymentsService,
+    PaymentEnrollmentService,
+    PaymentCheckoutService,
+    PaymentInstallmentQueryService,
+  ],
 })
 export class PaymentsModule {}

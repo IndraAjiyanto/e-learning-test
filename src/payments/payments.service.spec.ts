@@ -13,6 +13,9 @@ import { Session } from '../entities/session.entity';
 import { VoucherService } from '../voucher/voucher.service';
 import { InvoiceService } from '../invoice/invoice.service';
 import { PaymentsService } from './payments.service';
+import { PaymentEnrollmentService } from './services/payment-enrollment.service';
+import { PaymentCheckoutService } from './services/payment-checkout.service';
+import { PaymentInstallmentQueryService } from './services/payment-installment-query.service';
 import { InstallmentPaymentService } from '../installment_payment/installment-payment.service';
 import { NotificationService } from '../common/notification/notification.service';
 
@@ -55,6 +58,9 @@ describe('PaymentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentsService,
+        PaymentEnrollmentService,
+        PaymentCheckoutService,
+        PaymentInstallmentQueryService,
         { provide: getRepositoryToken(Payment), useValue: paymentRepo },
         { provide: getRepositoryToken(Course), useValue: {} },
         { provide: getRepositoryToken(User), useValue: {} },

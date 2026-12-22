@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CoursesService } from './courses.service';
 import { CoursesController } from './courses.controller';
+import { CourseCatalogService } from './services/course-catalog.service';
+import { CourseLearningService } from './services/course-learning.service';
+import { CourseAdminService } from './services/course-admin.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Course } from 'src/entities/course.entity';
 import { User } from 'src/entities/user.entity';
@@ -67,13 +70,11 @@ import { PortfoliosModule } from 'src/portfolios/portfolios.module';
       QuizProgress,
       Mentorings,
       Registration,
-      WeekProgress,
       MentorLogbook,
       CourseQuestions,
       ProgramBenefits,
       Participants,
       CourseFlow,
-      Installment,
       Alumni,
       Portofolios,
       PortfolioGuide,
@@ -87,7 +88,17 @@ import { PortfoliosModule } from 'src/portfolios/portfolios.module';
     PaymentSettingsModule,
   ],
   controllers: [CoursesController],
-  providers: [CoursesService],
-  exports: [CoursesService],
+  providers: [
+    CoursesService,
+    CourseCatalogService,
+    CourseLearningService,
+    CourseAdminService,
+  ],
+  exports: [
+    CoursesService,
+    CourseCatalogService,
+    CourseLearningService,
+    CourseAdminService,
+  ],
 })
 export class CoursesModule {}
