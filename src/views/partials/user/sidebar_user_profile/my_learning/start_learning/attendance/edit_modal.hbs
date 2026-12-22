@@ -1,137 +1,430 @@
-<!-- Edit Attendance Popup Modal -->
+{{!--
+  Komponen: Attendance Submission Modal (Student Learning Workspace & Attendance Tab)
+  Lokasi: src/views/partials/user/sidebar_user_profile/my_learning/start_learning/attendance/edit_modal.hbs
+--}}
+
+<!-- Attendance Form Modal -->
 <div
   x-show="showEditModal"
+  x-cloak
+  style="display: none;"
   id="attendance-edit-modal"
-  class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="attendance-modal-title"
+  @keydown.escape.window="if (showEditModal && !savingAttendance) { showEditModal = false; statusDropdownOpen = false; }"
+  @click.self="if (!savingAttendance) { showEditModal = false; statusDropdownOpen = false; }"
+  x-transition:enter="transition ease-out duration-200"
+  x-transition:enter-start="opacity-0"
+  x-transition:enter-end="opacity-100"
+  x-transition:leave="transition ease-in duration-150"
+  x-transition:leave-start="opacity-100"
+  x-transition:leave-end="opacity-0"
+  class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0B1F3B]/60 p-4 backdrop-blur-sm"
 >
   <div
-    class="relative max-h-[calc(100dvh-2rem)] w-full max-w-[615px] overflow-y-auto rounded-[12px] bg-white p-5 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] sm:p-8 lg:px-14 lg:py-16"
+    @click.stop
+    x-show="showEditModal"
+    x-transition:enter="transition ease-out duration-200"
+    x-transition:enter-start="opacity-0 translate-y-3 sm:scale-95"
+    x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+    x-transition:leave="transition ease-in duration-150"
+    x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+    x-transition:leave-end="opacity-0 translate-y-2 sm:scale-95"
+    class="relative flex w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[#D8E6F6] bg-white shadow-2xl"
   >
-    <div class="flex w-full flex-col items-start gap-6 sm:gap-[30px]">
-
-      <!-- Attendance Status Field -->
-      <div class="content-stretch flex flex-col gap-[10px] items-start relative shrink-0 w-full">
-        <div class="content-stretch flex flex-col items-start relative shrink-0">
-          <p class="[word-break:break-word] font-inter font-medium leading-[normal] relative shrink-0 text-sm text-[#003060]">
-            {{default (t 'test.attendance.attendanceStatus') 'Attendance Status'}}
+    <!-- Branded Navy Header -->
+    <div class="flex items-start justify-between gap-4 bg-[#003060] px-5 py-4 sm:px-6 sm:py-5">
+      <div class="flex min-w-0 items-start gap-3.5">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            <path d="m9 14 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h2
+            id="attendance-modal-title"
+            class="font-montserrat text-base font-bold leading-snug text-white sm:text-lg"
+          >
+            {{default (t 'test.attendance.title') 'Formulir Kehadiran'}}
+          </h2>
+          <p class="mt-0.5 font-inter text-xs leading-relaxed text-white/75">
+            {{default (t 'test.attendance.subtitle') 'Konfirmasi kehadiranmu untuk membuka akses materi pada sesi ini.'}}
           </p>
         </div>
-        <div class="relative w-full bg-white" @click.outside="statusDropdownOpen = false">
+      </div>
+
+      <button
+        type="button"
+        @click="if (!savingAttendance) { showEditModal = false; statusDropdownOpen = false; }"
+        :disabled="savingAttendance"
+        aria-label="Close modal"
+        class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/10 text-white/90 transition-colors hover:bg-white/20 hover:text-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Scrollable Modal Body -->
+    <div class="max-h-[calc(100dvh-12rem)] space-y-5 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
+      <!-- Active Session Context Banner -->
+      <template x-if="editSessionLabel">
+        <div class="flex items-center gap-3 rounded-xl border border-[#D8E6F6] bg-[#F4F8FD] px-3.5 py-2.5">
+          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D8E6F6] bg-white text-[#003060] shadow-sm">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <span class="block font-inter text-[11px] font-semibold uppercase tracking-wider text-[#5B7494]">
+              {{default (t 'test.attendance.sessionLabel') 'Sesi Pertemuan'}}
+            </span>
+            <p class="truncate font-inter text-sm font-semibold text-[#0B1F3B]" x-text="editSessionLabel"></p>
+          </div>
+        </div>
+      </template>
+
+      <!-- Attendance Status Selector Cards -->
+      <div class="space-y-2.5">
+        <label class="block font-inter text-sm font-semibold text-[#1E293B]">
+          {{default (t 'test.attendance.attendanceStatus') 'Status Kehadiran'}}
+          <span class="text-[#DC2626]">*</span>
+        </label>
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup">
+          <!-- Primary Option: Present / Hadir (Full Width) -->
           <button
             type="button"
-            @click="statusDropdownOpen = !statusDropdownOpen"
-            class="flex h-[60px] w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-white p-[10px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]"
+            role="radio"
+            :aria-checked="editStatus === 'present'"
+            @click="editStatus = 'present'"
+            :class="editStatus === 'present'
+              ? 'border-[#16A34A] bg-[#F0FDF4] ring-2 ring-[#16A34A]/20'
+              : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'"
+            class="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all sm:col-span-2"
           >
-            <p
-              class="min-w-0 flex-1 truncate text-left font-inter text-base font-medium leading-[normal] sm:text-lg"
-              :class="editStatus ? 'text-[#003060]' : 'text-[rgba(0,0,0,0.5)]'"
-              x-text="editStatus ? statusLabels[editStatus] : '{{default (t 'test.attendance.selectStatus') 'Select attendance status'}}'"
-            ></p>
-            <div class="flex items-center justify-center relative shrink-0">
-              <div class="-scale-y-100 flex-none transition-transform duration-200" :class="statusDropdownOpen ? 'rotate-180' : ''">
-                <div class="relative size-7 sm:size-[35px]">
-                  <img alt="" class="absolute block inset-0 max-w-none size-full" src="/public/image/user_profile/arrow-down.svg" />
-                </div>
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                :class="editStatus === 'present'
+                  ? 'bg-[#DCFCE7] text-[#16A34A]'
+                  : 'bg-[#F1F5F9] text-[#64748B] group-hover:bg-[#E2E8F0]'"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+              </span>
+              <div class="min-w-0">
+                <p
+                  :class="editStatus === 'present' ? 'text-[#14532D]' : 'text-[#0F172A]'"
+                  class="font-inter text-sm font-semibold leading-tight"
+                  x-text="statusLabels.present"
+                ></p>
+                <p
+                  :class="editStatus === 'present' ? 'text-[#15803D]' : 'text-[#64748B]'"
+                  class="mt-0.5 font-inter text-xs leading-snug"
+                >
+                  {{default (t 'test.attendance.presentDesc') 'Saya hadir dan mengikuti sesi pembelajaran ini'}}
+                </p>
               </div>
             </div>
+            <span
+              :class="editStatus === 'present'
+                ? 'border-[#16A34A] bg-[#16A34A] text-white'
+                : 'border-[#CBD5E1] bg-white text-transparent'"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+            >
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
           </button>
 
-          <!-- Status Options -->
-          <div
-            x-show="statusDropdownOpen"
-            x-transition
-            class="absolute left-0 top-full z-10 mt-2 w-full rounded-[12px] bg-white py-[10px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)]"
-            style="display: none;"
+          <!-- Option 2: Permission / Izin -->
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="editStatus === 'permission'"
+            @click="editStatus = 'permission'"
+            :class="editStatus === 'permission'
+              ? 'border-[#0284C7] bg-[#F0F9FF] ring-2 ring-[#0284C7]/20'
+              : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'"
+            class="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all"
           >
-            <template x-for="key in Object.keys(statusLabels)" :key="key">
-              <button
-                type="button"
-                @click="editStatus = key; statusDropdownOpen = false"
-                class="w-full cursor-pointer px-5 py-[10px] text-left font-inter text-base font-medium hover:bg-[#F3F4F6] sm:text-lg"
-                :class="editStatus === key ? 'text-[#003060]' : 'text-black'"
-                x-text="statusLabels[key]"
-              ></button>
-            </template>
-          </div>
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span
+                :class="editStatus === 'permission'
+                  ? 'bg-[#E0F2FE] text-[#0284C7]'
+                  : 'bg-[#F1F5F9] text-[#64748B] group-hover:bg-[#E2E8F0]'"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+              </span>
+              <span
+                :class="editStatus === 'permission' ? 'text-[#0C4A6E]' : 'text-[#0F172A]'"
+                class="truncate font-inter text-sm font-semibold"
+                x-text="statusLabels.permission"
+              ></span>
+            </div>
+            <span
+              :class="editStatus === 'permission'
+                ? 'border-[#0284C7] bg-[#0284C7] text-white'
+                : 'border-[#CBD5E1] bg-white text-transparent'"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+            >
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <!-- Option 3: Sick / Sakit -->
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="editStatus === 'sick'"
+            @click="editStatus = 'sick'"
+            :class="editStatus === 'sick'
+              ? 'border-[#D97706] bg-[#FFFBEB] ring-2 ring-[#D97706]/20'
+              : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'"
+            class="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span
+                :class="editStatus === 'sick'
+                  ? 'bg-[#FEF3C7] text-[#D97706]'
+                  : 'bg-[#F1F5F9] text-[#64748B] group-hover:bg-[#E2E8F0]'"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                  <path d="M12 8v6"></path>
+                  <path d="M9 11h6"></path>
+                </svg>
+              </span>
+              <span
+                :class="editStatus === 'sick' ? 'text-[#78350F]' : 'text-[#0F172A]'"
+                class="truncate font-inter text-sm font-semibold"
+                x-text="statusLabels.sick"
+              ></span>
+            </div>
+            <span
+              :class="editStatus === 'sick'
+                ? 'border-[#D97706] bg-[#D97706] text-white'
+                : 'border-[#CBD5E1] bg-white text-transparent'"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+            >
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <!-- Option 4: Absent / Alpa -->
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="editStatus === 'absent'"
+            @click="editStatus = 'absent'"
+            :class="editStatus === 'absent'
+              ? 'border-[#DC2626] bg-[#FEF2F2] ring-2 ring-[#DC2626]/20'
+              : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'"
+            class="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span
+                :class="editStatus === 'absent'
+                  ? 'bg-[#FEE2E2] text-[#DC2626]'
+                  : 'bg-[#F1F5F9] text-[#64748B] group-hover:bg-[#E2E8F0]'"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="15" y1="9" x2="9" y2="15"></line>
+                  <line x1="9" y1="9" x2="15" y2="15"></line>
+                </svg>
+              </span>
+              <span
+                :class="editStatus === 'absent' ? 'text-[#7F1D1D]' : 'text-[#0F172A]'"
+                class="truncate font-inter text-sm font-semibold"
+                x-text="statusLabels.absent"
+              ></span>
+            </div>
+            <span
+              :class="editStatus === 'absent'
+                ? 'border-[#DC2626] bg-[#DC2626] text-white'
+                : 'border-[#CBD5E1] bg-white text-transparent'"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+            >
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <!-- Option 5: No Information / Tidak Ada Informasi -->
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="editStatus === 'no_information'"
+            @click="editStatus = 'no_information'"
+            :class="editStatus === 'no_information'
+              ? 'border-[#475569] bg-[#F8FAFC] ring-2 ring-[#475569]/20'
+              : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1] hover:bg-[#F8FAFC]'"
+            class="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-all"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span
+                :class="editStatus === 'no_information'
+                  ? 'bg-[#E2E8F0] text-[#334155]'
+                  : 'bg-[#F1F5F9] text-[#64748B] group-hover:bg-[#E2E8F0]'"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+              </span>
+              <span
+                :class="editStatus === 'no_information' ? 'text-[#1E293B]' : 'text-[#0F172A]'"
+                class="truncate font-inter text-sm font-semibold"
+                x-text="statusLabels.no_information"
+              ></span>
+            </div>
+            <span
+              :class="editStatus === 'no_information'
+                ? 'border-[#475569] bg-[#475569] text-white'
+                : 'border-[#CBD5E1] bg-white text-transparent'"
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors"
+            >
+              <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+          </button>
         </div>
       </div>
 
       <!-- Notes Field -->
-      <div class="content-stretch flex flex-col gap-[10px] items-start relative shrink-0 w-full">
-        <div class="content-stretch flex flex-col items-start relative shrink-0">
-          <p class="[word-break:break-word] font-inter font-medium leading-[normal] relative shrink-0 text-sm text-[#003060]">
-            {{default (t 'test.attendance.notes') 'Notes'}}
-          </p>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label
+            for="attendance-modal-notes"
+            class="font-inter text-sm font-semibold text-[#1E293B]"
+          >
+            {{default (t 'test.attendance.notes') 'Catatan'}}
+          </label>
+          <span class="font-inter text-xs text-[#64748B]">
+            {{default (t 'test.attendance.optional') 'Opsional'}} ·
+            <span x-text="(editNotes || '').length">0</span>/300
+          </span>
         </div>
-        <div class="bg-white content-stretch flex items-center relative shrink-0 w-full">
-          <textarea
-            x-model="editNotes"
-            placeholder="{{default (t 'test.attendance.placeholderNotes') 'Enter attendance notes...'}}"
-            rows="2"
-            class="w-full resize-none rounded-[12px] bg-white p-[10px] font-inter text-base font-medium leading-[normal] text-[#003060] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] placeholder:text-[rgba(0,0,0,0.5)] focus:outline-none sm:text-lg"
-          ></textarea>
-        </div>
+        <textarea
+          id="attendance-modal-notes"
+          x-model="editNotes"
+          maxlength="300"
+          rows="3"
+          placeholder="{{default (t 'test.attendance.placeholderNotes') 'Tambahkan keterangan jika izin, sakit, atau catatan lainnya...'}}"
+          class="w-full resize-none rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 font-inter text-sm leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] transition-colors focus:border-[#003060] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003060]/15"
+        ></textarea>
       </div>
-
-      <!-- Buttons -->
-      <div class="flex w-full flex-col-reverse items-center justify-center gap-3 sm:flex-row sm:gap-[15px]">
-        <button
-          @click="showEditModal = false"
-          class="flex h-[45px] w-full items-center justify-center rounded-[6px] border border-solid border-[#003060] bg-white p-[10px] transition-shadow hover:shadow-sm sm:flex-1"
-        >
-          <span class="font-inter font-medium leading-[normal] text-sm text-black">{{default (t 'test.attendance.cancel') 'Cancel'}}</span>
-        </button>
-        <button
-          @click="saveAttendance()"
-          :disabled="!editStatus"
-          :class="!editStatus ? 'opacity-50 cursor-not-allowed' : ''"
-          class="flex h-[45px] w-full items-center justify-center rounded-[6px] border border-solid border-[#003060] bg-[#003060] p-[10px] transition-shadow hover:shadow-sm sm:flex-1"
-        >
-          <span class="font-inter font-medium leading-[normal] text-sm text-white">{{default (t 'test.attendance.saveAttendance') 'Save'}}</span>
-        </button>
-      </div>
-
     </div>
 
-    <!-- Close Button -->
-    <button
-      type="button"
-      @click="showEditModal = false"
-      class="absolute right-3 top-3 block size-8 cursor-pointer sm:right-5 sm:top-5 sm:size-[35px]"
-    >
-      <img alt="Close" class="absolute block inset-0 max-w-none size-full" src="/public/image/user_profile/close.svg" />
-    </button>
+    <!-- Footer Action Bar -->
+    <div class="flex flex-col-reverse items-center justify-end gap-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 sm:flex-row sm:gap-3 sm:px-6">
+      <button
+        type="button"
+        @click="showEditModal = false; statusDropdownOpen = false;"
+        :disabled="savingAttendance"
+        class="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-4 font-inter text-sm font-semibold text-[#334155] transition-colors hover:border-[#94A3B8] hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[116px]"
+      >
+        {{default (t 'test.attendance.cancel') 'Batal'}}
+      </button>
+
+      <button
+        type="button"
+        @click="saveAttendance()"
+        :disabled="!editStatus || savingAttendance"
+        class="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#003060] px-5 font-inter text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#00254a] active:bg-[#001b36] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[176px]"
+      >
+        <template x-if="savingAttendance">
+          <svg class="h-4 w-4 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+        </template>
+        <template x-if="!savingAttendance">
+          <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </template>
+        <span
+          x-text="savingAttendance
+            ? '{{default (t 'test.attendance.saving') 'Menyimpan...'}}'
+            : '{{default (t 'test.attendance.saveAttendance') 'Simpan Kehadiran'}}'"
+        ></span>
+      </button>
+    </div>
   </div>
 </div>
 
-<!-- Success Popup Modal -->
+<!-- Success Popup Modal (Backward-compatible fallback) -->
 <div
   x-show="showSuccessPopup"
+  x-cloak
+  style="display: none;"
   @click="showSuccessPopup = false"
   id="attendance-success-modal"
-  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs transition-all duration-300 ease-out"
   role="dialog"
   aria-modal="true"
   aria-labelledby="attendance-success-title"
+  x-transition:enter="transition ease-out duration-200"
+  x-transition:enter-start="opacity-0"
+  x-transition:enter-end="opacity-100"
+  x-transition:leave="transition ease-in duration-150"
+  x-transition:leave-start="opacity-100"
+  x-transition:leave-end="opacity-0"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1F3B]/60 p-4 backdrop-blur-sm"
 >
   <div
     @click.stop
-    class="bg-white rounded-[12px] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] p-8 w-[270px] scale-90 transition-all duration-300 ease-out flex flex-col items-center text-center space-y-4 relative"
+    class="flex w-full max-w-[360px] flex-col items-center rounded-2xl border border-[#D8E6F6] bg-white p-6 text-center shadow-2xl"
   >
-    <!-- Success Icon -->
-    <div class="mb-2">
-      <img
-        src="/public/image/user_profile/wavy-check.svg"
-        alt="Success"
-        class="w-[100px] h-[100px] mx-auto object-contain"
-      />
+    <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full border-8 border-[#F0FDF4] bg-[#DCFCE7] text-[#16A34A]">
+      <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
     </div>
-
-    <!-- Success Title -->
     <h2
-      class="font-inter font-medium text-sm leading-[normal] text-[#003060] text-center"
+      id="attendance-success-title"
+      class="font-montserrat text-base font-bold text-[#0F172A]"
     >
-      Success!
+      {{default (t 'test.attendance.recordedTitle') 'Kehadiran Tercatat'}}
     </h2>
+    <p class="mt-1 font-inter text-xs leading-relaxed text-[#64748B]">
+      {{default (t 'test.attendance.recordedDesc') 'Kehadiran kamu pada sesi ini berhasil disimpan.'}}
+    </p>
+    <button
+      type="button"
+      @click="showSuccessPopup = false"
+      class="mt-5 inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-[#003060] px-4 font-inter text-sm font-semibold text-white transition-colors hover:bg-[#00254a]"
+    >
+      OK
+    </button>
   </div>
 </div>

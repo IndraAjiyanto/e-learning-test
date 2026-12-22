@@ -23,9 +23,12 @@
     courseId: '{{#if course.id}}{{course.id}}{{else if activeCourse.id}}{{activeCourse.id}}{{/if}}',
     currentUserId: '{{user.id}}',
     showEditModal: false,
+    showSuccessPopup: false,
     statusDropdownOpen: false,
+    savingAttendance: false,
     editAttendanceId: null,
     editSessionId: null,
+    editSessionLabel: '',
     attendanceWeekId: null,
     editStatus: 'present',
     editNotes: '',
@@ -36,17 +39,23 @@
       'absent': '{{default (t 'test.attendance.absent') 'Absent'}}',
       'no_information': '{{default (t 'test.attendance.noInformation') 'No Information'}}'
     },
-    openEditModal(attendanceId, sessionId, currentStatus, currentNotes, weekId) {
+    openEditModal(attendanceId, sessionId, currentStatus, currentNotes, weekId, session) {
       this.editAttendanceId = attendanceId || null;
       this.editSessionId = sessionId;
       this.attendanceWeekId = weekId || null;
+      this.editSessionLabel = session
+        ? (session.sessionOrder
+            ? 'Session ' + session.sessionOrder + (session.topic ? ' — ' + session.topic : '')
+            : (session.topic || ''))
+        : '';
       this.editStatus = currentStatus || 'present';
       this.editNotes = currentNotes || '';
+      this.savingAttendance = false;
       this.statusDropdownOpen = false;
       this.showEditModal = true;
     },
     async saveAttendance() {
-      if (!this.editStatus || !this.editSessionId) return;
+      if (!this.editStatus || !this.editSessionId || this.savingAttendance) return;
 
       if (this.editAttendanceId) {
         if (typeof showErrorToast === 'function') {
@@ -66,8 +75,8 @@
         this.showEditModal = false;
         window.dispatchEvent(new CustomEvent('toast:success', {
           detail: {
-            title: '{{default (t 'test.attendance.saveAttendance') 'Attendance Recorded'}}',
-            description: 'Successfully submitted attendance'
+            title: '{{default (t 'test.attendance.recordedTitle') 'Attendance Recorded'}}',
+            description: '{{default (t 'test.attendance.recordedDesc') 'Successfully submitted attendance'}}'
           }
         }));
         window.dispatchEvent(new CustomEvent('attendance-recorded', {
@@ -76,13 +85,14 @@
         return;
       }
 
+      this.savingAttendance = true;
       try {
         const response = await fetch(`/attendance/${this.editSessionId}/${this.currentUserId}/${this.courseId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
           body: JSON.stringify({
             status: this.editStatus,
-            notes: this.editNotes || '-'
+            notes: (this.editNotes || '').trim() || '-'
           })
         });
 
@@ -92,8 +102,8 @@
 
           window.dispatchEvent(new CustomEvent('toast:success', {
             detail: {
-              title: '{{default (t 'test.attendance.saveAttendance') 'Attendance Recorded'}}',
-              description: data.message || 'Successfully submitted attendance'
+              title: '{{default (t 'test.attendance.recordedTitle') 'Attendance Recorded'}}',
+              description: data.message || '{{default (t 'test.attendance.recordedDesc') 'Successfully submitted attendance'}}'
             }
           }));
 
@@ -123,10 +133,12 @@
             }
           }));
         }
+      } finally {
+        this.savingAttendance = false;
       }
     }
   }"
-  @open-attendance-modal.window="openEditModal($event.detail.attendanceId, $event.detail.session?.id || $event.detail.sessionId, $event.detail.currentStatus, $event.detail.currentNotes, $event.detail.weekId)"
+  @open-attendance-modal.window="openEditModal($event.detail.attendanceId, $event.detail.session?.id || $event.detail.sessionId, $event.detail.currentStatus, $event.detail.currentNotes, $event.detail.weekId, $event.detail.session)"
 >
 
 {{!-- Learning schedule --}}

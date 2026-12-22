@@ -6,9 +6,11 @@
     showEditModal: false,
     showSuccessPopup: false,
     statusDropdownOpen: false,
+    savingAttendance: false,
     editAttendanceId: null,
     editSessionId: null,
-    editStatus: '',
+    editSessionLabel: '',
+    editStatus: 'present',
     editNotes: '',
     statusLabels: {
       'present': '{{default (t 'test.attendance.present') 'Present'}}',
@@ -84,47 +86,54 @@
     },
     openEditModalForSession(session) {
       const attendance = this.attendanceOf(session);
+      const label = session
+        ? (session.sessionOrder
+            ? 'Session ' + session.sessionOrder + (session.topic ? ' — ' + session.topic : '')
+            : (session.topic || ''))
+        : '';
       this.openEditModal(
         attendance ? attendance.id : null,
         session.id,
-        attendance ? attendance.status : '',
-        attendance ? attendance.notes : ''
+        attendance ? attendance.status : 'present',
+        attendance ? attendance.notes : '',
+        label
       );
     },
-    openEditModal(attendanceId, sessionId, currentStatus, currentNotes) {
+    openEditModal(attendanceId, sessionId, currentStatus, currentNotes, sessionLabel) {
       this.editAttendanceId = attendanceId;
       this.editSessionId = sessionId;
-      this.editStatus = currentStatus || '';
+      this.editSessionLabel = sessionLabel || '';
+      this.editStatus = currentStatus || 'present';
       this.editNotes = currentNotes || '';
+      this.savingAttendance = false;
       this.statusDropdownOpen = false;
       this.showEditModal = true;
     },
     async saveAttendance() {
-      if (!this.editStatus) return;
+      if (!this.editStatus || this.savingAttendance) return;
       if (this.editAttendanceId) {
-        // No user-role update endpoint exists yet (only an admin-only
-        // PATCH /attendance/:attendanceId/:sessionId) — editing an
-        // already-submitted attendance record is not wired up.
         showErrorToast('Attendance not updated', '{{t 'test.startLearning.editAttendanceUnavailable'}}');
         return;
       }
+      this.savingAttendance = true;
       try {
-        // Reuses the existing POST /attendance/:sessionId/:userId/:courseId
-        // (the same route the legacy full-page form at
-        // src/views/user/attendance/create.hbs already submits to) — the
-        // Accept header switches its response from a redirect to JSON.
         const response = await fetch(`/attendance/${this.editSessionId}/${this.currentUserId}/${this.courseId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
           body: JSON.stringify({
             status: this.editStatus,
-            notes: this.editNotes
+            notes: (this.editNotes || '').trim() || '-'
           })
         });
         const data = await response.json();
         if (data.success) {
           this.showEditModal = false;
-          this.showSuccessPopup = true;
+          window.dispatchEvent(new CustomEvent('toast:success', {
+            detail: {
+              title: '{{default (t 'test.attendance.recordedTitle') 'Attendance Recorded'}}',
+              description: data.message || '{{default (t 'test.attendance.recordedDesc') 'Successfully submitted attendance'}}'
+            }
+          }));
           if (this.loadedWeekId !== null) {
             delete this.sessionsCache[this.loadedWeekId];
             this.loadSessions(this.loadedWeekId);
@@ -134,6 +143,8 @@
         }
       } catch (error) {
         showErrorToast('Attendance not updated', 'The request did not go through. Check your connection and try again.');
+      } finally {
+        this.savingAttendance = false;
       }
     }
   }"

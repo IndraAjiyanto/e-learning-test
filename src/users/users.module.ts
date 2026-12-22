@@ -1,20 +1,23 @@
 import { Module } from '@nestjs/common';
-import { UsersService } from './users.service';
-import { UsersController } from './users.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { User } from 'src/entities/user.entity';
+import { CommonModule } from 'src/common/common.module';
+import { EmailService } from 'src/common/email/email.service';
+import { Certificates } from 'src/entities/certificate.entity';
 import { Course } from 'src/entities/course.entity';
+import { CourseType } from 'src/entities/course_type.entity';
+import { Logbook } from 'src/entities/logbook.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { Quiz } from 'src/entities/quiz.entity';
 import { QuizProgress } from 'src/entities/quiz_progress.entity';
-import { Weeks } from 'src/entities/weeks.entity';
-import { UserCourse } from 'src/entities/user_course.entity';
 import { Score } from 'src/entities/score.entity';
-import { Logbook } from 'src/entities/logbook.entity';
-import { Certificates } from 'src/entities/certificate.entity';
-import { CourseType } from 'src/entities/course_type.entity';
-import { CommonModule } from 'src/common/common.module';
-import { EmailService } from 'src/common/email/email.service';
+import { User } from 'src/entities/user.entity';
+import { UserCourse } from 'src/entities/user_course.entity';
+import { Weeks } from 'src/entities/weeks.entity';
+import { UserAccountService } from './services/user-account.service';
+import { UserProfileService } from './services/user-profile.service';
+import { UserVerificationService } from './services/user-verification.service';
+import { UsersController } from './users.controller';
+import { UsersService } from './users.service';
 
 @Module({
   imports: [
@@ -34,7 +37,18 @@ import { EmailService } from 'src/common/email/email.service';
     CommonModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService, EmailService],
-  exports: [UsersService],
+  providers: [
+    UsersService,
+    UserVerificationService,
+    UserAccountService,
+    UserProfileService,
+    EmailService,
+  ],
+  exports: [
+    UsersService,
+    UserVerificationService,
+    UserAccountService,
+    UserProfileService,
+  ],
 })
 export class UsersModule {}
