@@ -2,6 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CoursesService } from './courses.service';
+import { CourseCatalogService } from './services/course-catalog.service';
+import { CourseLearningService } from './services/course-learning.service';
+import { CourseAdminService } from './services/course-admin.service';
 import { Course } from 'src/entities/course.entity';
 import { PortfolioGuide } from 'src/entities/portfolio-guide.entity';
 import { User } from 'src/entities/user.entity';
@@ -68,6 +71,9 @@ describe('CoursesService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CoursesService,
+        CourseCatalogService,
+        CourseLearningService,
+        CourseAdminService,
         { provide: getRepositoryToken(Course), useValue: courseRepo },
         {
           provide: getRepositoryToken(PortfolioGuide),

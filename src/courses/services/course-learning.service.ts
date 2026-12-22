@@ -1,0 +1,852 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  In,
+  ObjectLiteral,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { Course } from 'src/entities/course.entity';
+import { User } from 'src/entities/user.entity';
+import { UserCourse } from 'src/entities/user_course.entity';
+import { Category } from 'src/entities/category.entity';
+import { CourseType } from 'src/entities/course_type.entity';
+import { Weeks } from 'src/entities/weeks.entity';
+import { WeekProgress } from 'src/entities/week_progress.entity';
+import { Session } from 'src/entities/session.entity';
+import { SessionProgress } from 'src/entities/session_progress.entity';
+import { Quiz } from 'src/entities/quiz.entity';
+import { QuizProgress } from 'src/entities/quiz_progress.entity';
+import { Score } from 'src/entities/score.entity';
+import { Attendance } from 'src/entities/attendance.entity';
+import { Assignment } from 'src/entities/assignment.entity';
+import { AnswerTask } from 'src/entities/answer_task.entity';
+import { Logbook } from 'src/entities/logbook.entity';
+import { Payment } from 'src/entities/payment.entity';
+import { Registration } from 'src/entities/registration.entity';
+import { Portofolios } from 'src/entities/portofolios.entity';
+import { Syllabus } from 'src/entities/syllabus.entity';
+
+@Injectable()
+export class CourseLearningService {
+  constructor(
+    @InjectRepository(Course)
+    private readonly courseRepository: Repository<Course>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectRepository(UserCourse)
+    private readonly userCourseRepository: Repository<UserCourse>,
+    @InjectRepository(Category)
+    private readonly categoryRepository: Repository<Category>,
+    @InjectRepository(CourseType)
+    private readonly courseTypeRepository: Repository<CourseType>,
+    @InjectRepository(Weeks)
+    private readonly weeksRepository: Repository<Weeks>,
+    @InjectRepository(WeekProgress)
+    private readonly weekProgressRepository: Repository<WeekProgress>,
+    @InjectRepository(Session)
+    private readonly sessionRepository: Repository<Session>,
+    @InjectRepository(SessionProgress)
+    private readonly sessionProgressRepository: Repository<SessionProgress>,
+    @InjectRepository(Quiz)
+    private readonly quizRepository: Repository<Quiz>,
+    @InjectRepository(Payment)
+    private readonly paymentRepository: Repository<Payment>,
+    @InjectRepository(Registration)
+    private readonly registrationRepository: Repository<Registration>,
+    @InjectRepository(Portofolios)
+    private readonly portfolioRepository: Repository<Portofolios>,
+  ) {}
+
+  async addUserToCourse(userId: string, courseId: string) {
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new NotFoundException('User Not Found');
+    }
+
+    const course = await this.courseRepository.findOne({
+      where: { id: courseId },
+      relations: ['weeks', 'weeks.session'],
+    });
+    if (!course) {
+      throw new NotFoundException('Program Not Found');
+    }
+
+    const alreadyJoined = await this.userCourseRepository.findOne({
+      where: { user: { id: userId }, course: { id: courseId } },
+    });
+    if (alreadyJoined) {
+      throw new BadRequestException('User already joined the program');
+    }
+
+    const [pendingCount, enrolledCount] = await Promise.all([
+      course.checkPaid === true
+        ? this.paymentRepository.count({
+            where: { course: { id: courseId }, process: 'process' },
+          })
+        : this.registrationRepository.count({
+            where: { course: { id: courseId }, process: 'process' },
+          }),
+      this.userCourseRepository.count({
+        where: { course: { id: courseId } },
+      }),
+    ]);
+    const totalUsers = pendingCount + enrolledCount;
+
+    if (
+      course.quota !== null &&
+      course.quota !== undefined &&
+      course.quota > 0 &&
+      totalUsers >= course.quota
+    ) {
+      throw new BadRequestException('The program is currently full');
+    }
+
+    const userCourses = this.userCourseRepository.create({
+      progress: false,
+      user,
+      course,
+    });
+    await this.userCourseRepository.save(userCourses);
+
+    if (course.weeks.length > 0) {
+      await this.initializeInitialProgress(courseId, user, userCourses);
+    }
+  }
+
+  private async initializeInitialProgress(
+    courseId: string,
+    user: User,
+    userCourses: UserCourse,
+  ) {
+    const weeks = await this.weeksRepository.findOne({
+      where: { course: { id: courseId }, weekNumber: 1 },
+      relations: ['session'],
+    });
+    const lastWeek = await this.weeksRepository.findOne({
+      where: { course: { id: courseId }, isFinal: true },
+    });
+
+    if (weeks) {
+      const existingWeekProgress = await this.weekProgressRepository.findOne({
+        where: { week: { id: weeks.id }, user: { id: user.id } },
+      });
+      await this.weekProgressRepository.save({
+        ...(existingWeekProgress ? { id: existingWeekProgress.id } : {}),
+        week: weeks,
+        user,
+        process: true,
+        quiz: false,
+      });
+
+      const session = await this.sessionRepository.findOne({
+        where: { weeks: { id: weeks.id }, sessionOrder: 1 },
+        relations: [],
+      });
+      if (session) {
+        const existingSessionProgress =
+          await this.sessionProgressRepository.findOne({
+            where: {
+              session: { id: session.id },
+              user: { id: user.id },
+            },
+          });
+        await this.sessionProgressRepository.save({
+          ...(existingSessionProgress
+            ? { id: existingSessionProgress.id }
+            : {}),
+          session,
+          user,
+          isAttended: true,
+          logbook: false,
+        });
+      }
+    } else if (lastWeek) {
+      const lastWeekProgress = await this.weekProgressRepository.findOne({
+        where: {
+          week: { id: lastWeek.id },
+          user: { id: user.id },
+          process: true,
+          quiz: true,
+        },
+      });
+      if (lastWeekProgress) {
+        await this.userCourseRepository.update(userCourses.id, {
+          progress: true,
+        });
+      }
+    }
+  }
+
+  async removeMultipleCourseUsers(userIds: string[], courseId: string) {
+    if (!userIds || userIds.length === 0) {
+      return 0;
+    }
+    const userCourses = await this.userCourseRepository.find({
+      where: {
+        user: { id: In(userIds) },
+        course: { id: courseId },
+      },
+    });
+    if (userCourses.length > 0) {
+      await this.userCourseRepository.remove(userCourses);
+    }
+    return userCourses.length;
+  }
+
+  async removeCourseUser(userId: string, courseId: string) {
+    const userCourses = await this.userCourseRepository.findOne({
+      where: { user: { id: userId }, course: { id: courseId } },
+    });
+    if (!userCourses) {
+      throw new NotFoundException('User not found');
+    }
+
+    return await this.userCourseRepository.remove(userCourses);
+  }
+
+  async sumStudent(courseId: string) {
+    const course = await this.courseRepository.findOne({
+      select: ['id', 'checkPaid'],
+      where: { id: courseId },
+    });
+    if (!course) return 0;
+
+    const [pendingCount, enrolledCount] = await Promise.all([
+      course.checkPaid === true
+        ? this.paymentRepository.count({
+            where: { course: { id: courseId }, process: 'process' },
+          })
+        : this.registrationRepository.count({
+            where: { course: { id: courseId }, process: 'process' },
+          }),
+      this.userCourseRepository.count({
+        where: { course: { id: courseId } },
+      }),
+    ]);
+    return pendingCount + enrolledCount;
+  }
+
+  async findUserActivePayment(
+    userId: string,
+    courseId: string,
+  ): Promise<Payment | null> {
+    return this.paymentRepository.findOne({
+      where: {
+        user: { id: userId },
+        course: { id: courseId },
+        process: In(['process', 'approved']),
+      },
+      order: { createdAt: 'DESC' },
+      relations: ['installment', 'invoice'],
+    });
+  }
+
+  async checkUserInCourse(courseId: string, userId: string) {
+    return await this.userCourseRepository.findOne({
+      where: { course: { id: courseId }, user: { id: userId } },
+    });
+  }
+
+  async getUserCourseRelation(userId: string, courseId: string) {
+    return await this.userCourseRepository.findOne({
+      where: { course: { id: courseId }, user: { id: userId } },
+    });
+  }
+
+  async findOnePortfolio(userId: string, courseId: string) {
+    return await this.portfolioRepository.findOne({
+      where: { user: { id: userId }, course: { id: courseId } },
+    });
+  }
+
+  async findMyCourse(userId: string) {
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return await this.courseRepository
+      .createQueryBuilder('course')
+      .innerJoin(
+        'course.userCourses',
+        'userCourses',
+        'userCourses.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect('course.category', 'category')
+      .leftJoinAndSelect('course.courseType', 'courseType')
+      .leftJoinAndSelect('course.weeks', 'weeks')
+      .leftJoinAndSelect(
+        'weeks.weekProgresses',
+        'weekProgresses',
+        'weekProgresses.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect('weeks.quiz', 'quiz')
+      .leftJoinAndSelect('quiz.questions', 'questions')
+      .orderBy('weeks.week_number', 'ASC')
+      .getMany();
+  }
+
+  async findCompletedCoursesByUser(userId: string) {
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      relations: [
+        'userCourses',
+        'userCourses.course',
+        'userCourses.course.category',
+      ],
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const completedCourses = user.userCourses.filter(
+      (uc) =>
+        uc.progress === true && uc.course && uc.course.process === 'approved',
+    );
+    return { userCourses: completedCourses };
+  }
+
+  async findCategoryMyProgram(userId: string) {
+    return await this.categoryRepository.find({
+      where: { courses: { userCourses: { user: { id: userId } } } },
+    });
+  }
+
+  async findMyProgramCourseTypes(userId: string) {
+    return await this.courseTypeRepository.find({
+      where: { classes: { userCourses: { user: { id: userId } } } },
+    });
+  }
+
+  async findWeeks(courseId: string, userId: string) {
+    const course = await this.courseRepository.findOne({
+      where: { id: courseId },
+    });
+    if (!course) {
+      throw new NotFoundException('Program not found');
+    }
+
+    return await this.weeksRepository
+      .createQueryBuilder('weeks')
+      .leftJoinAndSelect(
+        'weeks.weekProgresses',
+        'weekProgresses',
+        'weekProgresses.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect('weeks.course', 'course')
+      .leftJoinAndSelect(
+        'course.userCourses',
+        'userCourses',
+        'userCourses.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect(
+        'course.portofolios',
+        'portfolio',
+        'portfolio.userId = :userId',
+        { userId },
+      )
+      .where('weeks.courseId = :courseId', { courseId })
+      .orderBy('weeks.week_number', 'ASC')
+      .getMany();
+  }
+
+  async findLastWeek(courseId: string) {
+    const weeks = await this.weeksRepository.find({
+      where: { course: { id: courseId }, isFinal: true },
+    });
+    return weeks.length > 0;
+  }
+
+  async findQuiz(weeksId: string, userId: string) {
+    return await this.quizRepository
+      .createQueryBuilder('quiz')
+      .leftJoinAndSelect(
+        'quiz.quizProgresses',
+        'quizProgresses',
+        'quizProgresses.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect('quiz.questions', 'questions')
+      .leftJoinAndSelect('quiz.scores', 'scores', 'scores.userId = :userId', {
+        userId,
+      })
+      .where('quiz.weeksId = :weeksId', { weeksId })
+      .orderBy('quiz.createdAt', 'ASC')
+      .getMany();
+  }
+
+  async findSession(weeksId: string, userId: string) {
+    return await this.sessionRepository
+      .createQueryBuilder('session')
+      .leftJoinAndSelect('session.materials', 'materials')
+      .leftJoinAndSelect(
+        'session.sessionProgress',
+        'sessionProgress',
+        'sessionProgress.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect(
+        'session.logbooks',
+        'logbooks',
+        'logbooks.userId = :userId',
+      )
+      .leftJoinAndSelect(
+        'session.attendances',
+        'attendances',
+        'attendances.userId = :userId',
+        { userId },
+      )
+      .leftJoinAndSelect('session.assignments', 'assignments')
+      .leftJoinAndSelect(
+        'assignments.taskAnswers',
+        'taskAnswers',
+        'taskAnswers.userId = :userId',
+        { userId },
+      )
+      .where('session.weeksId = :weeksId', { weeksId })
+      .orderBy('session.sessionOrder', 'ASC')
+      .getMany();
+  }
+
+  async findSessionDetail(sessionId: string, userId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: ['weeks', 'weeks.course'],
+    });
+    if (!session?.weeks?.course) {
+      throw new NotFoundException('Session not found');
+    }
+    const courseId = session.weeks.course.id;
+
+    const enrolment = await this.userCourseRepository.findOne({
+      where: { user: { id: userId }, course: { id: courseId } },
+    });
+    if (!enrolment) {
+      throw new NotFoundException('Session not found');
+    }
+
+    const siblings = await this.findSession(session.weeks.id, userId);
+    const index = siblings.findIndex((x) => x.id === sessionId);
+    const current = index >= 0 ? siblings[index] : null;
+    if (!current) {
+      throw new NotFoundException('Session not found');
+    }
+
+    const previous = index > 0 ? siblings[index - 1] : null;
+    const prevLogbookDone = previous
+      ? previous.sessionProgress?.[0]?.logbook === true ||
+        previous.logbooks?.[0]?.process === 'approved'
+      : false;
+    const unlocked =
+      index === 0 ||
+      current.sessionProgress?.[0]?.isAttended === true ||
+      prevLogbookDone;
+
+    if (unlocked && current.sessionProgress?.[0]?.isAttended !== true) {
+      const existing = await this.sessionProgressRepository.findOne({
+        where: { user: { id: userId }, session: { id: current.id } },
+      });
+      if (existing) {
+        await this.sessionProgressRepository.update(existing.id, {
+          isAttended: true,
+        });
+      } else {
+        await this.sessionProgressRepository.save({
+          user: { id: userId },
+          session: { id: current.id },
+          isAttended: true,
+          logbook: false,
+        });
+      }
+    }
+
+    const attended = (current.attendances?.length ?? 0) > 0;
+    const logbookDone =
+      current.sessionProgress?.[0]?.logbook === true ||
+      current.logbooks?.[0]?.process === 'approved';
+
+    return {
+      session: current,
+      week: session.weeks,
+      course: session.weeks.course,
+      previous,
+      next:
+        index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null,
+      position: index + 1,
+      totalSessions: siblings.length,
+      unlocked,
+      attended,
+      logbookDone,
+    };
+  }
+
+  async findLearningStats(courseId: string, userId: string) {
+    const em = this.sessionRepository.manager;
+
+    const forCourse = <T extends ObjectLiteral>(
+      qb: SelectQueryBuilder<T>,
+      alias: string,
+    ) => qb.where(`${alias}.courseId = :courseId`, { courseId });
+
+    const countDistinct = async <T extends ObjectLiteral>(
+      qb: SelectQueryBuilder<T>,
+      expr: string,
+    ) => {
+      const row = await qb
+        .select(`COUNT(DISTINCT ${expr})`, 'c')
+        .getRawOne<{ c?: string | number }>();
+      return Number(row?.c ?? 0);
+    };
+
+    const [
+      sessionsTotal,
+      sessionsAttended,
+      assignmentsTotal,
+      assignmentsSubmitted,
+      assignmentsApproved,
+      quizzesTotal,
+      quizzesPassed,
+      logbooksTotal,
+      logbooksApproved,
+      logbooksRejected,
+    ]: number[] = await Promise.all([
+      forCourse(
+        em.createQueryBuilder(Session, 's').innerJoin('s.weeks', 'w'),
+        'w',
+      ).getCount(),
+      countDistinct(
+        forCourse(
+          em
+            .createQueryBuilder(Attendance, 'a')
+            .innerJoin('a.session', 's')
+            .innerJoin('s.weeks', 'w'),
+          'w',
+        ).andWhere('a.userId = :userId', { userId }),
+        's.id',
+      ),
+      forCourse(
+        em
+          .createQueryBuilder(Assignment, 'asg')
+          .innerJoin('asg.session', 's')
+          .innerJoin('s.weeks', 'w'),
+        'w',
+      ).getCount(),
+      countDistinct(
+        forCourse(
+          em
+            .createQueryBuilder(AnswerTask, 'at')
+            .innerJoin('at.task', 'asg')
+            .innerJoin('asg.session', 's')
+            .innerJoin('s.weeks', 'w'),
+          'w',
+        ).andWhere('at.userId = :userId', { userId }),
+        'asg.id',
+      ),
+      countDistinct(
+        forCourse(
+          em
+            .createQueryBuilder(AnswerTask, 'at')
+            .innerJoin('at.task', 'asg')
+            .innerJoin('asg.session', 's')
+            .innerJoin('s.weeks', 'w'),
+          'w',
+        )
+          .andWhere('at.userId = :userId', { userId })
+          .andWhere("at.process = 'approved'"),
+        'asg.id',
+      ),
+      forCourse(
+        em.createQueryBuilder(Quiz, 'q').innerJoin('q.weeks', 'w'),
+        'w',
+      ).getCount(),
+      countDistinct(
+        forCourse(
+          em
+            .createQueryBuilder(Score, 'sc')
+            .innerJoin('sc.quiz', 'q')
+            .innerJoin('q.weeks', 'w'),
+          'w',
+        )
+          .andWhere('sc.userId = :userId', { userId })
+          .andWhere('sc.score >= q.minimum_score'),
+        'q.id',
+      ),
+      forCourse(
+        em
+          .createQueryBuilder(Logbook, 'l')
+          .innerJoin('l.session', 's')
+          .innerJoin('s.weeks', 'w'),
+        'w',
+      )
+        .andWhere('l.userId = :userId', { userId })
+        .getCount(),
+      forCourse(
+        em
+          .createQueryBuilder(Logbook, 'l')
+          .innerJoin('l.session', 's')
+          .innerJoin('s.weeks', 'w'),
+        'w',
+      )
+        .andWhere('l.userId = :userId', { userId })
+        .andWhere("l.process = 'approved'")
+        .getCount(),
+      forCourse(
+        em
+          .createQueryBuilder(Logbook, 'l')
+          .innerJoin('l.session', 's')
+          .innerJoin('s.weeks', 'w'),
+        'w',
+      )
+        .andWhere('l.userId = :userId', { userId })
+        .andWhere("l.process = 'rejected'")
+        .getCount(),
+    ]);
+
+    const pct = (done: number, total: number) =>
+      total > 0 ? Math.round((done / total) * 100) : 0;
+
+    return {
+      sessions: {
+        total: sessionsTotal,
+        attended: sessionsAttended,
+        percent: pct(sessionsAttended, sessionsTotal),
+      },
+      assignments: {
+        total: assignmentsTotal,
+        submitted: assignmentsSubmitted,
+        approved: assignmentsApproved,
+        pending: Math.max(0, assignmentsTotal - assignmentsSubmitted),
+        percent: pct(assignmentsApproved, assignmentsTotal),
+      },
+      quizzes: {
+        total: quizzesTotal,
+        passed: quizzesPassed,
+        percent: pct(quizzesPassed, quizzesTotal),
+      },
+      logbooks: {
+        total: logbooksTotal,
+        approved: logbooksApproved,
+        rejected: logbooksRejected,
+        inReview: Math.max(
+          0,
+          logbooksTotal - logbooksApproved - logbooksRejected,
+        ),
+        percent: pct(logbooksApproved, logbooksTotal),
+      },
+    };
+  }
+
+  async findWeekSummaries(courseId?: string, userId?: string) {
+    const summaries: Record<
+      string,
+      {
+        sessions: number;
+        attended: number;
+        assignments: number;
+        submitted: number;
+        quizzes: number;
+        quizzesUnlocked: number;
+        quizzesPassed: number;
+      }
+    > = {};
+    if (!courseId || !userId) return summaries;
+
+    const em = this.sessionRepository.manager;
+    const forCourse = <T extends ObjectLiteral>(qb: SelectQueryBuilder<T>) =>
+      qb.where('w.courseId = :courseId', { courseId });
+
+    const perWeek = async <T extends ObjectLiteral>(
+      qb: SelectQueryBuilder<T>,
+      expr: string,
+    ) =>
+      (await qb
+        .select('w.id', 'weekId')
+        .addSelect(`COUNT(DISTINCT ${expr})`, 'c')
+        .groupBy('w.id')
+        .getRawMany<{ weekId: string; c: string }>()) as Array<{
+        weekId: string;
+        c: string;
+      }>;
+
+    const [
+      sessions,
+      attended,
+      assignments,
+      submitted,
+      quizzes,
+      quizzesUnlocked,
+      quizzesPassed,
+    ] = await Promise.all([
+      perWeek(
+        forCourse(
+          em.createQueryBuilder(Session, 's').innerJoin('s.weeks', 'w'),
+        ),
+        's.id',
+      ),
+      perWeek(
+        forCourse(
+          em
+            .createQueryBuilder(Attendance, 'a')
+            .innerJoin('a.session', 's')
+            .innerJoin('s.weeks', 'w'),
+        ).andWhere('a.userId = :userId', { userId }),
+        's.id',
+      ),
+      perWeek(
+        forCourse(
+          em
+            .createQueryBuilder(Assignment, 'asg')
+            .innerJoin('asg.session', 's')
+            .innerJoin('s.weeks', 'w'),
+        ),
+        'asg.id',
+      ),
+      perWeek(
+        forCourse(
+          em
+            .createQueryBuilder(AnswerTask, 'at')
+            .innerJoin('at.task', 'asg')
+            .innerJoin('asg.session', 's')
+            .innerJoin('s.weeks', 'w'),
+        ).andWhere('at.userId = :userId', { userId }),
+        'asg.id',
+      ),
+      perWeek(
+        forCourse(em.createQueryBuilder(Quiz, 'q').innerJoin('q.weeks', 'w')),
+        'q.id',
+      ),
+      perWeek(
+        forCourse(
+          em
+            .createQueryBuilder(QuizProgress, 'qp')
+            .innerJoin('qp.quiz', 'q')
+            .innerJoin('q.weeks', 'w'),
+        )
+          .andWhere('qp.userId = :userId', { userId })
+          .andWhere('qp.process = true'),
+        'q.id',
+      ),
+      perWeek(
+        forCourse(
+          em
+            .createQueryBuilder(Score, 'sc')
+            .innerJoin('sc.quiz', 'q')
+            .innerJoin('q.weeks', 'w'),
+        )
+          .andWhere('sc.userId = :userId', { userId })
+          .andWhere('sc.score >= q.minimum_score'),
+        'q.id',
+      ),
+    ]);
+
+    const blank = () => ({
+      sessions: 0,
+      attended: 0,
+      assignments: 0,
+      submitted: 0,
+      quizzes: 0,
+      quizzesUnlocked: 0,
+      quizzesPassed: 0,
+    });
+    const merge = (
+      list: Array<{ weekId: string; c: string }>,
+      key: keyof ReturnType<typeof blank>,
+    ) => {
+      for (const row of list) {
+        summaries[row.weekId] ??= blank();
+        summaries[row.weekId][key] = Number(row.c ?? 0);
+      }
+    };
+
+    merge(sessions, 'sessions');
+    merge(attended, 'attended');
+    merge(assignments, 'assignments');
+    merge(submitted, 'submitted');
+    merge(quizzes, 'quizzes');
+    merge(quizzesUnlocked, 'quizzesUnlocked');
+    merge(quizzesPassed, 'quizzesPassed');
+
+    return summaries;
+  }
+
+  async findSyllabusForUser(courseId: string, userId: string) {
+    const syllabuses = await this.courseRepository.manager
+      .getRepository(Syllabus)
+      .find({
+        where: { course: { id: courseId } },
+        order: { syllabusNumber: 'ASC', createdAt: 'ASC' },
+        relations: ['quiz'],
+      });
+
+    const quizIds = syllabuses
+      .flatMap((s) => s.quiz || [])
+      .map((q) => q.id)
+      .filter(Boolean);
+
+    let userScores: Score[] = [];
+    if (quizIds.length > 0) {
+      userScores = await this.courseRepository.manager
+        .getRepository(Score)
+        .createQueryBuilder('score')
+        .innerJoinAndSelect('score.quiz', 'quiz')
+        .innerJoin('score.user', 'user')
+        .where('quiz.id IN (:...quizIds)', { quizIds })
+        .andWhere('user.id = :userId', { userId })
+        .getMany();
+    }
+
+    let previousPassed = true;
+    return syllabuses.map((s, idx) => {
+      const quiz = s.quiz?.[0] || null;
+      const minScore = quiz?.minScore ?? 80;
+      const matchingScores = quiz
+        ? userScores.filter((sc) => sc.quiz?.id === quiz.id)
+        : [];
+      const hasAttempt = matchingScores.length > 0;
+      const bestScore = hasAttempt
+        ? Math.max(...matchingScores.map((sc) => Number(sc.score)))
+        : null;
+
+      const isUnlocked = idx === 0 ? true : previousPassed;
+      const isPassed =
+        isUnlocked && quiz
+          ? bestScore !== null && bestScore >= minScore
+          : false;
+
+      const prevSyllabus = idx > 0 ? syllabuses[idx - 1] : null;
+      const prevQuiz = prevSyllabus?.quiz?.[0] || null;
+      const prevMinScore = prevQuiz?.minScore ?? 80;
+      const prevHasQuiz = !!prevQuiz;
+
+      previousPassed = isUnlocked && isPassed;
+
+      return {
+        id: s.id,
+        title: s.title,
+        syllabusNumber: s.syllabusNumber,
+        description: s.description,
+        quizId: quiz?.id || null,
+        minScore,
+        bestScore,
+        hasAttempt,
+        isUnlocked,
+        isPassed,
+        isCompleted: isPassed,
+        prevMinScore,
+        prevHasQuiz,
+      };
+    });
+  }
+}
