@@ -83,7 +83,9 @@ export class PublicBackupService
       `SELECT "enabled" FROM "public_backup_settings" WHERE "id" = 1`,
     );
     if (!rows.length) {
-      throw new Error('Status cron backup folder public tidak ditemukan di database.');
+      throw new Error(
+        'Status cron backup folder public tidak ditemukan di database.',
+      );
     }
 
     this.scheduledBackupEnabled = rows[0].enabled;
@@ -181,7 +183,9 @@ export class PublicBackupService
 
   async setScheduledBackupEnabled(enabled: boolean): Promise<void> {
     if (!this.dataSource) {
-      throw new Error('Public folder backup cron status storage is not available.');
+      throw new Error(
+        'Public folder backup cron status storage is not available.',
+      );
     }
 
     await this.dataSource.query(
@@ -199,7 +203,9 @@ export class PublicBackupService
     );
   }
 
-  async runBackup(trigger: BackupTrigger = 'manual'): Promise<PublicBackupResult> {
+  async runBackup(
+    trigger: BackupTrigger = 'manual',
+  ): Promise<PublicBackupResult> {
     if (this.isRunning) {
       throw new ConflictException(
         'Public folder backup process is already running.',
@@ -234,12 +240,18 @@ export class PublicBackupService
         `Memulai backup folder public "${sourceDir}" (trigger: ${trigger})...`,
       );
 
-      const { fileCount } = await createTarGzipArchive(
+      const archiveResult = await createTarGzipArchive(
         sourceDir,
         'public',
         tempFilePath,
         { compressionLevel: this.getCompressionLevel() },
       );
+      const { fileCount } = archiveResult;
+      if (archiveResult.executedInWorker) {
+        this.logger.log(
+          `Arsip folder public selesai dibuat di Worker Thread #${archiveResult.workerThreadId} (${fileCount} files).`,
+        );
+      }
 
       const stat = await fsPromises.stat(tempFilePath);
       if (stat.size <= 0) {
@@ -351,9 +363,7 @@ export class PublicBackupService
   }
 
   private isBackupEnabledFromEnvironment(): boolean {
-    return (
-      process.env.PUBLIC_BACKUP_ENABLED?.trim().toLowerCase() !== 'false'
-    );
+    return process.env.PUBLIC_BACKUP_ENABLED?.trim().toLowerCase() !== 'false';
   }
 
   private tryApplyScheduledBackupState(enabled: boolean): boolean {
