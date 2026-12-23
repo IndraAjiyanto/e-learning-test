@@ -1,0 +1,437 @@
+{{!--
+  Component: Progress Excel Export Script (Admin & Super Admin)
+  Path: components/ui/admin/program/progress-export-script.hbs
+  Provides:
+    - window.exportSingleUserProgress(courseId, userId, triggerEl)
+    - window.exportAllUsersProgress(courseId, triggerEl)
+  Uses local /public/js/exceljs.min.js (multi-sheet styled .xlsx), with SheetJS fallback.
+--}}
+<script src='/public/js/exceljs.min.js'></script>
+<script>
+  if (!window.__progressExportLoaded) {
+    window.__progressExportLoaded = true;
+
+    function sanitizeFilePart(value) {
+      return String(value || 'Data')
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_')
+        .slice(0, 60) || 'Data';
+    }
+
+    function fmtDateExcel(value) {
+      if (!value) return '-';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return '-';
+      return d.toISOString().slice(0, 10);
+    }
+
+    function fmtStatusLabel(status) {
+      switch (status) {
+        case 'completed': return 'Completed';
+        case 'in_progress': return 'In Progress';
+        case 'not_started': return 'Not Started';
+        case 'locked': return 'Locked';
+        case 'approved': return 'Approved';
+        case 'rejected': return 'Rejected';
+        case 'process': return 'In Review';
+        case 'not_submitted': return 'Not Submitted';
+        case 'present': return 'Present';
+        case 'permission': return 'Permission';
+        case 'sick': return 'Sick';
+        case 'absent': return 'Absent';
+        case 'no_information': return 'No Information';
+        default: return status ? String(status) : '-';
+      }
+    }
+
+    async function ensureExcelJS() {
+      if (typeof ExcelJS !== 'undefined') return true;
+      if (!document.getElementById('exceljs-cdn-fallback')) {
+        const s = document.createElement('script');
+        s.id = 'exceljs-cdn-fallback';
+        s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+        document.head.appendChild(s);
+      }
+      await new Promise((resolve) => {
+        let waited = 0;
+        const timer = setInterval(() => {
+          waited += 100;
+          if (typeof ExcelJS !== 'undefined' || waited >= 4000) {
+            clearInterval(timer);
+            resolve();
+          }
+        }, 100);
+      });
+      return typeof ExcelJS !== 'undefined';
+    }
+
+    function notifyProgressExportError(message) {
+      if (typeof window.showErrorToast === 'function') {
+        window.showErrorToast('Export Failed', message);
+      } else {
+        window.dispatchEvent(new CustomEvent('toast:error', {
+          detail: { title: 'Export Failed', description: message },
+        }));
+      }
+      if (typeof window.showErrorToast !== 'function') {
+        console.error('Export progress failed:', message);
+      }
+    }
+
+    function styleWorksheet(ws, columns, centerHeaders) {
+      const headerRow = ws.getRow(1);
+      headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11, name: 'Calibri' };
+      headerRow.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF003060' },
+      };
+      headerRow.height = 26;
+      headerRow.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+      const centerSet = new Set(centerHeaders || []);
+      ws.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
+        row.height = 22;
+        row.eachCell((cell, colNumber) => {
+          cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF1F2937' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+            left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+            bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+            right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+          };
+          const colDef = columns[colNumber - 1];
+          const isCentered = colDef && centerSet.has(colDef.key);
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: isCentered ? 'center' : 'left',
+            wrapText: true,
+          };
+        });
+      });
+
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+    }
+
+    async function downloadProgressWorkbook(payload, isAllUsers) {
+      const hasExcelJS = await ensureExcelJS();
+      if (!hasExcelJS) {
+        notifyProgressExportError('Excel library is not available. Please reload the page and try again.');
+        return false;
+      }
+
+      const course = payload.course || {};
+      const caps = payload.caps || {};
+      const structure = payload.structure || 'weeks';
+      const users = Array.isArray(payload.users) ? payload.users : [];
+      const hasLogbook = Boolean(caps.logbookEnabled);
+      const hasFinal = Boolean(caps.finalAssignment);
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Kesatria Academy';
+      wb.created = new Date();
+
+      // Build clean sheets with headers declared BEFORE addRow
+      const addSheetWithRows = (name, cols, rows, centerKeys) => {
+        const ws = wb.addWorksheet(name);
+        ws.columns = cols.map((c) => ({ header: c.header, key: c.key, width: c.width || 18 }));
+        rows.forEach((r) => ws.addRow(r));
+        styleWorksheet(ws, cols, centerKeys);
+      };
+
+      const summaryCols = [
+        { header: 'No', key: 'no', width: 6 },
+        { header: 'Username', key: 'username', width: 22 },
+        { header: 'Email', key: 'email', width: 28 },
+        { header: 'Program', key: 'program', width: 28 },
+        { header: 'Category', key: 'category', width: 18 },
+        { header: 'Joined At', key: 'joinedAt', width: 14 },
+        { header: 'Status', key: 'status', width: 15 },
+        { header: 'Current Stage', key: 'currentStage', width: 20 },
+        { header: 'Progress (%)', key: 'progressPct', width: 14 },
+      ];
+      if (structure === 'syllabus') {
+        summaryCols.push(
+          { header: 'Syllabus Completed', key: 'syllabus', width: 18 },
+          { header: 'Quizzes Passed', key: 'quizzes', width: 16 },
+        );
+      } else {
+        summaryCols.push(
+          { header: 'Weeks Completed', key: 'weeks', width: 16 },
+          { header: 'Attendance', key: 'attendance', width: 14 },
+          { header: 'Assignments Approved', key: 'assignments', width: 20 },
+          { header: 'Quizzes Passed', key: 'quizzes', width: 16 },
+        );
+        if (hasLogbook) {
+          summaryCols.push({ header: 'Logbooks Approved', key: 'logbooks', width: 18 });
+        }
+      }
+      if (hasFinal) {
+        summaryCols.push({ header: 'Final Assignment', key: 'finalAssignment', width: 18 });
+      }
+      summaryCols.push(
+        { header: 'Portfolio', key: 'portfolio', width: 16 },
+        { header: 'Certificate', key: 'certificate', width: 20 },
+      );
+
+      const summaryRows = users.map((entry, idx) => {
+        const s = entry.summary || {};
+        const row = {
+          no: idx + 1,
+          username: entry.student?.username || '-',
+          email: entry.student?.email || '-',
+          program: course.name || '-',
+          category: course.category || '-',
+          joinedAt: fmtDateExcel(entry.enrollment?.enrolledAt),
+          status: fmtStatusLabel(s.overallStatus),
+          currentStage: s.currentLabel || '-',
+          progressPct: `${s.overallPercent ?? 0}%`,
+          portfolio: entry.portfolio ? 'Uploaded' : 'Not Uploaded',
+          certificate: entry.certificate
+            ? `Issued (${entry.certificate.noCertificate || '-'})`
+            : 'Not Issued',
+        };
+        if (structure === 'syllabus') {
+          row.syllabus = `${s.syllabusCompleted ?? 0}/${s.syllabusTotal ?? 0}`;
+          row.quizzes = `${s.quizzesPassed ?? 0}/${s.quizzesTotal ?? 0}`;
+        } else {
+          row.weeks = `${s.weeksCompleted ?? 0}/${s.weeksTotal ?? 0}`;
+          row.attendance = `${s.sessionsAttended ?? 0}/${s.sessionsTotal ?? 0}`;
+          row.assignments = `${s.assignmentsApproved ?? 0}/${s.assignmentsTotal ?? 0} (${s.assignmentsSubmitted ?? 0} sent)`;
+          row.quizzes = `${s.quizzesPassed ?? 0}/${s.quizzesTotal ?? 0}`;
+          if (hasLogbook) {
+            row.logbooks = `${s.logbooksApproved ?? 0}/${s.logbooksTotal ?? 0}`;
+          }
+        }
+        if (hasFinal) {
+          row.finalAssignment = entry.finalAssignmentSubmission
+            ? fmtStatusLabel(entry.finalAssignmentSubmission.status)
+            : (payload.finalAssignment ? 'Not Submitted' : 'Not Configured');
+        }
+        return row;
+      });
+
+      addSheetWithRows('Summary', summaryCols, summaryRows, [
+        'no', 'joinedAt', 'status', 'progressPct', 'syllabus', 'weeks',
+        'attendance', 'assignments', 'quizzes', 'logbooks', 'finalAssignment', 'portfolio',
+      ]);
+
+      if (structure === 'syllabus') {
+        const syllabusCols = [
+          { header: 'No', key: 'no', width: 6 },
+          { header: 'Username', key: 'username', width: 22 },
+          { header: 'Email', key: 'email', width: 26 },
+          { header: 'Syllabus No', key: 'syllabusNo', width: 12 },
+          { header: 'Title', key: 'title', width: 32 },
+          { header: 'Materials', key: 'materials', width: 12 },
+          { header: 'Unlocked', key: 'unlocked', width: 11 },
+          { header: 'Status', key: 'status', width: 15 },
+          { header: 'Quiz Name', key: 'quizName', width: 26 },
+          { header: 'Min Score', key: 'minScore', width: 11 },
+          { header: 'Attempts', key: 'attempts', width: 10 },
+          { header: 'Best Score', key: 'bestScore', width: 12 },
+          { header: 'Latest Score', key: 'latestScore', width: 13 },
+          { header: 'Quiz Result', key: 'quizResult', width: 14 },
+        ];
+        const syllabusRows = [];
+        users.forEach((entry) => {
+          (entry.syllabusItems || []).forEach((item) => {
+            syllabusRows.push({
+              no: syllabusRows.length + 1,
+              username: entry.student?.username || '-',
+              email: entry.student?.email || '-',
+              syllabusNo: item.syllabusNumber,
+              title: item.title || '-',
+              materials: item.materialsCount ?? 0,
+              unlocked: item.isUnlocked ? 'Yes' : 'No',
+              status: fmtStatusLabel(item.status),
+              quizName: item.quiz?.quizName || '-',
+              minScore: item.quiz ? item.quiz.minScore : '-',
+              attempts: item.quiz ? item.quiz.attemptsCount : '-',
+              bestScore: item.quiz && item.quiz.bestScore !== null ? item.quiz.bestScore : '-',
+              latestScore: item.quiz && item.quiz.latestScore !== null ? item.quiz.latestScore : '-',
+              quizResult: item.quiz
+                ? (item.quiz.attemptsCount > 0 ? (item.quiz.passed ? 'Passed' : 'Not Passed') : 'Not Attempted')
+                : '-',
+            });
+          });
+        });
+        addSheetWithRows('Syllabus', syllabusCols, syllabusRows, [
+          'no', 'syllabusNo', 'materials', 'unlocked', 'status',
+          'minScore', 'attempts', 'bestScore', 'latestScore', 'quizResult',
+        ]);
+      } else {
+        const sessionCols = [
+          { header: 'No', key: 'no', width: 6 },
+          { header: 'Username', key: 'username', width: 22 },
+          { header: 'Email', key: 'email', width: 26 },
+          { header: 'Week', key: 'week', width: 10 },
+          { header: 'Week Status', key: 'weekStatus', width: 14 },
+          { header: 'Session', key: 'session', width: 10 },
+          { header: 'Topic', key: 'topic', width: 30 },
+          { header: 'Date', key: 'date', width: 13 },
+          { header: 'Unlocked', key: 'unlocked', width: 11 },
+          { header: 'Attendance', key: 'attendance', width: 15 },
+        ];
+        if (hasLogbook) {
+          sessionCols.push({ header: 'Logbook Status', key: 'logbook', width: 16 });
+        }
+        sessionCols.push({ header: 'Assignments', key: 'assignments', width: 34 });
+
+        const sessionRows = [];
+        users.forEach((entry) => {
+          (entry.weeks || []).forEach((w) => {
+            (w.sessions || []).forEach((s) => {
+              const assignmentSummary = (s.assignments || []).length > 0
+                ? s.assignments.map((a) => `${a.title}: ${fmtStatusLabel(a.status)}`).join('; ')
+                : '-';
+              const row = {
+                no: sessionRows.length + 1,
+                username: entry.student?.username || '-',
+                email: entry.student?.email || '-',
+                week: `Week ${w.weekNumber}`,
+                weekStatus: fmtStatusLabel(w.status),
+                session: `Session ${s.sessionOrder}`,
+                topic: s.topic || '-',
+                date: fmtDateExcel(s.date),
+                unlocked: s.isUnlocked ? 'Yes' : 'No',
+                attendance: s.attendance ? fmtStatusLabel(s.attendance.status) : 'Not Attended',
+                assignments: assignmentSummary,
+              };
+              if (hasLogbook) {
+                row.logbook = s.logbook ? fmtStatusLabel(s.logbook.process) : 'None';
+              }
+              sessionRows.push(row);
+            });
+          });
+        });
+
+        addSheetWithRows('Sessions', sessionCols, sessionRows, [
+          'no', 'week', 'weekStatus', 'session', 'date', 'unlocked', 'attendance', 'logbook',
+        ]);
+
+        const quizCols = [
+          { header: 'No', key: 'no', width: 6 },
+          { header: 'Username', key: 'username', width: 22 },
+          { header: 'Email', key: 'email', width: 26 },
+          { header: 'Week', key: 'week', width: 10 },
+          { header: 'Quiz Name', key: 'quizName', width: 28 },
+          { header: 'Min Score', key: 'minScore', width: 11 },
+          { header: 'Duration (min)', key: 'duration', width: 14 },
+          { header: 'Unlocked', key: 'unlocked', width: 11 },
+          { header: 'Attempts', key: 'attempts', width: 10 },
+          { header: 'Best Score', key: 'bestScore', width: 12 },
+          { header: 'Latest Score', key: 'latestScore', width: 13 },
+          { header: 'Result', key: 'result', width: 14 },
+        ];
+        const quizRows = [];
+        users.forEach((entry) => {
+          (entry.weeks || []).forEach((w) => {
+            (w.quizzes || []).forEach((q) => {
+              quizRows.push({
+                no: quizRows.length + 1,
+                username: entry.student?.username || '-',
+                email: entry.student?.email || '-',
+                week: `Week ${w.weekNumber}`,
+                quizName: q.quizName || '-',
+                minScore: q.minScore ?? '-',
+                duration: q.duration ?? '-',
+                unlocked: q.isUnlocked ? 'Yes' : 'No',
+                attempts: q.attemptsCount ?? 0,
+                bestScore: q.bestScore !== null ? q.bestScore : '-',
+                latestScore: q.latestScore !== null ? q.latestScore : '-',
+                result: q.attemptsCount > 0 ? (q.passed ? 'Passed' : 'Not Passed') : 'Not Attempted',
+              });
+            });
+          });
+        });
+
+        addSheetWithRows('Quizzes', quizCols, quizRows, [
+          'no', 'week', 'minScore', 'duration', 'unlocked', 'attempts', 'bestScore', 'latestScore', 'result',
+        ]);
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const coursePart = sanitizeFilePart(course.name || 'Program');
+      const fileName = isAllUsers
+        ? `Progress_${coursePart}_All_Users_${today}.xlsx`
+        : `Progress_${coursePart}_${sanitizeFilePart(users[0]?.student?.username || 'User')}_${today}.xlsx`;
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      return true;
+    }
+
+    async function runWithButtonLoading(triggerEl, fn) {
+      const btn = triggerEl && triggerEl.nodeType === 1 ? triggerEl : null;
+      const prevDisabled = btn ? btn.disabled : false;
+      const prevOpacity = btn ? btn.style.opacity : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.65';
+        btn.classList.add('cursor-wait');
+      }
+      try {
+        await fn();
+      } finally {
+        if (btn) {
+          btn.disabled = prevDisabled;
+          btn.style.opacity = prevOpacity;
+          btn.classList.remove('cursor-wait');
+        }
+      }
+    }
+
+    window.exportSingleUserProgress = function exportSingleUserProgress(courseId, userId, triggerEl) {
+      if (!courseId || !userId) return;
+      return runWithButtonLoading(triggerEl, async () => {
+        try {
+          const res = await fetch(`/program/userProgram/${encodeURIComponent(courseId)}/${encodeURIComponent(userId)}/progress`, {
+            headers: { Accept: 'application/json' },
+          });
+          if (!res.ok) {
+            throw new Error(`Server returned ${res.status}`);
+          }
+          const payload = await res.json();
+          await downloadProgressWorkbook(payload, false);
+        } catch (err) {
+          notifyProgressExportError(err && err.message ? err.message : 'Unable to export user progress.');
+        }
+      });
+    };
+
+    window.exportAllUsersProgress = function exportAllUsersProgress(courseId, triggerEl) {
+      if (!courseId) return;
+      return runWithButtonLoading(triggerEl, async () => {
+        try {
+          const res = await fetch(`/program/userProgram/${encodeURIComponent(courseId)}/progress/all`, {
+            headers: { Accept: 'application/json' },
+          });
+          if (!res.ok) {
+            throw new Error(`Server returned ${res.status}`);
+          }
+          const payload = await res.json();
+          if (!Array.isArray(payload.users) || payload.users.length === 0) {
+            notifyProgressExportError('No enrolled users to export.');
+            return;
+          }
+          await downloadProgressWorkbook(payload, true);
+        } catch (err) {
+          notifyProgressExportError(err && err.message ? err.message : 'Unable to export all users progress.');
+        }
+      });
+    };
+  }
+</script>

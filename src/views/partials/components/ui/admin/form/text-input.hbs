@@ -3,6 +3,7 @@
   Path: components/ui/admin/form/text-input.hbs
   Props: {{id}}, {{name}}, {{placeholder}}, {{value}}, {{type}} (default "text"),
          {{xModel}} (optional Alpine), {{class}} (optional), {{disabled}},
+         {{min}} (optional), {{max}} (optional), {{step}} (optional),
          {{required}} (optional, renders HTML required),
          {{xRequired}} (optional, Alpine expression for conditional required, e.g. "posTab === 'id'"),
          {{onBlur}} (optional Alpine expression), {{onInput}} (optional Alpine expression),
@@ -21,6 +22,9 @@
     class='text-[16px]/[normal] flex-1 min-w-0 text-[#404040] font-inter font-normal text-left bg-transparent outline-none placeholder:text-[#A3A3A3]{{#if (or (eq type "date") (eq type "time") (eq type "datetime-local") (eq type "month") (eq type "week"))}} [color-scheme:light] cursor-pointer [&::-webkit-calendar-picker-indicator]:hidden{{/if}}'
     placeholder='{{default placeholder ""}}'
     {{#if value}}value='{{value}}'{{/if}}
+    {{#if (ne min null)}}min='{{min}}'{{/if}}
+    {{#if (ne max null)}}max='{{max}}'{{/if}}
+    {{#if (ne step null)}}step='{{step}}'{{/if}}
     {{#if xModel}}x-model='{{xModel}}'{{/if}}
     {{#if pattern}}pattern='{{pattern}}'{{/if}}
     {{#if xRequired}}:required='{{xRequired}}'{{else if required}}required{{/if}}

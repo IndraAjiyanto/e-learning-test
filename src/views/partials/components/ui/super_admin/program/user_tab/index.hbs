@@ -29,27 +29,76 @@
   x-data='clientTable({ url: "/program/userProgram/" + {{json courseId}}, searchKeys: ["user.username", "user.email"] })'
   x-init='load()'
 >
-  {{> components/ui/super_admin/table/toolbar
+  {{#> components/ui/super_admin/table/toolbar
     placeholder='Search user..'
     searchLabel='Search enrolled user'
     hideCreate=true
     hideBulkDelete=true
     fullWidth=true
   }}
+    <button
+      type='button'
+      @click="exportAllUsersProgress('{{courseId}}', $el)"
+      :disabled='loading || rows.length === 0'
+      class='box-border inline-flex h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[#86EFAC] bg-[#16A34A] px-4 font-inter text-sm font-semibold leading-none text-white shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] whitespace-nowrap transition-colors hover:bg-[#15803D] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60'
+      title='Export all users progress to Excel'
+      aria-label='Export all users progress to Excel'
+    >
+      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-[18px] w-[18px] shrink-0' aria-hidden='true'>
+        <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' />
+        <polyline points='7 10 12 15 17 10' />
+        <line x1='12' x2='12' y1='15' y2='3' />
+      </svg>
+      <span>Export All</span>
+    </button>
+  {{/components/ui/super_admin/table/toolbar}}
 
   <div class='flex flex-col gap-1.5'>
     <template x-for='row in rows' :key='row.user.id'>
-      <div class='flex h-16 items-center gap-2.5 rounded-lg border border-[#d9d9d9] bg-white px-3.5 py-2 transition-colors hover:bg-[#fafafa]'>
-        {{> components/ui/super_admin/table/avatar
-          src='row.user.profile'
-          name='row.user.username'
-          avatarClass='h-8 w-8'
-        }}
+      <div class='flex h-16 items-center justify-between gap-3 rounded-lg border border-[#d9d9d9] bg-white px-3.5 py-2 transition-colors hover:bg-[#fafafa]'>
+        <div class='flex min-w-0 flex-1 items-center gap-2.5'>
+          {{> components/ui/super_admin/table/avatar
+            src='row.user.profile'
+            name='row.user.username'
+            avatarClass='h-8 w-8'
+          }}
 
-        <div class='flex min-w-0 flex-col'>
-          <span class='truncate font-inter text-sm font-semibold leading-5 text-[#404040]' x-text='row.user.username'></span>
-          <span class='truncate font-inter text-xs leading-[18px] text-[#525252]' x-text='row.user.email'></span>
+          <div class='flex min-w-0 flex-col'>
+            <span class='truncate font-inter text-sm font-semibold leading-5 text-[#404040]' x-text='row.user.username'></span>
+            <span class='truncate font-inter text-xs leading-[18px] text-[#525252]' x-text='row.user.email'></span>
+          </div>
         </div>
+
+        <template x-if='row.user?.id'>
+          <div class='flex shrink-0 items-center gap-2'>
+            <button
+              type='button'
+              @click="exportSingleUserProgress('{{courseId}}', row.user.id, $el)"
+              class='inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#86EFAC] bg-[#16A34A] px-3 font-inter text-[13px] font-semibold leading-none text-white whitespace-nowrap transition-colors hover:bg-[#15803D] cursor-pointer'
+              title='Export user progress to Excel'
+              aria-label='Export user progress to Excel'
+            >
+              <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-[15px] w-[15px] shrink-0' aria-hidden='true'>
+                <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' />
+                <polyline points='7 10 12 15 17 10' />
+                <line x1='12' x2='12' y1='15' y2='3' />
+              </svg>
+              <span class='hidden sm:inline'>Export</span>
+            </button>
+            <a
+              :href="'/program/detail/program/admin/{{courseId}}/user/' + row.user.id"
+              class='inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#003060] bg-[#003060] px-3 font-inter text-[13px] font-semibold leading-none text-white whitespace-nowrap transition-colors hover:bg-[#00254a]'
+              title='View learning progress'
+              aria-label='View learning progress'
+            >
+              <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-[15px] w-[15px] shrink-0' aria-hidden='true'>
+                <path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z' />
+                <circle cx='12' cy='12' r='3' />
+              </svg>
+              <span>Detail Progress</span>
+            </a>
+          </div>
+        </template>
       </div>
     </template>
 
@@ -71,3 +120,5 @@
     {{> components/ui/super_admin/table/pagination paddingClass='pb-1 pt-1' }}
   </div>
 </div>
+
+{{> components/ui/admin/program/progress-export-script}}

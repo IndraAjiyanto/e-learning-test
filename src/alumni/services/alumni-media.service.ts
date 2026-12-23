@@ -1,0 +1,22 @@
+import { Injectable } from '@nestjs/common';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+@Injectable()
+export class AlumniMediaService {
+  async deleteFile(url?: string | null): Promise<void> {
+    if (!url) return;
+
+    const publicPath = path.resolve(process.cwd(), 'public');
+    const filePath = path.resolve(publicPath, url.replace(/^[/\\]+/, ''));
+    if (!filePath.startsWith(`${publicPath}${path.sep}`)) {
+      return;
+    }
+
+    try {
+      await fs.unlink(filePath);
+    } catch {
+      // ignore missing/unreachable file
+    }
+  }
+}

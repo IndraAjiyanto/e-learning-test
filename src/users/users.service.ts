@@ -1,1027 +1,293 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Injectable } from '@nestjs/common';
+import { CourseTypeEnum } from 'src/entities/types/course-type-enum';
 import { User } from 'src/entities/user.entity';
-import { Not, Raw, Repository } from 'typeorm';
-import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
-import { UpdatePasswordDto } from './dto/update-password.dto';
-import { UpdateProfileDto } from './dto/update-profile.dto';
+import { CreateUserDto } from './dto/create-user.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { Portofolios } from 'src/entities/portofolios.entity';
-import { Logbook } from 'src/entities/logbook.entity';
-import { Certificates } from 'src/entities/certificate.entity';
-import { CourseType } from 'src/entities/course_type.entity';
-import { CourseTypeEnum } from 'src/entities/types/course-type-enum';
-import { EmailService } from 'src/common/email/email.service';
-import * as fs from 'fs/promises';
-import { assertStrongPassword } from 'src/common/utils/password.util';
-import * as path from 'path';
+import { UpdatePasswordDto } from './dto/update-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { UserFilterQueryInput } from './mappers/user.mapper';
 import {
-  isUsernameUniqueViolation,
-  normalizeUsername,
-  USERNAME_TAKEN_MESSAGE,
-} from 'src/common/utils/username.util';
+  UploadedProfileOptions,
+  UserAccountService,
+} from './services/user-account.service';
+import { UserProfileService } from './services/user-profile.service';
+import { UserVerificationService } from './services/user-verification.service';
 
-const EMAIL_CHANGE_TOKEN_TTL_MS = 15 * 60 * 1000;
-const PENDING_EMAIL_RETENTION_MS = 24 * 60 * 60 * 1000;
-
+/**
+ * Facade service untuk modul Users.
+ *
+ * Logika domain dipecah ke tiga sub-service:
+ * - `UserVerificationService`: Token verifikasi email, lupa/reset password, & verifikasi ganti email.
+ * - `UserAccountService`: CRUD akun user, validasi username/kepemilikan, password, & lifecycle foto profil.
+ * - `UserProfileService`: Perakitan View-Model profil student/admin, statistik dashboard, & fragment tab.
+ */
 @Injectable()
 export class UsersService {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-
-    @InjectRepository(Portofolios)
-    private readonly portfolioRepository: Repository<Portofolios>,
-
-    @InjectRepository(Logbook)
-    private readonly logbookRepository: Repository<Logbook>,
-
-    @InjectRepository(Certificates)
-    private readonly certificateRepository: Repository<Certificates>,
-
-    @InjectRepository(CourseType)
-    private readonly courseTypeRepository: Repository<CourseType>,
-
-    private readonly emailService: EmailService,
+    private readonly verificationService: UserVerificationService,
+    private readonly accountService: UserAccountService,
+    private readonly profileService: UserProfileService,
   ) {}
 
-  private async generateVerificationToken(user: User): Promise<string> {
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const hashedToken = crypto
-      .createHash('sha256')
-      .update(rawToken)
-      .digest('hex');
+  // ======================== VERIFICATION & PASSWORD RESET ========================
 
-    user.verificationToken = hashedToken;
-    user.verificationTokenExpires = new Date(Date.now() + 120000);
-
-    await this.userRepository.save(user);
-    return rawToken;
+  sendVerificationEmailToUser(user: User): Promise<User> {
+    return this.verificationService.sendVerificationEmailToUser(user);
   }
 
-  async sendVerificationEmailToUser(user: User): Promise<User> {
-    const rawToken = await this.generateVerificationToken(user);
-
-    try {
-      await this.emailService.sendVerificationEmail(
-        user.email,
-        rawToken,
-        user.username,
-      );
-    } catch (error) {
-      console.error('Failed to send verification email:', error);
-
-      user.verificationToken = null;
-      user.verificationTokenExpires = null;
-
-      await this.userRepository.save(user);
-
-      throw new BadRequestException(
-        'Failed to send verification email. Please try again.',
-      );
-    }
-
-    return user;
-  }
-  async sendAdminVerificationEmailToUser(
+  sendAdminVerificationEmailToUser(
     user: User,
     rawPassword?: string,
   ): Promise<User> {
-    const rawToken = await this.generateVerificationToken(user);
-
-    try {
-      await this.emailService.sendAdminVerificationEmail(
-        user.email,
-        rawToken,
-        user.username,
-        rawPassword,
-      );
-    } catch (error) {
-      console.error('Failed to send admin verification email:', error);
-
-      user.verificationToken = null;
-      user.verificationTokenExpires = null;
-
-      await this.userRepository.save(user);
-
-      throw new BadRequestException(
-        'Failed to send verification email. Please try again.',
-      );
-    }
-
-    return user;
+    return this.verificationService.sendAdminVerificationEmailToUser(
+      user,
+      rawPassword,
+    );
   }
 
-  async assertUsernameAvailable(
+  cleanupExpiredPendingEmails(): Promise<void> {
+    return this.verificationService.cleanupExpiredPendingEmails();
+  }
+
+  verifyEmailChange(token: string): Promise<User> {
+    return this.verificationService.verifyEmailChange(token);
+  }
+
+  forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
+    return this.verificationService.forgotPassword(forgotPasswordDto);
+  }
+
+  resolveForgotPasswordPage(token?: string, expired?: string) {
+    return this.verificationService.resolveForgotPasswordPage(token, expired);
+  }
+
+  requestPasswordReset(forgotPasswordDto: ForgotPasswordDto) {
+    return this.verificationService.requestPasswordReset(forgotPasswordDto);
+  }
+
+  resolveResetPasswordPage(token: string, email: string) {
+    return this.verificationService.resolveResetPasswordPage(token, email);
+  }
+
+  resetPassword(resetPasswordDto: ResetPasswordDto) {
+    return this.verificationService.resetPassword(resetPasswordDto);
+  }
+
+  tokenPasswordExpired(token: string) {
+    return this.verificationService.tokenPasswordExpired(token);
+  }
+
+  verifyEmail(token: string) {
+    return this.verificationService.verifyEmail(token);
+  }
+
+  sendVerificationEmail(token: string) {
+    return this.verificationService.sendVerificationEmail(token);
+  }
+
+  resendVerificationByAdmin(userId: string) {
+    return this.verificationService.resendVerificationByAdmin(userId);
+  }
+
+  resendVerificationByUser(userId: string) {
+    return this.verificationService.resendVerificationByUser(userId);
+  }
+
+  requestVerificationEmail(params: { userId?: string; token?: string }) {
+    return this.verificationService.requestVerificationEmail(params);
+  }
+
+  resolveVerifyEmailPage(params: { token?: string; userId?: string }) {
+    return this.verificationService.resolveVerifyEmailPage(params, (id) =>
+      this.findOne(id),
+    );
+  }
+
+  findUserByTokenPassword(token: string) {
+    return this.verificationService.findUserByTokenPassword(token);
+  }
+
+  tokenExpired(token: string) {
+    return this.verificationService.tokenExpired(token);
+  }
+
+  findUserByToken(token: string) {
+    return this.verificationService.findUserByToken(token);
+  }
+
+  findUserByEmail(email: string) {
+    return this.verificationService.findUserByEmail(email);
+  }
+
+  validateResetToken(token: string) {
+    return this.verificationService.validateResetToken(token);
+  }
+
+  // ======================== ACCOUNT & ADMIN CRUD ========================
+
+  assertUsernameAvailable(
     username: string,
     excludeUserId?: string,
   ): Promise<void> {
-    const existingUser = await this.userRepository.findOne({
-      where: {
-        username: Raw(
-          (columnAlias) => `LOWER(TRIM(${columnAlias})) = LOWER(:username)`,
-          { username },
-        ),
-        ...(excludeUserId ? { id: Not(excludeUserId) } : {}),
-      },
-    });
-
-    if (existingUser) {
-      throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
-    }
+    return this.accountService.assertUsernameAvailable(username, excludeUserId);
   }
 
-  async create(createUserDto: CreateUserDto) {
-    createUserDto.username = normalizeUsername(createUserDto.username);
-
-    const cekEmail = await this.userRepository.findOne({
-      where: { email: createUserDto.email },
-    });
-    if (cekEmail) {
-      throw new BadRequestException(
-        'Email sudah terdaftar. Silakan gunakan alamat email lain.',
-      );
-    }
-    await this.assertUsernameAvailable(createUserDto.username);
-
-    const user = this.userRepository.create({
-      ...createUserDto,
-      isVerified: false,
-      resetPasswordToken: 'MUST_CHANGE_PASSWORD',
-    });
-
-    let savedUser: User;
-    try {
-      savedUser = await this.userRepository.save(user);
-    } catch (error: unknown) {
-      const err = error as { code?: string; message?: string };
-      if (isUsernameUniqueViolation(error)) {
-        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
-      }
-      if (
-        err?.code === '23505' ||
-        err?.message?.includes('duplicate key') ||
-        err?.message?.includes('unique constraint')
-      ) {
-        throw new BadRequestException(
-          'Email sudah terdaftar. Silakan gunakan alamat email lain.',
-        );
-      }
-      throw error;
-    }
-
-    await this.sendAdminVerificationEmailToUser(
-      savedUser,
-      createUserDto.password,
-    );
-
-    return savedUser;
+  create(createUserDto: CreateUserDto, uploadedProfileUrl?: string) {
+    return this.accountService.create(createUserDto, uploadedProfileUrl);
   }
 
-  async findByEmail(email: string): Promise<User | null> {
-    return await this.userRepository.findOne({
-      where: { email },
-      relations: {
-        userCourses: {
-          course: true,
-        },
-        absent: true,
-      },
-    });
+  findByEmail(email: string): Promise<User | null> {
+    return this.accountService.findByEmail(email);
   }
 
-  async findAllPaginated(params: {
+  findAllPaginated(params: {
     search?: string;
     role?: string;
-    status?:string;
+    status?: string;
     page: number;
     limit: number;
   }) {
-    const page = Math.max(1, Number(params.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(params.limit) || 10));
-
-    const query = this.userRepository
-      .createQueryBuilder('user')
-      .select([
-        'user.id',
-        'user.username',
-        'user.email',
-        'user.profile',
-        'user.role',
-        'user.isVerified',
-        'user.createdAt',
-      ])
-      .orderBy('user.createdAt', 'DESC');
-
-    if (params.search) {
-      query.andWhere(
-        '(user.username ILIKE :search OR user.email ILIKE :search OR CAST(user.role AS text) ILIKE :search)',
-        { search: `%${params.search}%` },
-      );
-    }
-
-    if (params.role) {
-      query.andWhere('user.role = :role', { role: params.role });
-    }
-
-    if(params.status){
-
-      if(params.status === 'true'){
-        query.andWhere('user.isVerified = :status', { status: true });
-      }else if(params.status === 'false'){
-        query.andWhere('user.isVerified = :status', { status: false });
-      }
-    }
-
-    query.skip((page - 1) * limit).take(limit);
-
-    const [data, total] = await query.getManyAndCount();
-    return { data, total, page, limit };
+    return this.accountService.findAllPaginated(params);
   }
 
-  async findWithCourses(userId: string): Promise<User | null> {
-    return await this.userRepository.findOne({
-      where: { id: userId },
-      relations: {
-        userCourses: {
-          course: {
-            category: true,
-            courseType: true,
-            weeks: true,
-          },
-        },
-      },
-    });
+  filterAdminUsers(query: UserFilterQueryInput) {
+    return this.accountService.filterAdminUsers(query);
   }
 
-  async findPortfolio(userId: string) {
-    return await this.portfolioRepository.find({
-      where: { user: { id: userId } },
-      relations: [
-        'course',
-        'course.courseType',
-        'course.category',
-        'course.technologies',
-      ],
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        link: true,
-        image: true,
-        createdAt: true,
-        course: {
-          id: true,
-          name: true,
-          programType: true,
-          courseType: {
-            id: true,
-            nameClassesType: true,
-            type: true,
-          },
-          category: {
-            id: true,
-            name: true,
-          },
-          technologies: {
-            id: true,
-            name: true,
-            svg: true,
-            imgUrl: true,
-          },
-        },
-      },
-      order: { createdAt: 'DESC' },
-    });
+  findAll() {
+    return this.accountService.findAll();
   }
 
-  async findPortfolioTypeOptions(): Promise<CourseTypeEnum[]> {
-    const courseTypes = await this.courseTypeRepository.find({
-      select: { type: true },
-    });
-
-    return [
-      ...new Set(
-        courseTypes
-          .map(({ type }) => type)
-          .filter((type): type is CourseTypeEnum => Boolean(type)),
-      ),
-    ];
+  findOne(userId: string) {
+    return this.accountService.findOne(userId);
   }
 
-  async findCertificateCourseIds(userId: string): Promise<string[]> {
-    const raw = await this.certificateRepository
-      .createQueryBuilder('c')
-      .select('c.courseId', 'courseId')
-      .where('c.userId = :userId', { userId })
-      .getRawMany<{ courseId: string | null }>();
-    return raw
-      .map((r) => r.courseId)
-      .filter((courseId): courseId is string => Boolean(courseId));
+  updateSelfAccount(userId: string, updateUserDto: UpdateUserDto) {
+    return this.accountService.updateSelfAccount(userId, updateUserDto);
   }
 
-  async findCompletedCoursesByUser(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: [
-        'userCourses',
-        'userCourses.course',
-        'userCourses.course.category',
-      ],
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const completedCourses = user.userCourses.filter(
-      (uc) =>
-        uc.progress === true && uc.course && uc.course.process === 'approved',
-    );
-    return { userCourses: completedCourses };
-  }
-
-  async findAllLogbooks(userId: string) {
-    return await this.logbookRepository.find({
-      where: { user: { id: userId } },
-      relations: ['session', 'session.weeks', 'session.weeks.course'],
-      select: {
-        id: true,
-        activity: true,
-        activityDetails: true,
-        obstacles: true,
-        documentation: true,
-        process: true,
-        createdAt: true,
-        session: {
-          id: true,
-          weeks: {
-            id: true,
-            course: {
-              id: true,
-              name: true,
-            },
-          },
-        },
-      },
-      order: { createdAt: 'DESC' },
-    });
-  }
-
-  async findAll() {
-    return await this.userRepository.find({
-      where: { email: Not('super@gmail.com') },
-    });
-  }
-
-  /**
-   * Statistik untuk tab Dashboard student.
-   *
-   * Dulu dihitung inline di GET /users/profile saja, sehingga dua rute lain yang
-   * merender shell yang sama (GET /program/myProgram/:id dan GET /quiz/start/:id)
-   * menampilkan angka nol begitu user menekan Dashboard di sidebar. Sekarang satu
-   * tempat, dipakai ketiganya.
-   *
-   * certificatesCount dihitung dari tabel certificates, bukan lagi disamakan
-   * dengan jumlah course yang selesai. Sertifikat baru ada setelah student
-   * benar-benar mengunduhnya, jadi angka lama bisa lebih besar dari kenyataan.
-   */
-  async getDashboardData(userId: string) {
-    const userWithCourses = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: [
-        'userCourses',
-        'userCourses.course',
-        'userCourses.course.category',
-        // Baris Continue Learning pada frame dashboard memakai dua keterangan
-        // di bawah judul; yang kedua diambil dari tipe kelas.
-        'userCourses.course.courseType',
-      ],
-    });
-
-    const userCourses = userWithCourses?.userCourses ?? [];
-    const ongoingCourses = userCourses
-      .filter((uc) => !uc.progress)
-      .map((userCourse, index) => ({ userCourse, index }))
-      .sort((a, b) => {
-        const aEnrolledAt = a.userCourse.enrolledAt?.getTime() ?? -Infinity;
-        const bEnrolledAt = b.userCourse.enrolledAt?.getTime() ?? -Infinity;
-        return bEnrolledAt - aEnrolledAt || a.index - b.index;
-      })
-      .map(({ userCourse }) => userCourse);
-    const completedCourses = userCourses.filter((uc) => uc.progress);
-
-    const certificatesCount = await this.certificateRepository.count({
-      where: { user: { id: userId } },
-    });
-
-    // Persentase kemajuan dihitung di sini, bukan di template. Handlebars hanya
-    // punya divide/multiply, jadi merakitnya di view berarti tiga helper
-    // bersarang untuk satu angka - dan pembagian nol harus dijaga dua kali.
-    const totalCourses = userCourses.length;
-    const completionPercent = totalCourses
-      ? Math.round((completedCourses.length / totalCourses) * 100)
-      : 0;
-
-    // Komposisi program yang diikuti, dikelompokkan per tipe kelas.
-    //
-    // Idenya dari donat "Komposisi Pembelian" di dasbor bisa.ai. Sumbernya
-    // sengaja BUKAN transaksi: tabel pembayaran tidak ikut dimuat di rute ini,
-    // dan program gratis tidak punya baris transaksi sama sekali - komposisinya
-    // akan bohong untuk sebagian student. Tipe kelas ada pada setiap program
-    // yang benar-benar diikuti, jadi angkanya selalu berasal dari kenyataan.
-    const compositionCounts = new Map<string, number>();
-    for (const uc of userCourses) {
-      const label =
-        uc.course?.courseType?.nameClassesType?.trim() ||
-        uc.course?.category?.name?.trim() ||
-        'Uncategorised';
-      compositionCounts.set(label, (compositionCounts.get(label) ?? 0) + 1);
-    }
-    const programComposition = [...compositionCounts.entries()]
-      .map(([label, count]) => ({
-        label,
-        count,
-        percent: totalCourses ? Math.round((count / totalCourses) * 100) : 0,
-      }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-
-    return {
-      ongoingCourses,
-      programComposition,
-      dashboardStats: {
-        ongoingCount: ongoingCourses.length,
-        completedCount: completedCourses.length,
-        totalCount: totalCourses,
-        completionPercent,
-        certificatesCount,
-      },
-    };
-  }
-
-  private getPendingEmailStaleCutoff(now = Date.now()): Date {
-    return new Date(
-      now - PENDING_EMAIL_RETENTION_MS + EMAIL_CHANGE_TOKEN_TTL_MS,
+  updateOwnAccount(
+    actorUserId: string,
+    targetUserId: string,
+    updateUserDto: UpdateUserDto,
+  ) {
+    return this.accountService.updateOwnAccount(
+      actorUserId,
+      targetUserId,
+      updateUserDto,
     );
   }
 
-  private isPendingEmailStale(user: User, now = Date.now()): boolean {
-    if (!user.pendingEmail || !user.pendingEmailExpires) {
-      return false;
-    }
-    const expiresAt = new Date(user.pendingEmailExpires).getTime();
-    if (Number.isNaN(expiresAt)) {
-      return false;
-    }
-    const requestedAt = expiresAt - EMAIL_CHANGE_TOKEN_TTL_MS;
-    return now - requestedAt >= PENDING_EMAIL_RETENTION_MS;
+  update(userId: string, updateUserDto: UpdateUserDto) {
+    return this.accountService.update(userId, updateUserDto);
   }
 
-  async cleanupExpiredPendingEmails(): Promise<void> {
-    const staleCutoff = this.getPendingEmailStaleCutoff();
-    await this.userRepository
-      .createQueryBuilder()
-      .update(User)
-      .set({
-        pendingEmail: null,
-        pendingEmailToken: null,
-        pendingEmailExpires: null,
-      })
-      .where('pendingEmail IS NOT NULL')
-      .andWhere('pendingEmailExpires IS NOT NULL')
-      .andWhere('pendingEmailExpires <= :staleCutoff', { staleCutoff })
-      .execute();
+  updateByAdmin(
+    userId: string,
+    updateUserDto: UpdateUserDto,
+    options?: UploadedProfileOptions,
+  ) {
+    return this.accountService.updateByAdmin(userId, updateUserDto, options);
   }
 
-  async findOne(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: ['biodata'],
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (this.isPendingEmailStale(user)) {
-      user.pendingEmail = null;
-      user.pendingEmailToken = null;
-      user.pendingEmailExpires = null;
-      await this.userRepository.update(user.id, {
-        pendingEmail: null,
-        pendingEmailToken: null,
-        pendingEmailExpires: null,
-      });
-    }
-    return user;
+  updatePassword(id: string, updatePasswordDto: UpdatePasswordDto) {
+    return this.accountService.updatePassword(id, updatePasswordDto);
   }
 
-  async updateSelfAccount(userId: string, updateUserDto: UpdateUserDto) {
-    const user = await this.findOne(userId);
-    const {
-      email: requestedEmail,
-      username: requestedUsername,
-      isVerified: _ignoredVerified,
-      ...rest
-    } = updateUserDto;
-
-    if (requestedUsername !== undefined) {
-      const normalizedUsername = normalizeUsername(requestedUsername);
-      await this.assertUsernameAvailable(normalizedUsername, userId);
-      user.username = normalizedUsername;
-    }
-
-    Object.assign(user, rest);
-
-    if (requestedEmail !== undefined) {
-      const nextEmail = requestedEmail.trim().toLowerCase();
-      if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
-        throw new BadRequestException('Please enter a valid email address.');
-      }
-
-      if (nextEmail !== user.email.trim().toLowerCase()) {
-        const staleCutoff = this.getPendingEmailStaleCutoff();
-        const conflictingUser = await this.userRepository
-          .createQueryBuilder('user')
-          .where('user.id != :userId', { userId })
-          .andWhere(
-            '(LOWER(TRIM(user.email)) = :nextEmail OR (LOWER(TRIM(user.pendingEmail)) = :nextEmail AND (user.pendingEmailExpires IS NULL OR user.pendingEmailExpires > :staleCutoff)))',
-            { nextEmail, staleCutoff },
-          )
-          .getOne();
-
-        if (conflictingUser) {
-          throw new BadRequestException(
-            'Email is already registered or pending verification by another account.',
-          );
-        }
-
-        const rawToken = crypto.randomBytes(32).toString('hex');
-        const hashedToken = crypto
-          .createHash('sha256')
-          .update(rawToken)
-          .digest('hex');
-
-        user.pendingEmail = nextEmail;
-        user.pendingEmailToken = hashedToken;
-        user.pendingEmailExpires = new Date(
-          Date.now() + EMAIL_CHANGE_TOKEN_TTL_MS,
-        );
-
-        let savedUser: User;
-        try {
-          savedUser = await this.userRepository.save(user);
-        } catch (error: unknown) {
-          if (isUsernameUniqueViolation(error)) {
-            throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
-          }
-          throw error;
-        }
-
-        try {
-          await this.emailService.sendEmailChangeVerification(
-            nextEmail,
-            rawToken,
-            savedUser.username,
-          );
-        } catch {
-          savedUser.pendingEmail = null;
-          savedUser.pendingEmailToken = null;
-          savedUser.pendingEmailExpires = null;
-          await this.userRepository.save(savedUser);
-          throw new BadRequestException(
-            'Failed to send verification email to your new email address. Please try again.',
-          );
-        }
-
-        return {
-          user: savedUser,
-          emailVerificationSent: true,
-          pendingEmail: nextEmail,
-        };
-      }
-    }
-
-    try {
-      const savedUser = await this.userRepository.save(user);
-      return {
-        user: savedUser,
-        emailVerificationSent: false,
-        pendingEmail: savedUser.pendingEmail,
-      };
-    } catch (error: unknown) {
-      if (isUsernameUniqueViolation(error)) {
-        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
-      }
-      throw error;
-    }
+  updateOwnPassword(
+    actorUserId: string,
+    targetUserId: string,
+    updatePasswordDto: UpdatePasswordDto,
+  ) {
+    return this.accountService.updateOwnPassword(
+      actorUserId,
+      targetUserId,
+      updatePasswordDto,
+    );
   }
 
-  async verifyEmailChange(token: string): Promise<User> {
-    if (!token) {
-      throw new BadRequestException('Invalid or expired verification token');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.pendingEmailToken = :hashedToken', { hashedToken })
-      .andWhere('user.pendingEmailExpires > :now', { now: new Date() })
-      .getOne();
-
-    if (!user || !user.pendingEmail) {
-      throw new BadRequestException('Invalid or expired verification token');
-    }
-
-    const nextEmail = user.pendingEmail.trim().toLowerCase();
-    const conflictingUser = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.id != :userId', { userId: user.id })
-      .andWhere('LOWER(TRIM(user.email)) = :nextEmail', { nextEmail })
-      .getOne();
-
-    if (conflictingUser) {
-      throw new BadRequestException(
-        'This email address is already used by another account.',
-      );
-    }
-
-    if (user.googleId && nextEmail !== user.email.trim().toLowerCase()) {
-      user.googleId = null;
-    }
-
-    user.email = nextEmail;
-    user.isVerified = true;
-    user.pendingEmail = null;
-    user.pendingEmailToken = null;
-    user.pendingEmailExpires = null;
-
-    return await this.userRepository.save(user);
+  updateProfile(userId: string, updateProfileDto: UpdateProfileDto) {
+    return this.accountService.updateProfile(userId, updateProfileDto);
   }
 
-  async update(userId: string, updateUserDto: UpdateUserDto) {
-    if (updateUserDto.username !== undefined) {
-      updateUserDto.username = normalizeUsername(updateUserDto.username);
-    }
-
-    const user = await this.findOne(userId);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (updateUserDto.username !== undefined) {
-      await this.assertUsernameAvailable(updateUserDto.username, userId);
-    }
-    Object.assign(user, updateUserDto);
-    try {
-      return await this.userRepository.save(user);
-    } catch (error: unknown) {
-      if (isUsernameUniqueViolation(error)) {
-        throw new BadRequestException(USERNAME_TAKEN_MESSAGE);
-      }
-      throw error;
-    }
+  updateOwnProfilePhoto(
+    actorUserId: string,
+    targetUserId: string,
+    updateProfileDto: UpdateProfileDto,
+    options?: UploadedProfileOptions,
+  ) {
+    return this.accountService.updateOwnProfilePhoto(
+      actorUserId,
+      targetUserId,
+      updateProfileDto,
+      options,
+    );
   }
 
-  async updatePassword(id: string, updatePaaswordDto: UpdatePasswordDto) {
-    if (updatePaaswordDto.newPassword !== updatePaaswordDto.confirmPassword) {
-      throw new BadRequestException('confirm password wrong');
-    }
-
-    // Aturan yang sama dengan pendaftaran (auth.service) dan lupa-password
-    // (resetPassword di berkas ini). Sebelumnya rute ini satu-satunya yang
-    // memakai aturannya sendiri - cukup 6 karakter, tanpa syarat lain - jadi
-    // mengganti password justru bisa MELEMAHKAN akun yang password awalnya
-    // sudah dipaksa kuat saat mendaftar.
-    assertStrongPassword(updatePaaswordDto.newPassword);
-
-    const user = await this.userRepository.findOne({ where: { id } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (user.password) {
-      const currentPassword = updatePaaswordDto.currentPassword ?? '';
-      if (!currentPassword) {
-        throw new BadRequestException('Current password is required');
-      }
-      const isMatch = await bcrypt.compare(currentPassword, user.password);
-      if (!isMatch) {
-        throw new BadRequestException('Old password is incorrect');
-      }
-    }
-
-    const hashedPassword = await bcrypt.hash(updatePaaswordDto.newPassword, 10);
-    user.password = hashedPassword;
-    user.resetPasswordToken = null;
-
-    await this.userRepository.save(user);
-
-    return { message: 'Password berhasil diubah' };
+  deleteFile(url: string) {
+    return this.accountService.deleteFile(url);
   }
 
-  async updateProfile(userId: string, updateProfileDto: UpdateProfileDto) {
-    const user = await this.findOne(userId);
-    Object.assign(user, updateProfileDto);
-    return await this.userRepository.save(user);
+  remove(id: string) {
+    return this.accountService.remove(id);
   }
 
-  async deleteFile(url: string) {
-    if (!url) return;
-
-    try {
-      const filePath = path.join(process.cwd(), 'public', url);
-
-      await fs.unlink(filePath);
-    } catch {
-      // ignore if file doesn't exist
-    }
+  removeWithAssets(id: string) {
+    return this.accountService.removeWithAssets(id);
   }
 
-  async remove(id: string) {
-    const user = await this.findOne(id);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    return await this.userRepository.remove(user);
+  // ======================== PROFILE SHELL, DASHBOARD & FRAGMENTS ========================
+
+  findWithCourses(userId: string): Promise<User | null> {
+    return this.profileService.findWithCourses(userId);
   }
 
-  // ============================================
-  // FORGOT PASSWORD & RESET PASSWORD
-  // ============================================
-
-  async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
-    const email = forgotPasswordDto.email.trim();
-
-    const user = await this.userRepository.findOne({ where: { email } });
-
-    if (!user) {
-      throw new NotFoundException('Your email is not registered');
-    }
-
-    if (
-      user.resetPasswordToken &&
-      user.resetPasswordExpires &&
-      user.resetPasswordExpires > new Date()
-    ) {
-      throw new BadRequestException(
-        'Verification email already sent. Please check your inbox or wait until token expires.',
-      );
-    }
-
-    const resetToken = crypto.randomBytes(32).toString('hex');
-
-    const hashedToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
-
-    user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpires = new Date(Date.now() + 120000);
-
-    const newUser = await this.userRepository.save(user);
-
-    try {
-      await this.emailService.sendPasswordResetEmail(
-        user.email,
-        resetToken,
-        user.username,
-      );
-    } catch {
-      user.resetPasswordToken = null;
-      user.resetPasswordExpires = null;
-      await this.userRepository.save(user);
-      throw new BadRequestException(
-        'Failed to send reset email. Please try again later.',
-      );
-    }
-
-    return newUser.resetPasswordToken;
+  findPortfolio(userId: string) {
+    return this.profileService.findPortfolio(userId);
   }
 
-  async resetPassword(resetPasswordDto: ResetPasswordDto) {
-    const { token, password, confirmPassword } = resetPasswordDto;
-
-    assertStrongPassword(password);
-
-    if (password !== confirmPassword) {
-      throw new BadRequestException('Passwords do not match');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.resetPasswordToken = :hashedToken', { hashedToken })
-      .andWhere('user.resetPasswordExpires > :now', { now: new Date() })
-      .getOne();
-
-    if (!user) {
-      throw new BadRequestException('Invalid or expired reset token');
-    }
-
-    user.password = password;
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-
-    await this.userRepository.save(user);
-
-    return {
-      message:
-        'Password has been reset successfully. You can now login with your new password.',
-    };
+  findPortfolioTypeOptions(): Promise<CourseTypeEnum[]> {
+    return this.profileService.findPortfolioTypeOptions();
   }
 
-  async tokenPasswordExpired(token: string) {
-    const user = await this.userRepository.findOne({
-      where: { resetPasswordToken: token },
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (!user.isVerified) {
-      throw new BadRequestException('User not verified');
-    }
-    if (
-      user.resetPasswordToken &&
-      user.resetPasswordExpires &&
-      user.resetPasswordExpires > new Date()
-    ) {
-      const remainingMs = user.resetPasswordExpires.getTime() - Date.now();
-      return remainingMs;
-    }
+  findCertificateCourseIds(userId: string): Promise<string[]> {
+    return this.profileService.findCertificateCourseIds(userId);
   }
 
-  async verifyEmail(token: string) {
-    if (!token) {
-      throw new BadRequestException('Invalid or expired verification token');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.verificationToken = :hashedToken', { hashedToken })
-      .andWhere('user.verificationTokenExpires > :now', { now: new Date() })
-      .getOne();
-
-    if (!user) {
-      throw new BadRequestException('Invalid or expired verification token');
-    }
-
-    user.isVerified = true;
-    user.verificationToken = null;
-    user.verificationTokenExpires = null;
-
-    await this.userRepository.save(user);
-
-    return user;
+  findCompletedCoursesByUser(userId: string) {
+    return this.profileService.findCompletedCoursesByUser(userId);
   }
 
-  async sendVerificationEmail(token: string) {
-    if (!token) {
-      throw new NotFoundException('User not found');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    let user = await this.userRepository.findOne({
-      where: { verificationToken: hashedToken },
-    });
-    if (!user) {
-      user = await this.userRepository.findOne({
-        where: { verificationToken: token },
-      });
-    }
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (
-      user.verificationToken &&
-      user.verificationTokenExpires &&
-      user.verificationTokenExpires > new Date()
-    ) {
-      throw new BadRequestException(
-        'Verification email already sent. Please check your inbox or wait until token expires.',
-      );
-    }
-
-    return await this.sendVerificationEmailToUser(user);
+  findAllLogbooks(userId: string) {
+    return this.profileService.findAllLogbooks(userId);
   }
 
-  async resendVerificationByAdmin(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (user.isVerified) {
-      throw new BadRequestException('User is already verified');
-    }
-
-    return await this.sendVerificationEmailToUser(user);
+  getDashboardData(userId: string) {
+    return this.profileService.getDashboardData(userId);
   }
 
-  async resendVerificationByUser(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (user.isVerified) {
-      throw new BadRequestException('Email is already verified');
-    }
-
-    return await this.sendVerificationEmailToUser(user);
+  getProfilePageData(
+    userId: string,
+    query?: { courseId?: unknown; tab?: unknown },
+  ) {
+    return this.profileService.getProfilePageData(userId, query);
   }
 
-  async findUserByTokenPassword(token: string) {
-    const user = await this.userRepository.findOne({
-      where: { resetPasswordToken: token },
-    });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    return user;
+  getDashboardFragmentData(userId: string) {
+    return this.profileService.getDashboardFragmentData(userId);
   }
 
-  async tokenExpired(token: string) {
-    if (!token) {
-      throw new NotFoundException('User not found');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    let user = await this.userRepository.findOne({
-      where: { verificationToken: hashedToken },
-    });
-    if (!user) {
-      user = await this.userRepository.findOne({
-        where: { verificationToken: token },
-      });
-    }
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    if (user.isVerified) {
-      throw new BadRequestException('User already verified');
-    }
-    if (
-      user.verificationToken &&
-      user.verificationTokenExpires &&
-      user.verificationTokenExpires > new Date()
-    ) {
-      return user.verificationTokenExpires.getTime() - Date.now();
-    }
-    return 0;
+  getPasswordViewData(currentUser?: { id?: string } | null) {
+    return this.profileService.getPasswordViewData(currentUser);
   }
 
-  async findUserByToken(token: string) {
-    if (!token) {
-      throw new NotFoundException('User not found');
-    }
-
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    let user = await this.userRepository.findOne({
-      where: { verificationToken: hashedToken },
-    });
-    if (!user) {
-      user = await this.userRepository.findOne({
-        where: { verificationToken: token },
-      });
-    }
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    return user;
+  getLearningFragmentData(userId: string) {
+    return this.profileService.getLearningFragmentData(userId);
   }
 
-  async findUserByEmail(email: string) {
-    const user = await this.userRepository.findOne({ where: { email } });
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-    return user;
-  }
-
-  async validateResetToken(token: string) {
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-
-    const user = await this.userRepository
-      .createQueryBuilder('user')
-      .where('user.resetPasswordToken = :hashedToken', { hashedToken })
-      .andWhere('user.resetPasswordExpires > :now', { now: new Date() })
-      .getOne();
-    if (!user) {
-      throw new BadRequestException('Invalid or expired reset token');
-    }
-    return user;
+  getPortfolioFragmentData(userId: string) {
+    return this.profileService.getPortfolioFragmentData(userId);
   }
 }

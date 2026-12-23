@@ -1,331 +1,85 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Question } from 'src/entities/question.entity';
+import { Quiz } from 'src/entities/quiz.entity';
+import { Score } from 'src/entities/score.entity';
+import { UserAnswer } from 'src/entities/user_answer.entity';
 import { CreateQuizDto } from './dto/create-quiz.dto';
 import { UpdateQuizDto } from './dto/update-quiz.dto';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Quiz } from 'src/entities/quiz.entity';
-import { Repository, In } from 'typeorm';
-import { Weeks } from 'src/entities/weeks.entity';
-import { Score } from 'src/entities/score.entity';
-import { User } from 'src/entities/user.entity';
-import { Answer } from 'src/entities/answer.entity';
-import { Question } from 'src/entities/question.entity';
-import { QuizProgress } from 'src/entities/quiz_progress.entity';
-import { SessionProgress } from 'src/entities/session_progress.entity';
-import { UserAnswer } from 'src/entities/user_answer.entity';
-import { Syllabus } from 'src/entities/syllabus.entity';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import {
+  QuizAdminDetailResult,
+  QuizMutationResult,
+  QuizOverviewResult,
+  QuizStartResult,
+} from './quiz.types';
+import { QuizMutationService } from './services/quiz-mutation.service';
+import { QuizQueryService } from './services/quiz-query.service';
+import { QuizSessionService } from './services/quiz-session.service';
 
 @Injectable()
 export class QuizService {
   constructor(
-    @InjectRepository(Quiz)
-    private readonly quizRepository: Repository<Quiz>,
-    @InjectRepository(Weeks)
-    private readonly weeksRepository: Repository<Weeks>,
-    @InjectRepository(Score)
-    private readonly scoreRepository: Repository<Score>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(Question)
-    private readonly questionRepository: Repository<Question>,
-    @InjectRepository(QuizProgress)
-    private readonly progresQuizRepository: Repository<QuizProgress>,
-    @InjectRepository(SessionProgress)
-    private readonly sessionProgressRepository: Repository<SessionProgress>,
-    @InjectRepository(UserAnswer)
-    private readonly userAnswerRepository: Repository<UserAnswer>,
+    private readonly quizQueryService: QuizQueryService,
+    private readonly quizSessionService: QuizSessionService,
+    private readonly quizMutationService: QuizMutationService,
   ) {}
 
-  async create(createQuizDto: CreateQuizDto) {
-    const weeks = await this.weeksRepository.findOne({
-      where: { id: createQuizDto.weeksId },
-      relations: ['session'],
-    });
-    if (!weeks) {
-      throw new Error('Weeks not found');
-    }
-    const quiz = this.quizRepository.create({
-      ...createQuizDto,
-      weeks: weeks,
-    });
-    const newQuiz = await this.quizRepository.save(quiz);
-    const lastSessionProgress = await this.sessionProgressRepository.find({
-      where: {
-        session: { isFinal: true, weeks: { id: weeks.id } },
-        isAttended: true,
-        logbook: true,
-      },
-      relations: ['user'],
-    });
-
-    if (lastSessionProgress.length > 0) {
-      const userMap = new Map<string, User>();
-      for (const progres of lastSessionProgress) {
-        if (progres.user?.id && !userMap.has(progres.user.id)) {
-          userMap.set(progres.user.id, progres.user);
-        }
-      }
-      const uniqueUserIds = Array.from(userMap.keys());
-
-      if (uniqueUserIds.length > 0) {
-        const existingProgressList = await this.progresQuizRepository.find({
-          where: {
-            quiz: { id: newQuiz.id },
-            user: { id: In(uniqueUserIds) },
-          },
-          relations: ['user'],
-        });
-        const existingMap = new Map(
-          existingProgressList.map((ep) => [ep.user.id, ep]),
-        );
-
-        const progressToSave = uniqueUserIds.map((uid) => {
-          const existing = existingMap.get(uid);
-          if (existing) {
-            existing.process = true;
-            return existing;
-          }
-          return this.progresQuizRepository.create({
-            quiz: newQuiz,
-            user: userMap.get(uid)!,
-            process: true,
-          });
-        });
-
-        for (let i = 0; i < progressToSave.length; i += 100) {
-          await this.progresQuizRepository.save(
-            progressToSave.slice(i, i + 100),
-          );
-        }
-      }
-    }
+  async create(createQuizDto: CreateQuizDto): Promise<void> {
+    return await this.quizMutationService.create(createQuizDto);
   }
 
   async countScores(quizId: string): Promise<number> {
-    return await this.scoreRepository.count({
-      where: { quiz: { id: quizId } },
-    });
+    return await this.quizQueryService.countScores(quizId);
   }
 
-  async findScore(quizId: string) {
-    return await this.scoreRepository.find({
-      where: { quiz: { id: quizId } },
-      relations: ['user'],
-      select: {
-        id: true,
-        score: true,
-        createdAt: true,
-        user: {
-          id: true,
-          username: true,
-          email: true,
-        },
-      },
-    });
+  async findScore(quizId: string): Promise<Score[]> {
+    return await this.quizQueryService.findScore(quizId);
   }
 
-  async findOne(quizId: string) {
-    return await this.quizRepository.findOne({
-      where: { id: quizId },
-      relations: ['weeks', 'weeks.course', 'syllabus', 'syllabus.course'],
-    });
+  async findOne(quizId: string): Promise<Quiz | null> {
+    return await this.quizQueryService.findOne(quizId);
   }
 
   async resetQuizState(userId: string, quizId?: string): Promise<void> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) return;
-
-    // Jika quizId diberikan dan user masih dalam durasi pengerjaan aktif,
-    // JANGAN reset state agar sesi dan jawaban kuis user tidak hilang saat kembali/login ulang.
-    if (quizId && user.quizStart && user.countdownQuiz) {
-      const quiz = await this.findOne(quizId);
-      if (quiz) {
-        const durationMs = (quiz.duration || 1) * 60000;
-        const elapsed = Date.now() - user.countdownQuiz.getTime();
-        if (elapsed < durationMs) {
-          return;
-        }
-      }
-    }
-
-    if (user.quizStart || user.countdownQuiz) {
-      user.quizStart = false;
-      user.countdownQuiz = null;
-      await this.userRepository.save(user);
-    }
+    return await this.quizSessionService.resetQuizState(userId, quizId);
   }
 
   async isQuizOngoing(userId: string, quizId: string): Promise<boolean> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user || !user.quizStart || !user.countdownQuiz) return false;
-
-    const quiz = await this.findOne(quizId);
-    if (!quiz) return false;
-
-    const durationMs = (quiz.duration || 1) * 60000;
-    const elapsed = Date.now() - user.countdownQuiz.getTime();
-    return elapsed < durationMs;
+    return await this.quizSessionService.isQuizOngoing(userId, quizId);
   }
 
-  async findUserAnswersForQuiz(quizId: string, userId: string) {
-    return await this.userAnswerRepository.find({
-      where: {
-        question: { quiz: { id: quizId } },
-        user: { id: userId },
-      },
-      relations: ['answer', 'question'],
-    });
+  async findUserAnswersForQuiz(
+    quizId: string,
+    userId: string,
+  ): Promise<UserAnswer[]> {
+    return await this.quizQueryService.findUserAnswersForQuiz(quizId, userId);
   }
 
   async clearUserAnswers(userId: string, quizId: string): Promise<void> {
-    const questions = await this.questionRepository.find({
-      where: { quiz: { id: quizId } },
-      select: ['id'],
-    });
-    const ids = questions.map((q) => q.id);
-    if (ids.length > 0) {
-      const existingUserAnswers = await this.userAnswerRepository.find({
-        where: {
-          user: { id: userId },
-          question: { id: In(ids) },
-        },
-        select: ['id', 'voiceAudioUrl'],
-      });
-      await Promise.all(
-        existingUserAnswers
-          .map((ua) => ua.voiceAudioUrl)
-          .filter((url): url is string => Boolean(url))
-          .map((url) => this.deleteQuestionMedia(url)),
-      );
-      await this.userAnswerRepository.delete({
-        user: { id: userId },
-        question: { id: In(ids) },
-      });
-    }
+    return await this.quizSessionService.clearUserAnswers(userId, quizId);
   }
 
   async checkStartQuestion(userId: string, quizId: string): Promise<boolean> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) {
-      throw new NotFoundException('user not found');
-    }
-
-    const quiz = await this.findOne(quizId);
-    if (!quiz) {
-      throw new NotFoundException('quiz not found');
-    }
-
-    if (user.countdownQuiz !== null && user.quizStart === true) {
-      const startTime = user.countdownQuiz.getTime();
-      const durationMs = (quiz.duration || 1) * 60000;
-      const now = Date.now();
-      const elapsed = now - startTime;
-
-      // Jika waktu sudah lewat jauh melebihi durasi kuis (misal kuis ditinggalkan berjam-jam/berhari-hari),
-      // ini adalah stale session (sesi kadaluwarsa yang ditinggalkan), BUKAN timeout saat kuis aktif.
-      // Reset state kuis otomatis agar pengguna tidak terjebak timeout palsu dan tidak otomatis ter-submit 0.
-      const gracePeriodMs = Math.max(durationMs, 5 * 60000);
-      if (elapsed > durationMs + gracePeriodMs) {
-        user.quizStart = false;
-        user.countdownQuiz = null;
-        await this.userRepository.save(user);
-        return false;
-      }
-
-      if (elapsed >= durationMs) {
-        return true;
-      }
-    }
-    return false;
+    return await this.quizSessionService.checkStartQuestion(userId, quizId);
   }
 
-  async findUserScore(userId: string, quziId: string) {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) {
-      throw new NotFoundException('user not found');
-    }
-    return await this.scoreRepository.find({
-      where: { user: { id: userId }, quiz: { id: quziId } },
-    });
+  async findUserScore(userId: string, quizId: string): Promise<Score[]> {
+    return await this.quizQueryService.findUserScore(userId, quizId);
   }
 
   async isQuizPassed(userId: string, quizId: string): Promise<boolean> {
-    const quiz = await this.findOne(quizId);
-    if (!quiz) return false;
-    const scores = await this.findUserScore(userId, quizId);
-    const minScore = quiz.minScore ?? 0;
-    return scores.some((s) => s.score >= minScore);
+    return await this.quizQueryService.isQuizPassed(userId, quizId);
   }
 
   async getRemainingTime(userId: string, quizId: string): Promise<number> {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) {
-      throw new NotFoundException('user not found');
-    }
-    const quiz = await this.findOne(quizId);
-    if (!quiz) {
-      throw new NotFoundException('quiz not found');
-    }
-
-    const durationMs = (quiz.duration || 1) * 60000;
-    const now = Date.now();
-
-    if (user.quizStart && user.countdownQuiz) {
-      let startTime = user.countdownQuiz.getTime();
-
-      // Jika waktu sudah lewat dari durasi kuis, reset menjadi sesi baru dengan waktu penuh
-      if (now - startTime > durationMs) {
-        startTime = now;
-        user.countdownQuiz = new Date(startTime);
-        await this.userRepository.save(user);
-        await this.clearUserAnswers(userId, quizId);
-        return (quiz.duration || 1) * 60;
-      }
-
-      const remainingMs = durationMs - (now - startTime);
-      return Math.max(0, Math.ceil(remainingMs / 1000));
-    } else {
-      user.countdownQuiz = new Date(now);
-      user.quizStart = true;
-
-      await this.userRepository.save(user);
-      await this.clearUserAnswers(userId, quizId);
-
-      return (quiz.duration || 1) * 60;
-    }
+    return await this.quizSessionService.getRemainingTime(userId, quizId);
   }
 
-  async findQuestions(quizId: string) {
-    return await this.questionRepository.find({
-      where: {
-        quiz: { id: quizId },
-      },
-      relations: {
-        answers: true,
-        quiz: true,
-      },
-      order: {
-        id: 'ASC',
-        answers: {
-          id: 'ASC',
-        },
-      },
-    });
+  async findQuestions(quizId: string): Promise<Question[]> {
+    return await this.quizQueryService.findQuestions(quizId);
   }
 
-  async update(quizId: string, updateQuizDto: UpdateQuizDto) {
-    const quiz = await this.findOne(quizId);
-    if (!quiz) {
-      throw new NotFoundException('quiz not found');
-    }
-
-    Object.assign(quiz, updateQuizDto);
-    return await this.quizRepository.save(quiz);
+  async update(quizId: string, updateQuizDto: UpdateQuizDto): Promise<Quiz> {
+    return await this.quizMutationService.update(quizId, updateQuizDto);
   }
 
   /**
@@ -334,162 +88,56 @@ export class QuizService {
    * sudah tercatat tidak lagi cocok dengan soalnya.
    */
   async hasAttempts(quizId: string): Promise<boolean> {
-    if (!quizId) return false;
-    const count = await this.scoreRepository.count({
-      where: { quiz: { id: quizId } },
-    });
-    return count > 0;
+    return await this.quizQueryService.hasAttempts(quizId);
   }
 
   async isQuizUnlocked(userId: string, quizId: string): Promise<boolean> {
-    const quiz = await this.findOne(quizId);
-    if (!quiz) return false;
-
-    if (quiz.syllabus && quiz.syllabus.course) {
-      const syllabuses = await this.quizRepository.manager
-        .getRepository(Syllabus)
-        .find({
-          where: { course: { id: quiz.syllabus.course.id } },
-          order: { syllabusNumber: 'ASC', createdAt: 'ASC' },
-          relations: ['quiz'],
-        });
-
-      const quizIds = syllabuses
-        .flatMap((s) => s.quiz || [])
-        .map((q) => q.id)
-        .filter(Boolean);
-
-      let userScores: Score[] = [];
-      if (quizIds.length > 0) {
-        userScores = await this.scoreRepository
-          .createQueryBuilder('score')
-          .innerJoinAndSelect('score.quiz', 'quiz')
-          .innerJoin('score.user', 'user')
-          .where('quiz.id IN (:...quizIds)', { quizIds })
-          .andWhere('user.id = :userId', { userId })
-          .getMany();
-      }
-
-      let previousPassed = true;
-      for (let idx = 0; idx < syllabuses.length; idx++) {
-        const s = syllabuses[idx];
-        const sQuiz = s.quiz?.[0] || null;
-        const isUnlocked = idx === 0 ? true : previousPassed;
-
-        if (sQuiz?.id === quizId) {
-          return isUnlocked;
-        }
-
-        const minScore = sQuiz?.minScore ?? 80;
-        const matchingScores = sQuiz
-          ? userScores.filter((sc) => sc.quiz?.id === sQuiz.id)
-          : [];
-        const bestScore =
-          matchingScores.length > 0
-            ? Math.max(...matchingScores.map((sc) => Number(sc.score)))
-            : null;
-        const isPassed =
-          isUnlocked && sQuiz
-            ? bestScore !== null && bestScore >= minScore
-            : false;
-        previousPassed = isUnlocked && isPassed;
-      }
-
-      return false;
-    }
-
-    const quizProgress = await this.progresQuizRepository.findOne({
-      where: {
-        quiz: { id: quizId },
-        user: { id: userId },
-        process: true,
-      },
-    });
-    return !!quizProgress;
+    return await this.quizQueryService.isQuizUnlocked(userId, quizId);
   }
 
-  async remove(quizId: string) {
-    const quiz = await this.findOne(quizId);
-    if (!quiz) {
-      throw new NotFoundException('quiz not found');
-    }
+  async remove(quizId: string): Promise<void> {
+    return await this.quizMutationService.remove(quizId);
+  }
 
-    if (await this.hasAttempts(quizId)) {
-      throw new ForbiddenException(
-        'Quiz cannot be deleted because it has already been attempted by a user',
-      );
-    }
-    // Hapus manual berurutan dalam transaksi: FK di DB tidak punya
-    // ON DELETE CASCADE (skema lama, synchronize:false), dan
-    // repository.remove() hanya cascade ke relasi yang ter-load.
-    // Tanpa ini, hapus quiz yang sudah ada questions/scores-nya -> 500.
-    const mediaToDelete = await this.quizRepository.manager.transaction(
-      async (em) => {
-        const questions = await em.find(Question, {
-          where: { quiz: { id: quizId } },
-          select: ['id', 'image', 'audio'],
-        });
-        const questionIds = questions.map((q) => q.id);
-        const answerImages =
-          questionIds.length > 0
-            ? await em.find(Answer, {
-                where: { question: { id: In(questionIds) } },
-                select: ['image', 'audio'],
-              })
-            : [];
-        const userVoiceAudios =
-          questionIds.length > 0
-            ? await em.find(UserAnswer, {
-                where: { question: { id: In(questionIds) } },
-                select: ['voiceAudioUrl'],
-              })
-            : [];
-        if (questionIds.length > 0) {
-          await em.delete(UserAnswer, {
-            question: { id: In(questionIds) },
-          });
-          await em.delete(Answer, { question: { id: In(questionIds) } });
-          await em.delete(Question, { id: In(questionIds) });
-        }
-        await em.delete(Score, { quiz: { id: quizId } });
-        await em.delete(QuizProgress, { quiz: { id: quizId } });
-        await em.delete(Quiz, { id: quizId });
-        return [
-          ...questions.flatMap((question) => [question.image, question.audio]),
-          ...answerImages.flatMap((answer) => [answer.image, answer.audio]),
-          ...userVoiceAudios.map((ua) => ua.voiceAudioUrl),
-        ];
-      },
-    );
+  async resolveAdminDetailPage(quizId: string): Promise<QuizAdminDetailResult> {
+    return await this.quizQueryService.resolveAdminDetailPage(quizId);
+  }
 
-    await Promise.all(
-      mediaToDelete
-        .filter((url): url is string => Boolean(url))
-        .map((url) => this.deleteQuestionMedia(url)),
+  async resolveQuizOverviewPage(
+    userId: string,
+    quizId: string,
+  ): Promise<QuizOverviewResult> {
+    return await this.quizSessionService.resolveQuizOverviewPage(
+      userId,
+      quizId,
     );
   }
 
-  private async deleteQuestionMedia(url: string): Promise<void> {
-    if (
-      !url.startsWith('/asset/quiz_question/') &&
-      !url.startsWith('/asset/quiz_answer/') &&
-      !url.startsWith('/asset/user_quiz_voice/')
-    ) {
-      return;
-    }
+  async resolveStartQuizPage(
+    userId: string,
+    quizId: string,
+  ): Promise<QuizStartResult> {
+    return await this.quizSessionService.resolveStartQuizPage(userId, quizId);
+  }
 
-    const publicPath = path.resolve(process.cwd(), 'public');
-    const filePath = path.resolve(publicPath, url.replace(/^[/\\]+/, ''));
-    if (!filePath.startsWith(`${publicPath}${path.sep}`)) {
-      throw new Error('Invalid question media path');
-    }
+  async createForWeek(
+    weeksId: string,
+    createQuizDto: CreateQuizDto,
+  ): Promise<QuizMutationResult> {
+    return await this.quizMutationService.createForWeek(weeksId, createQuizDto);
+  }
 
-    try {
-      await fs.unlink(filePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error;
-      }
-    }
+  async updateQuiz(
+    quizId: string,
+    updateQuizDto: UpdateQuizDto,
+  ): Promise<QuizMutationResult> {
+    return await this.quizMutationService.updateQuiz(quizId, updateQuizDto);
+  }
+
+  async removeForWeek(
+    quizId: string,
+    weeksId: string,
+  ): Promise<QuizMutationResult> {
+    return await this.quizMutationService.removeForWeek(quizId, weeksId);
   }
 }

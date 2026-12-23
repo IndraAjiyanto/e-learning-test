@@ -1,110 +1,59 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Answer } from 'src/entities/answer.entity';
+import { Question, VoiceLanguage } from 'src/entities/question.entity';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
-import { InjectRepository } from '@nestjs/typeorm';
 import {
-  Question,
-  QuestionType,
-  VoiceLanguage,
-} from 'src/entities/question.entity';
-import { Repository } from 'typeorm';
-import { Session } from 'src/entities/session.entity';
-import { Answer } from 'src/entities/answer.entity';
-import { Quiz } from 'src/entities/quiz.entity';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-
-const ALLOWED_VOICE_LANGUAGES: readonly VoiceLanguage[] = [
-  'id-ID',
-  'en-US',
-  'ja-JP',
-];
+  hasMissingMultipleChoiceAnswers,
+  normalizeThreshold,
+  normalizeVoiceLanguage,
+} from './mappers/question.mapper';
+import {
+  CreateQuestionWorkflowResult,
+  QuestionCreateFormViewData,
+  QuestionEditFormViewData,
+  QuestionSessionQuizViewData,
+  QuestionUpdateBody,
+  QuestionUploadBody,
+  RemoveQuestionWorkflowResult,
+  UpdateQuestionWorkflowResult,
+} from './questions.types';
+import { QuestionMediaService } from './services/question-media.service';
+import { QuestionMutationService } from './services/question-mutation.service';
+import { QuestionQueryService } from './services/question-query.service';
 
 @Injectable()
 export class QuestionsService {
-  @InjectRepository(Question)
-  private readonly questionRepository: Repository<Question>;
-  @InjectRepository(Session)
-  private readonly sessionRepository: Repository<Session>;
-  @InjectRepository(Answer)
-  private readonly answerRepository: Repository<Answer>;
-  @InjectRepository(Quiz)
-  private readonly quizRepository: Repository<Quiz>;
+  constructor(
+    private readonly questionQueryService: QuestionQueryService,
+    private readonly questionMutationService: QuestionMutationService,
+    private readonly questionMediaService: QuestionMediaService,
+  ) {}
 
   normalizeThreshold(raw?: number | string | null): number {
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) return 75;
-    return Math.min(100, Math.max(1, Math.round(parsed)));
+    return normalizeThreshold(raw);
   }
 
   normalizeVoiceLanguage(raw?: string | null): VoiceLanguage {
-    if (raw && (ALLOWED_VOICE_LANGUAGES as readonly string[]).includes(raw)) {
-      return raw as VoiceLanguage;
-    }
-    return 'id-ID';
+    return normalizeVoiceLanguage(raw);
   }
 
-  async create(createQuestionDto: CreateQuestionDto) {
-    const quiz = await this.quizRepository.findOne({
-      where: { id: createQuestionDto.quizId },
-    });
-    if (!quiz) {
-      throw new NotFoundException('Quiz not found');
-    }
-
-    const questionType: QuestionType =
-      createQuestionDto.questionType === 'voice_note'
-        ? 'voice_note'
-        : 'multiple_choice';
-
-    const expectedAnswerText =
-      questionType === 'voice_note'
-        ? (createQuestionDto.expectedAnswerText || '').trim()
-        : null;
-
-    if (questionType === 'voice_note' && !expectedAnswerText) {
-      throw new BadRequestException(
-        'Expected answer text is required for voice note questions.',
-      );
-    }
-
-    const questions = this.questionRepository.create({
-      questionText: createQuestionDto.questionText,
-      questionType,
-      expectedAnswerText,
-      similarityThreshold: this.normalizeThreshold(
-        createQuestionDto.similarityThreshold,
-      ),
-      voiceLanguage: this.normalizeVoiceLanguage(
-        createQuestionDto.voiceLanguage,
-      ),
-      image: createQuestionDto.image,
-      audio: createQuestionDto.audio,
-      quiz: quiz,
-    });
-    return await this.questionRepository.save(questions);
+  hasMissingMultipleChoiceAnswers(
+    question: Pick<Question, 'questionType'> & { answers?: Answer[] | null },
+  ): boolean {
+    return hasMissingMultipleChoiceAnswers(question);
   }
 
-  async findQuestions(quizId: string) {
-    return await this.questionRepository.find({
-      where: { quiz: { id: quizId } },
-      relations: ['answers.userAnswers'],
-    });
+  async create(createQuestionDto: CreateQuestionDto): Promise<Question> {
+    return await this.questionMutationService.create(createQuestionDto);
   }
 
-  async findOne(questionId: string) {
-    const questions = await this.questionRepository.findOne({
-      where: { id: questionId },
-      relations: ['answers', 'quiz'],
-    });
-    if (!questions) {
-      throw new NotFoundException('Question not found');
-    }
-    return questions;
+  async findQuestions(quizId: string): Promise<Question[]> {
+    return await this.questionQueryService.findQuestions(quizId);
+  }
+
+  async findOne(questionId: string): Promise<Question> {
+    return await this.questionQueryService.findOne(questionId);
   }
 
   async update(
@@ -113,150 +62,76 @@ export class QuestionsService {
     answerImages?: Array<string | null | undefined>,
     answerAudios?: Array<string | null | undefined>,
     allowTypeSwitch = false,
-  ) {
-    const questions = await this.findOne(questionId);
-    if (!questions) {
-      throw new NotFoundException('Question not found');
-    }
-
-    const previousType = questions.questionType;
-    const requestedType: QuestionType =
-      updateQuestionDto.questionType === 'voice_note'
-        ? 'voice_note'
-        : updateQuestionDto.questionType === 'multiple_choice'
-          ? 'multiple_choice'
-          : previousType;
-
-    const targetType: QuestionType =
-      allowTypeSwitch || requestedType === previousType
-        ? requestedType
-        : previousType;
-
-    questions.questionText = updateQuestionDto.questionText;
-    questions.questionType = targetType;
-    if (updateQuestionDto.image !== undefined) {
-      questions.image = updateQuestionDto.image;
-    }
-    if (updateQuestionDto.audio !== undefined) {
-      questions.audio = updateQuestionDto.audio;
-    }
-
-    if (targetType === 'voice_note') {
-      const expectedAnswerText = (
-        updateQuestionDto.expectedAnswerText ??
-        questions.expectedAnswerText ??
-        ''
-      ).trim();
-
-      if (!expectedAnswerText) {
-        throw new BadRequestException(
-          'Expected answer text is required for voice note questions.',
-        );
-      }
-
-      questions.expectedAnswerText = expectedAnswerText;
-      if (updateQuestionDto.similarityThreshold !== undefined) {
-        questions.similarityThreshold = this.normalizeThreshold(
-          updateQuestionDto.similarityThreshold,
-        );
-      }
-      if (updateQuestionDto.voiceLanguage !== undefined) {
-        questions.voiceLanguage = this.normalizeVoiceLanguage(
-          updateQuestionDto.voiceLanguage,
-        );
-      }
-
-      if (previousType !== 'voice_note') {
-        const oldAnswers = await this.answerRepository.find({
-          where: { question: { id: questionId } },
-        });
-        if (oldAnswers.length > 0) {
-          await this.answerRepository.remove(oldAnswers);
-        }
-      }
-
-      return await this.questionRepository.save(questions);
-    }
-
-    const answerList = updateQuestionDto.answer || [];
-    const oldAnswers = await this.answerRepository.find({
-      where: { question: { id: questionId } },
-    });
-
-    if (previousType === 'voice_note') {
-      if (answerList.length === 0) {
-        throw new BadRequestException('Answer options are required.');
-      }
-      questions.expectedAnswerText = null;
-      await this.questionRepository.save(questions);
-
-      const createdAnswers = answerList.map((text, index) =>
-        this.answerRepository.create({
-          answer: text,
-          image: answerImages?.[index] ?? null,
-          audio: answerAudios?.[index] ?? null,
-          isCorrect: Number(updateQuestionDto.answers) === index,
-          question: questions,
-        }),
-      );
-      return await this.answerRepository.save(createdAnswers);
-    }
-
-    if (!oldAnswers || oldAnswers.length === 0) {
-      throw new NotFoundException('Answer not found');
-    }
-
-    if (oldAnswers.length !== answerList.length) {
-      throw new BadRequestException(
-        'The number of answers cannot be changed after a user has attempted this quiz',
-      );
-    }
-
-    await this.questionRepository.save(questions);
-
-    oldAnswers.forEach((answer, index) => {
-      answer.answer = answerList[index];
-      answer.isCorrect = Number(updateQuestionDto.answers) === index;
-      if (answerImages?.[index] !== undefined) {
-        answer.image = answerImages[index] ?? null;
-      }
-      if (answerAudios?.[index] !== undefined) {
-        answer.audio = answerAudios[index] ?? null;
-      }
-    });
-
-    return await this.answerRepository.save(oldAnswers);
+  ): Promise<Question | Answer[]> {
+    return await this.questionMutationService.update(
+      questionId,
+      updateQuestionDto,
+      answerImages,
+      answerAudios,
+      allowTypeSwitch,
+    );
   }
 
-  async remove(questionId: string) {
-    const questions = await this.findOne(questionId);
-    const answers = await this.answerRepository.find({
-      where: { question: { id: questionId } },
-    });
-    if (!questions) {
-      throw new NotFoundException('Question not found');
-    }
-    if (answers && answers.length > 0) {
-      await this.answerRepository.remove(answers);
-    }
-    await this.questionRepository.remove(questions);
+  async remove(questionId: string): Promise<void> {
+    return await this.questionMutationService.remove(questionId);
   }
 
-  async deleteFile(url: string) {
-    if (!url) return;
+  async deleteFile(url: string): Promise<void> {
+    return await this.questionMediaService.deleteFile(url);
+  }
 
-    const publicPath = path.resolve(process.cwd(), 'public');
-    const filePath = path.resolve(publicPath, url.replace(/^[/\\]+/, ''));
-    if (!filePath.startsWith(`${publicPath}${path.sep}`)) {
-      throw new BadRequestException('Invalid question media path');
-    }
+  async getCreateFormViewData(
+    quizId: string,
+  ): Promise<QuestionCreateFormViewData> {
+    return await this.questionQueryService.getCreateFormViewData(quizId);
+  }
 
-    try {
-      await fs.unlink(filePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error;
-      }
-    }
+  async getEditFormViewData(
+    questionId: string,
+  ): Promise<QuestionEditFormViewData> {
+    return await this.questionQueryService.getEditFormViewData(questionId);
+  }
+
+  async getSessionQuizViewData(
+    sessionId: string,
+    courseId: string,
+  ): Promise<QuestionSessionQuizViewData> {
+    return await this.questionQueryService.getSessionQuizViewData(
+      sessionId,
+      courseId,
+    );
+  }
+
+  async createForQuiz(
+    quizId: string,
+    createQuestionDto: CreateQuestionDto,
+    uploaded: QuestionUploadBody,
+  ): Promise<CreateQuestionWorkflowResult> {
+    return await this.questionMutationService.createForQuiz(
+      quizId,
+      createQuestionDto,
+      uploaded,
+    );
+  }
+
+  async updateForQuiz(
+    questionId: string,
+    quizId: string,
+    updateQuestionDto: UpdateQuestionDto,
+    body: QuestionUpdateBody,
+  ): Promise<UpdateQuestionWorkflowResult> {
+    return await this.questionMutationService.updateForQuiz(
+      questionId,
+      quizId,
+      updateQuestionDto,
+      body,
+    );
+  }
+
+  async removeForQuiz(
+    questionId: string,
+    quizId: string,
+  ): Promise<RemoveQuestionWorkflowResult> {
+    return await this.questionMutationService.removeForQuiz(questionId, quizId);
   }
 }

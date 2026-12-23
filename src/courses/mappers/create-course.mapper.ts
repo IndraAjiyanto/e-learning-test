@@ -409,3 +409,78 @@ export function mapUpdateProgram(
 
   return dto;
 }
+
+/**
+ * Normalisasi input daftar ID dari payload form/AJAX (array, JSON string, atau comma-separated).
+ */
+export function parseIdList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map(String).filter(Boolean);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map(String).filter(Boolean);
+      }
+    } catch {
+      // fallback ke pemisahan koma
+    }
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+/**
+ * Ekstraksi pesan error dari HttpException / ValidationPipe maupun Error standar.
+ */
+export function extractCourseErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
+  const resp =
+    error && typeof error === 'object' && 'getResponse' in error
+      ? (
+          error as { getResponse: () => { message?: string | string[] } }
+        ).getResponse()
+      : undefined;
+  const messages = resp?.message;
+  if (Array.isArray(messages)) {
+    return messages.join(', ');
+  }
+  if (typeof messages === 'string' && messages.trim()) {
+    return messages;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return fallback;
+}
+
+/**
+ * Builder metadata preview tautan untuk EditorJS LinkTool.
+ */
+export function buildLinkPreviewMeta(url?: string) {
+  const rawUrl = url || '';
+  let title = rawUrl;
+  try {
+    if (rawUrl) {
+      title = new URL(rawUrl).hostname;
+    }
+  } catch {
+    // abaikan URL tidak valid
+  }
+
+  return {
+    success: 1,
+    link: rawUrl,
+    meta: {
+      title,
+      description: '',
+      image: { url: '' },
+    },
+  };
+}

@@ -11,10 +11,28 @@
       loading: false,
       isSyllabus: {{#if isSyllabus}}true{{else}}false{{/if}},
       title: {{#if quiz.quizName}}{{json quiz.quizName}}{{else if isSyllabus}}"Final Test for UX Research & Design Thinking"{{else}}""{{/if}},
-      minScore: {{#if quiz.minScore}}{{json quiz.minScore}}{{else if isSyllabus}}80{{else}}""{{/if}},
+      minScore: {{#if (ne quiz.minScore null)}}{{json quiz.minScore}}{{else if isSyllabus}}80{{else}}""{{/if}},
       duration: {{#if quiz.duration}}{{json quiz.duration}}{{else if isSyllabus}}60{{else}}""{{/if}},
+      minScoreError() {
+        const raw = String(this.minScore ?? "").trim();
+        if (raw === "") return "Minimum score is required.";
+        const val = Number(raw);
+        if (!Number.isFinite(val) || !Number.isInteger(val)) return "Minimum score must be an integer.";
+        if (val < 0) return "Minimum score cannot be negative.";
+        if (val > 100) return "Minimum score cannot exceed 100.";
+        return "";
+      },
       canSubmit() {
-        return String(this.title).trim() !== "" && String(this.minScore).trim() !== "" && String(this.duration).trim() !== "" && !isNaN(Number(this.minScore)) && !isNaN(Number(this.duration));
+        const durRaw = String(this.duration ?? "").trim();
+        const dur = Number(durRaw);
+        return (
+          String(this.title ?? "").trim() !== "" &&
+          this.minScoreError() === "" &&
+          durRaw !== "" &&
+          Number.isFinite(dur) &&
+          Number.isInteger(dur) &&
+          dur >= 1
+        );
       },
       handleCancel() {
         if (window.history.length > 1) {
@@ -68,11 +86,15 @@
                 id="quiz_minScore"
                 name="minScore"
                 type="number"
+                min="0"
+                max="100"
+                step="1"
                 xModel="minScore"
                 required=true
-                placeholder="Enter minimum score..."
+                placeholder="Enter minimum score (0-100)..."
               }}
-              <p x-show="String(minScore).trim() === ''" x-cloak class="mt-1 text-xs text-[#dc2626] font-inter">Minimum score is required.</p>
+              <span id="quiz_minScore_error" class="sr-only"></span>
+              <p x-show="minScoreError() !== ''" x-text="minScoreError()" x-cloak class="mt-1 text-xs text-[#dc2626] font-inter"></p>
             {{/components/ui/admin/form/form-field}}
           </div>
 
@@ -83,6 +105,8 @@
                 id="quiz_duration"
                 name="duration"
                 type="number"
+                min="1"
+                step="1"
                 xModel="duration"
                 required=true
                 placeholder="Enter duration in minutes..."

@@ -1,277 +1,214 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { FileType, Material } from 'src/entities/materials.entity';
+import { Session } from 'src/entities/session.entity';
 import { CreateMaterialDto } from './dto/create-material.dto';
 import { UpdateMaterialDto } from './dto/update-material.dto';
-import { InjectRepository } from '@nestjs/typeorm';
+import { resolveMaterialRedirectPath } from './mappers/material.mapper';
 import {
-  FileType,
-  FILE_TYPE_LABEL,
-  Material,
-} from 'src/entities/materials.entity';
-import { Repository } from 'typeorm';
-import { Session } from 'src/entities/session.entity';
-import { Syllabus } from 'src/entities/syllabus.entity';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import { GoogleSlidesService } from './google-slides.service';
+  CreateSessionPdfParams,
+  CreateSessionPptParams,
+  CreateSyllabusPdfParams,
+  CreateSyllabusPptParams,
+  MaterialDownloadResult,
+  MaterialEditFormViewData,
+  MaterialUpdateWorkflowResult,
+  SessionMaterialIndexViewData,
+  SessionMaterialViewerResult,
+  SyllabusCreateFormResult,
+  UpdatePdfMaterialParams,
+  UpdatePptMaterialParams,
+} from './materials.types';
+import { MaterialMutationService } from './services/material-mutation.service';
+import { MaterialQueryService } from './services/material-query.service';
 
+/**
+ * Facade service untuk modul Materials.
+ *
+ * Tanggung jawab domain dipecah ke dua sub-service bebas circular dependency:
+ * - `MaterialQueryService`: Query materi session/syllabus, validasi slot syllabus, perakitan View-Model, & resolusi unduhan/streaming berkas.
+ * - `MaterialMutationService`: CRUD materi, validasi link/upload Google Slides, & lifecycle berkas (hapus berkas lama setelah DB sukses, cleanup orphan file saat gagal).
+ */
 @Injectable()
 export class MaterialService {
   constructor(
-    @InjectRepository(Material)
-    private readonly materialRepository: Repository<Material>,
-    @InjectRepository(Session)
-    private readonly sessionRepository: Repository<Session>,
-    @InjectRepository(Syllabus)
-    private readonly syllabusRepository: Repository<Syllabus>,
-    private readonly googleSlidesService: GoogleSlidesService,
+    private readonly queryService: MaterialQueryService,
+    private readonly mutationService: MaterialMutationService,
   ) {}
 
-  /**
-   * Materi milik satu syllabus dengan jenis berkas tertentu (pdf/ppt/video).
-   */
-  async findSyllabusMaterialByType(
+  // ======================== QUERIES & VIEW-MODELS ========================
+
+  findSyllabusMaterialByType(
     syllabusId: string,
     fileType: FileType,
   ): Promise<Material | null> {
-    return await this.materialRepository.findOne({
-      where: { syllabus: { id: syllabusId }, fileType },
-    });
+    return this.queryService.findSyllabusMaterialByType(syllabusId, fileType);
   }
 
-  /**
-   * Batas upload syllabus: satu syllabus hanya boleh punya SATU materi untuk
-   * tiap jenis berkas (1 PDF + 1 PPT + 1 Video).
-   *
-   * Materi yang sudah ada tidak boleh digandakan lewat upload baru — admin
-   * memakai Edit (replace berkas) atau Delete dulu bila ingin mengunggah
-   * berkas pengganti. Materi milik session TIDAK dibatasi jumlahnya.
-   */
-  async assertSyllabusSlotAvailable(
+  assertSyllabusSlotAvailable(
     syllabusId: string,
     fileType: FileType,
   ): Promise<void> {
-    if (!fileType) return;
-
-    const existing = await this.findSyllabusMaterialByType(
-      syllabusId,
-      fileType,
-    );
-    if (existing) {
-      throw new BadRequestException(
-        `Materi ${FILE_TYPE_LABEL[fileType]} untuk syllabus ini sudah ada. ` +
-          'Silakan edit materi yang tersedia untuk menggantinya.',
-      );
-    }
+    return this.queryService.assertSyllabusSlotAvailable(syllabusId, fileType);
   }
 
-  async create(createMaterialDto: CreateMaterialDto) {
-    if (createMaterialDto.syllabusId) {
-      const syllabus = await this.syllabusRepository.findOne({
-        where: { id: createMaterialDto.syllabusId },
-      });
-      if (!syllabus) {
-        throw new NotFoundException('Syllabus not found');
-      }
-
-      await this.assertSyllabusSlotAvailable(
-        createMaterialDto.syllabusId,
-        createMaterialDto.fileType,
-      );
-
-      const material = this.materialRepository.create({
-        ...createMaterialDto,
-        driveFileId: createMaterialDto.driveFileId ?? undefined,
-        session: undefined,
-        syllabus: syllabus,
-      });
-      return await this.materialRepository.save(material);
-    }
-
-    const session = await this.sessionRepository.findOne({
-      where: { id: createMaterialDto.sessionId },
-    });
-    if (!session) {
-      throw new NotFoundException('Session not found');
-    }
-    const material = this.materialRepository.create({
-      ...createMaterialDto,
-      driveFileId: createMaterialDto.driveFileId ?? undefined,
-      session: session,
-    });
-    return await this.materialRepository.save(material);
+  findMateriBypertemuan(sessionId: string): Promise<Material[]> {
+    return this.queryService.findMateriBypertemuan(sessionId);
   }
 
-  async findMateriBypertemuan(sessionId: string) {
-    return await this.materialRepository.find({
-      where: { session: { id: sessionId } },
-      relations: ['session'],
-    });
+  findMaterialPdf(sessionId: string): Promise<Material[]> {
+    return this.queryService.findMaterialPdf(sessionId);
   }
 
-  async findMaterialPdf(sessionId: string) {
-    return await this.materialRepository.find({
-      where: { session: { id: sessionId }, fileType: 'pdf' },
-    });
+  findMaterialPpt(sessionId: string): Promise<Material[]> {
+    return this.queryService.findMaterialPpt(sessionId);
   }
 
-  async findMaterialPpt(sessionId: string) {
-    const materialList = await this.materialRepository.find({
-      where: { session: { id: sessionId }, fileType: 'ppt' },
-    });
-
-    return materialList;
+  findSession(sessionId: string): Promise<Session | null> {
+    return this.queryService.findSession(sessionId);
   }
 
-  async findSession(sessionId: string) {
-    return await this.sessionRepository.findOne({
-      where: { id: sessionId },
-      relations: ['weeks', 'weeks.course'],
-    });
+  findMaterialVideo(sessionId: string): Promise<Material[]> {
+    return this.queryService.findMaterialVideo(sessionId);
   }
 
-  async findMaterialVideo(sessionId: string) {
-    return await this.materialRepository.find({
-      where: { session: { id: sessionId }, fileType: 'video' },
-    });
+  findSyllabusMaterialPdf(syllabusId: string): Promise<Material[]> {
+    return this.queryService.findSyllabusMaterialPdf(syllabusId);
   }
 
-  async findSyllabusMaterialPdf(syllabusId: string) {
-    return await this.materialRepository.find({
-      where: { syllabus: { id: syllabusId }, fileType: 'pdf' },
-    });
+  findSyllabusMaterialPpt(syllabusId: string): Promise<Material[]> {
+    return this.queryService.findSyllabusMaterialPpt(syllabusId);
   }
 
-  async findSyllabusMaterialPpt(syllabusId: string) {
-    return await this.materialRepository.find({
-      where: { syllabus: { id: syllabusId }, fileType: 'ppt' },
-    });
+  findSyllabusMaterialVideo(syllabusId: string): Promise<Material[]> {
+    return this.queryService.findSyllabusMaterialVideo(syllabusId);
   }
 
-  async findSyllabusMaterialVideo(syllabusId: string) {
-    return await this.materialRepository.find({
-      where: { syllabus: { id: syllabusId }, fileType: 'video' },
-    });
+  findSessionsByCourse(weeksId: string) {
+    return this.queryService.findSessionsByCourse(weeksId);
   }
 
-  async findSessionsByCourse(weeksId: string) {
-    const session = await this.sessionRepository.find({
-      where: { weeks: { id: weeksId } },
-      relations: ['materials'],
-      order: { sessionOrder: 'ASC' },
-    });
-
-    return session.map((p) => ({
-      ...p,
-      materialPdf: p.materials.filter((m) => m.fileType === 'pdf'),
-      materialVideo: p.materials.filter((m) => m.fileType === 'video'),
-      materialPpt: p.materials.filter((m) => m.fileType === 'ppt'),
-    }));
+  findMaterialsByTypeAndSession(
+    weeksId: string,
+    fileType: FileType,
+  ): Promise<Material[]> {
+    return this.queryService.findMaterialsByTypeAndSession(weeksId, fileType);
   }
 
-  async findMaterialsByTypeAndSession(weeksId: string, fileType: FileType) {
-    return await this.materialRepository.find({
-      where: {
-        fileType: fileType,
-        session: { weeks: { id: weeksId } },
-      },
-    });
+  findIdentityMateri(
+    fileType: FileType,
+    sessionId: string,
+  ): Promise<Material[]> {
+    return this.queryService.findIdentityMateri(fileType, sessionId);
   }
 
-  async findIdentityMateri(fileType: FileType, sessionId: string) {
-    return await this.materialRepository.find({
-      where: { fileType: fileType, session: { id: sessionId } },
-      relations: ['session'],
-    });
+  findOne(id: string): Promise<Material> {
+    return this.queryService.findOne(id);
   }
 
-  async findOne(id: string) {
-    const material = await this.materialRepository.findOne({
-      where: { id },
-      relations: ['session', 'syllabus'],
-    });
-    if (!material) {
-      throw new NotFoundException(`Material not found`);
-    }
-
-    if (!material.session && !material.syllabus) {
-      throw new NotFoundException('Session not found');
-    }
-
-    return material;
-  }
-
-  /**
-   * Halaman tujuan setelah create/update/delete: materi milik sylabus
-   * kembali ke halaman detail sylabus, milik session ke halaman detail
-   * session (perilaku lama dipertahankan).
-   */
   findRedirectPath(material: {
     session?: { id: string } | null;
     syllabus?: { id: string } | null;
-  }) {
-    if (material.syllabus?.id) {
-      return `/syllabus/${material.syllabus.id}`;
-    }
-    return `/session/${material.session?.id || ''}`;
+  }): string {
+    return resolveMaterialRedirectPath(material);
   }
 
-  async deleteFile(url: string) {
-    if (!url) return;
-    if (/^https?:\/\//i.test(url)) return;
-
-    const rel = url.startsWith('/') ? url.slice(1) : url;
-
-    const candidates: string[] = [];
-    if (rel.startsWith('asset/')) {
-      candidates.push(path.join(process.cwd(), 'public', rel));
-    } else if (rel.startsWith('uploads/')) {
-      candidates.push(path.join(process.cwd(), rel));
-      candidates.push(path.join(process.cwd(), 'public', rel));
-    } else {
-      candidates.push(path.join(process.cwd(), 'public', rel));
-      candidates.push(path.join(process.cwd(), rel));
-    }
-
-    for (const candidate of candidates) {
-      try {
-        await fs.unlink(candidate);
-        return;
-      } catch {
-        // ignore - lanjut ke kandidat berikutnya
-      }
-    }
+  getSessionMaterialIndexViewData(
+    sessionId: string,
+  ): Promise<SessionMaterialIndexViewData> {
+    return this.queryService.getSessionMaterialIndexViewData(sessionId);
   }
 
-  async update(id: string, updateMaterialDto: UpdateMaterialDto) {
-    const material = await this.findOne(id);
-    if (!material) {
-      throw new NotFoundException('Material not found');
-    }
-    Object.assign(material, updateMaterialDto);
-    return await this.materialRepository.save(material);
+  resolveSyllabusCreateForm(
+    syllabusId: string,
+    jenisFile: string,
+  ): Promise<SyllabusCreateFormResult> {
+    return this.queryService.resolveSyllabusCreateForm(syllabusId, jenisFile);
   }
 
-  async remove(materialId: string) {
-    const material = await this.findOne(materialId);
-    if (!material) {
-      throw new NotFoundException('Material not found');
-    }
+  getEditFormViewData(id: string): Promise<MaterialEditFormViewData> {
+    return this.queryService.getEditFormViewData(id);
+  }
 
-    if (material.fileType === 'pdf') {
-      await this.deleteFile(material.file);
-    } else if (material.fileType === 'ppt') {
-      if (material.driveFileId) {
-        await this.googleSlidesService.delete(
-          material.file,
-          material.driveFileId,
-        );
-      }
-    }
+  resolveSessionMaterialViewer(
+    fileType: string,
+    sessionId: string,
+    materialId?: string,
+  ): Promise<SessionMaterialViewerResult | null> {
+    return this.queryService.resolveSessionMaterialViewer(
+      fileType,
+      sessionId,
+      materialId,
+    );
+  }
 
-    return await this.materialRepository.remove(material);
+  resolveMaterialDownload(id: string): Promise<MaterialDownloadResult> {
+    return this.queryService.resolveMaterialDownload(id);
+  }
+
+  // ======================== MUTATIONS & FILE LIFECYCLE ========================
+
+  deleteFile(url: string): Promise<void> {
+    return this.mutationService.deleteFile(url);
+  }
+
+  create(createMaterialDto: CreateMaterialDto): Promise<Material> {
+    return this.mutationService.create(createMaterialDto);
+  }
+
+  createSessionPdf(params: CreateSessionPdfParams): Promise<Material> {
+    return this.mutationService.createSessionPdf(params);
+  }
+
+  createSyllabusPdf(params: CreateSyllabusPdfParams): Promise<Material> {
+    return this.mutationService.createSyllabusPdf(params);
+  }
+
+  createSessionPpt(params: CreateSessionPptParams): Promise<Material> {
+    return this.mutationService.createSessionPpt(params);
+  }
+
+  createSyllabusPpt(params: CreateSyllabusPptParams): Promise<Material> {
+    return this.mutationService.createSyllabusPpt(params);
+  }
+
+  createSessionVideo(
+    sessionId: string,
+    dto: CreateMaterialDto,
+  ): Promise<Material> {
+    return this.mutationService.createSessionVideo(sessionId, dto);
+  }
+
+  createSyllabusVideo(
+    syllabusId: string,
+    dto: CreateMaterialDto,
+  ): Promise<Material> {
+    return this.mutationService.createSyllabusVideo(syllabusId, dto);
+  }
+
+  update(id: string, updateMaterialDto: UpdateMaterialDto): Promise<Material> {
+    return this.mutationService.update(id, updateMaterialDto);
+  }
+
+  updatePdfMaterial(
+    params: UpdatePdfMaterialParams,
+  ): Promise<MaterialUpdateWorkflowResult> {
+    return this.mutationService.updatePdfMaterial(params);
+  }
+
+  updatePptMaterial(
+    params: UpdatePptMaterialParams,
+  ): Promise<MaterialUpdateWorkflowResult> {
+    return this.mutationService.updatePptMaterial(params);
+  }
+
+  updateVideoMaterial(
+    id: string,
+    dto: UpdateMaterialDto,
+  ): Promise<MaterialUpdateWorkflowResult> {
+    return this.mutationService.updateVideoMaterial(id, dto);
+  }
+
+  remove(materialId: string): Promise<Material> {
+    return this.mutationService.remove(materialId);
   }
 }

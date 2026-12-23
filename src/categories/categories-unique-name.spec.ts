@@ -2,6 +2,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { CreateCategoriesDto } from './dto/create-categories.dto';
+import { CategoryMediaService } from './services/category-media.service';
+import { CategoryMutationService } from './services/category-mutation.service';
+import { CategoryQueryService } from './services/category-query.service';
 
 describe('CategoriesService - Unique Name Validation (Scenario A)', () => {
   let service: CategoriesService;
@@ -36,7 +39,8 @@ describe('CategoriesService - Unique Name Validation (Scenario A)', () => {
       findByIds: jest.fn().mockResolvedValue([]),
     };
 
-    service = new CategoriesService(
+    const mediaService = new CategoryMediaService();
+    const queryService = new CategoryQueryService(
       categoryRepoMock,
       {} as any,
       courseTypeRepoMock,
@@ -46,6 +50,18 @@ describe('CategoriesService - Unique Name Validation (Scenario A)', () => {
       {} as any,
       {} as any,
       {} as any,
+    );
+    const mutationService = new CategoryMutationService(
+      categoryRepoMock,
+      courseTypeRepoMock,
+      queryService,
+      mediaService,
+    );
+
+    service = new CategoriesService(
+      queryService,
+      mutationService,
+      mediaService,
     );
   });
 

@@ -9,14 +9,34 @@ import { EmailService } from 'src/common/email/email.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CoursesService } from 'src/courses/courses.service';
+import { UserActivityService } from 'src/user_activity/user-activity.service';
 import { assertStrongPassword } from 'src/common/utils/password.util';
 import {
   isUsernameUniqueViolation,
   normalizeUsername,
   USERNAME_MAX_LENGTH,
-  USERNAME_MIN_LENGTH,
   USERNAME_TAKEN_MESSAGE,
 } from 'src/common/utils/username.util';
+import {
+  AuthSessionUser,
+  CourseRegistrationViewResult,
+  GoogleCallbackInfo,
+  GoogleCallbackOutcome,
+  LoginOutcome,
+  PingResponse,
+  RegisterAccountResult,
+} from './auth.types';
+import {
+  buildBaseUsername,
+  buildRegistrationRedirectUrl,
+  GOOGLE_STUDENT_ONLY_MESSAGE,
+  isGoogleLoginConfigured,
+  parseLoginCredentials,
+  resolveAuthenticatedRedirect,
+  resolveGoogleCallbackOutcome,
+  resolvePingResponse,
+  resolvePostLoginOutcome,
+} from './mappers/auth.mapper';
 
 export interface GoogleOAuthUserPayload {
   googleId: string;
@@ -31,6 +51,7 @@ export class AuthService {
     private userService: UsersService,
     private coursesService: CoursesService,
     private emailService: EmailService,
+    private userActivityService: UserActivityService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {}
@@ -51,28 +72,11 @@ export class AuthService {
     throw new BadRequestException('Invalid email or password');
   }
 
-  private buildBaseUsername(name?: string, email?: string): string {
-    const rawName = (name ?? '').replace(/\s+/g, ' ').trim();
-    if (rawName.length >= USERNAME_MIN_LENGTH) {
-      return rawName.slice(0, USERNAME_MAX_LENGTH);
-    }
-
-    const emailPrefix = (email?.split('@')[0] ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const candidate = `${rawName}${emailPrefix}`.trim();
-    if (candidate.length >= USERNAME_MIN_LENGTH) {
-      return candidate.slice(0, USERNAME_MAX_LENGTH);
-    }
-
-    return 'user123';
-  }
-
   private async generateUniqueUsername(
     name?: string,
     email?: string,
   ): Promise<string> {
-    const base = normalizeUsername(this.buildBaseUsername(name, email));
+    const base = normalizeUsername(buildBaseUsername(name, email));
 
     try {
       await this.userService.assertUsernameAvailable(base);
@@ -120,9 +124,7 @@ export class AuthService {
 
     if (user) {
       if (user.role !== 'user') {
-        throw new BadRequestException(
-          'Google login is only available for student accounts. Please sign in with your email and password.',
-        );
+        throw new BadRequestException(GOOGLE_STUDENT_ONLY_MESSAGE);
       }
 
       let hasChanges = false;
@@ -136,8 +138,9 @@ export class AuthService {
         user.verificationTokenExpires = null;
         hasChanges = true;
       }
-      if (!user.profile && payload.picture) {
-        user.profile = payload.picture;
+      const picture = payload.picture?.trim() || null;
+      if (!user.profile?.trim() && picture) {
+        user.profile = picture;
         hasChanges = true;
       }
 
@@ -243,5 +246,70 @@ export class AuthService {
 
   async findCourse(id: string) {
     return await this.coursesService.findOne(id);
+  }
+
+  resolveAuthenticatedRedirect(user?: AuthSessionUser | null): string | null {
+    return resolveAuthenticatedRedirect(user);
+  }
+
+  async resolveCourseRegistrationPage(
+    courseId: string,
+    user?: Express.UserPayload | null,
+  ): Promise<CourseRegistrationViewResult> {
+    const course = await this.findCourse(courseId);
+    if (!user) {
+      return { view: 'login' };
+    }
+    return { view: 'user/mycourse', data: { user, course } };
+  }
+
+  async registerAccountWithRedirect(
+    createUserDto: CreateUserDto,
+  ): Promise<RegisterAccountResult> {
+    const user = await this.createAcount(createUserDto);
+    return {
+      user,
+      redirectUrl: buildRegistrationRedirectUrl(user.verificationToken),
+    };
+  }
+
+  async authenticateWithPassword(
+    body?: Record<string, unknown> | null,
+  ): Promise<LoginOutcome> {
+    const { email, password } = parseLoginCredentials(body);
+    const user = await this.validateUser(email, password);
+    if (!user) {
+      throw new BadRequestException('Invalid email or password');
+    }
+    return resolvePostLoginOutcome(user);
+  }
+
+  isGoogleLoginAvailable(): boolean {
+    return isGoogleLoginConfigured();
+  }
+
+  resolveGoogleCallback(
+    err: unknown,
+    user: Express.UserPayload | false | null,
+    info?: GoogleCallbackInfo,
+  ): GoogleCallbackOutcome {
+    return resolveGoogleCallbackOutcome(err, user, info);
+  }
+
+  async markUserActive(userId: string, sessionId?: string): Promise<void> {
+    await this.userActivityService
+      .markActive(userId, sessionId)
+      .catch(() => undefined);
+  }
+
+  async markUserInactive(userId?: string): Promise<void> {
+    if (!userId) {
+      return;
+    }
+    await this.userActivityService.markInactive(userId).catch(() => undefined);
+  }
+
+  getPingResponse(user?: { id: string } | null): PingResponse {
+    return resolvePingResponse(user);
   }
 }

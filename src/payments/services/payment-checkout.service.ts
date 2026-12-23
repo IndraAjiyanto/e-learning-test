@@ -167,7 +167,10 @@ export class PaymentCheckoutService {
         return false;
       }
 
-      await this.enrollmentService.checkQuota(createPaymentDto.courseId, course);
+      await this.enrollmentService.checkQuota(
+        createPaymentDto.courseId,
+        course,
+      );
       const contractTotal =
         (Number(installments.downPayment) || 0) +
         (installments.price || []).reduce(
@@ -243,9 +246,7 @@ export class PaymentCheckoutService {
             user.username,
           studentEmail: saved.user_email || user.email,
           studentPhone:
-            saved.user_no ||
-            (user.biodata as { no?: string })?.no ||
-            undefined,
+            saved.user_no || (user.biodata as { no?: string })?.no || undefined,
           courseName: course.name,
           courseId: course.id,
           paymentType: 'manual',
@@ -328,9 +329,7 @@ export class PaymentCheckoutService {
           user.username,
         studentEmail: saved.user_email || user.email,
         studentPhone:
-          saved.user_no ||
-          (user.biodata as { no?: string })?.no ||
-          undefined,
+          saved.user_no || (user.biodata as { no?: string })?.no || undefined,
         courseName: course.name,
         courseId: course.id,
         paymentType: 'manual',

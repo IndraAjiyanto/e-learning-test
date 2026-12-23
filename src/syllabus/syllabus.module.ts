@@ -12,6 +12,9 @@ import { Score } from 'src/entities/score.entity';
 import { Material } from 'src/entities/materials.entity';
 import { CoursesModule } from 'src/courses/courses.module';
 import { QuizModule } from 'src/quiz/quiz.module';
+import { SyllabusQueryService } from './services/syllabus-query.service';
+import { SyllabusMutationService } from './services/syllabus-mutation.service';
+import { SyllabusLearningService } from './services/syllabus-learning.service';
 
 @Module({
   imports: [
@@ -29,7 +32,12 @@ import { QuizModule } from 'src/quiz/quiz.module';
     QuizModule,
   ],
   controllers: [SyllabusController],
-  providers: [SyllabusService],
+  providers: [
+    SyllabusService,
+    SyllabusQueryService,
+    SyllabusMutationService,
+    SyllabusLearningService,
+  ],
   exports: [SyllabusService],
 })
 export class SyllabusModule {}

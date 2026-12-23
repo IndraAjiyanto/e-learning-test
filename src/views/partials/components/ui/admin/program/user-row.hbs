@@ -9,7 +9,7 @@
   Nama Inter 14/600 #404040, email Inter 12/normal #525252.
   Anti-rusak: min-w-0 + truncate + :title tooltip (seperti program/table).
 --}}
-<div class='box-border w-full h-[64px] shrink-0 flex flex-row gap-[6px] p-[8px_14px] justify-start items-center bg-[#FFFFFF] [outline:1px_solid_#D9D9D9] [outline-offset:-0.5px] rounded-[8px]'>
+<div class='box-border w-full h-[64px] shrink-0 flex flex-row gap-[10px] p-[8px_14px] justify-between items-center bg-[#FFFFFF] [outline:1px_solid_#D9D9D9] [outline-offset:-0.5px] rounded-[8px]'>
   <div class='box-border flex-1 min-w-0 flex flex-row gap-[10px] justify-start items-center'>
     {{> components/ui/admin/program/user-avatar}}
     <div class='flex-1 min-w-0 flex flex-col gap-0 justify-center items-start'>
@@ -17,4 +17,34 @@
       <div class='text-[12px]/[normal] w-full overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-normal text-left' x-text="item.user?.email ?? '-'" :title="item.user?.email ?? ''"></div>
     </div>
   </div>
+  <template x-if='item.user?.id'>
+    <div class='flex shrink-0 items-center gap-[8px]'>
+      <button
+        type='button'
+        @click="exportSingleUserProgress('{{course.id}}', item.user.id, $el)"
+        class='box-border shrink-0 h-[36px] inline-flex flex-row gap-[6px] px-[12px] justify-center items-center bg-[#16A34A] border border-[#86EFAC] rounded-[8px] text-[13px]/[normal] text-[#FFFFFF] font-inter font-semibold whitespace-nowrap hover:bg-[#15803D] transition-colors cursor-pointer'
+        title='Export user progress to Excel'
+        aria-label='Export user progress to Excel'
+      >
+        <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='w-[15px] h-[15px] shrink-0' aria-hidden='true'>
+          <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' />
+          <polyline points='7 10 12 15 17 10' />
+          <line x1='12' x2='12' y1='15' y2='3' />
+        </svg>
+        <span class='hidden sm:inline'>Export</span>
+      </button>
+      <a
+        :href="'/program/detail/program/admin/{{course.id}}/user/' + item.user.id"
+        class='box-border shrink-0 h-[36px] inline-flex flex-row gap-[6px] px-[12px] justify-center items-center bg-[#003060] [outline:1px_solid_#003060] [outline-offset:-0.5px] rounded-[8px] text-[13px]/[normal] text-[#FFFFFF] font-inter font-semibold whitespace-nowrap hover:bg-[#00254a] transition-colors'
+        title='View learning progress'
+        aria-label='View learning progress'
+      >
+        <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='w-[15px] h-[15px] shrink-0' aria-hidden='true'>
+          <path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z' />
+          <circle cx='12' cy='12' r='3' />
+        </svg>
+        <span>Detail Progress</span>
+      </a>
+    </div>
+  </template>
 </div>

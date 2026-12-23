@@ -13,19 +13,27 @@ import {
   UseGuards,
   UseFilters,
 } from '@nestjs/common';
-import { AlumniService } from './alumni.service';
-import { CreateAlumnusDto } from './dto/create-alumnus.dto';
-import { UpdateAlumnusDto } from './dto/update-alumnus.dto';
-import { Request, Response } from 'express';
-import { Roles } from 'src/common/decorators/roles.decorator';
-import { flashToast } from 'src/common/utils/toast.util';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Request, Response } from 'express';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
-import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
-import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
+import { Roles } from 'src/common/decorators/roles.decorator';
 import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
+import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
+import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
+import { flashToast } from 'src/common/utils/toast.util';
+import { AlumniService } from './alumni.service';
+import { AlumniUploadBody } from './alumni.types';
+import { CreateAlumnusDto } from './dto/create-alumnus.dto';
+import { UpdateAlumnusDto } from './dto/update-alumnus.dto';
+import { extractAlumniErrorMessage } from './mappers/alumni.mapper';
+
+const ALUMNI_IMAGE_VALIDATION = {
+  maxSize: 5 * 1024 * 1024,
+  allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
+  folder: 'alumni',
+};
 
 @UseGuards(AuthenticatedGuard)
 @UseFilters(FileUploadExceptionFilter)
@@ -40,11 +48,7 @@ export class AlumniController {
     FileInterceptor('profile', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'alumni',
-  })
+  @ValidateImage(ALUMNI_IMAGE_VALIDATION)
   async create(
     @Param('courseId') courseId: string,
     @Body() createAlumnusDto: CreateAlumnusDto,
@@ -52,11 +56,11 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      createAlumnusDto.profile =
-        (req.body as { uploadedImageUrls?: string[] })
-          ?.uploadedImageUrls?.[0] || '';
-      createAlumnusDto.courseId = courseId;
-      await this.alumniService.create(createAlumnusDto);
+      await this.alumniService.createWithProfile(
+        createAlumnusDto,
+        req.body as AlumniUploadBody,
+        courseId,
+      );
       flashToast(
         req,
         'Alumni Created',
@@ -64,8 +68,10 @@ export class AlumniController {
       );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to create');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to create'),
+      );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     }
   }
@@ -76,11 +82,7 @@ export class AlumniController {
     FileInterceptor('profile', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'alumni',
-  })
+  @ValidateImage(ALUMNI_IMAGE_VALIDATION)
   async createAlumni(
     @Param('categoryId') categoryId: string,
     @Body() createAlumnusDto: CreateAlumnusDto,
@@ -88,10 +90,10 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      createAlumnusDto.profile =
-        (req.body as { uploadedImageUrls?: string[] })
-          ?.uploadedImageUrls?.[0] || '';
-      await this.alumniService.create(createAlumnusDto);
+      await this.alumniService.createWithProfile(
+        createAlumnusDto,
+        req.body as AlumniUploadBody,
+      );
       flashToast(
         req,
         'Alumni Created',
@@ -99,8 +101,10 @@ export class AlumniController {
       );
       res.redirect(`/category/${categoryId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to create');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to create'),
+      );
       res.redirect(`/category/${categoryId}`);
     }
   }
@@ -122,11 +126,12 @@ export class AlumniController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const course = await this.alumniService.findCourseByKategori(categoryId);
+    const viewData =
+      await this.alumniService.getCreateByCategoryFormViewData(categoryId);
     res.render('super_admin/alumni/createAlumni', {
       user: req.user,
       categoryId,
-      course,
+      ...viewData,
     });
   }
 
@@ -148,14 +153,11 @@ export class AlumniController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const alumni = await this.alumniService.findOne(alumniId);
-    const course = await this.alumniService.findCourseByKategori(
-      alumni.course.category.id,
-    );
+    const viewData =
+      await this.alumniService.getEditByCategoryFormViewData(alumniId);
     res.render('super_admin/alumni/editAlumni', {
       user: req.user,
-      alumni,
-      course,
+      ...viewData,
     });
   }
 
@@ -165,11 +167,7 @@ export class AlumniController {
     FileInterceptor('profile', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'alumni',
-  })
+  @ValidateImage(ALUMNI_IMAGE_VALIDATION)
   async update(
     @UploadedFile() profile: Express.Multer.File,
     @Param('alumniId') alumniId: string,
@@ -179,14 +177,12 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      const alumni = await this.alumniService.findOne(alumniId);
-      if (profile) {
-        await this.alumniService.deleteFile(alumni.profile);
-        updateAlumnusDto.profile =
-          (req.body as { uploadedImageUrls?: string[] })
-            ?.uploadedImageUrls?.[0] || '';
-      }
-      await this.alumniService.update(alumniId, updateAlumnusDto);
+      await this.alumniService.updateWithProfile(
+        alumniId,
+        updateAlumnusDto,
+        Boolean(profile),
+        req.body as AlumniUploadBody,
+      );
       flashToast(
         req,
         'Changes Saved',
@@ -194,8 +190,10 @@ export class AlumniController {
       );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to update');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to update'),
+      );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     }
   }
@@ -206,11 +204,7 @@ export class AlumniController {
     FileInterceptor('profile', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'alumni',
-  })
+  @ValidateImage(ALUMNI_IMAGE_VALIDATION)
   async updateAlumni(
     @UploadedFile() profile: Express.Multer.File,
     @Param('alumniId') alumniId: string,
@@ -220,14 +214,12 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      const alumni = await this.alumniService.findOne(alumniId);
-      if (profile) {
-        await this.alumniService.deleteFile(alumni.profile);
-        updateAlumnusDto.profile =
-          (req.body as { uploadedImageUrls?: string[] })
-            ?.uploadedImageUrls?.[0] || '';
-      }
-      await this.alumniService.update(alumniId, updateAlumnusDto);
+      await this.alumniService.updateWithProfile(
+        alumniId,
+        updateAlumnusDto,
+        Boolean(profile),
+        req.body as AlumniUploadBody,
+      );
       flashToast(
         req,
         'Changes Saved',
@@ -235,8 +227,10 @@ export class AlumniController {
       );
       res.redirect(`/category/${categoryId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to update');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to update'),
+      );
       res.redirect(`/category/${categoryId}`);
     }
   }
@@ -244,42 +238,14 @@ export class AlumniController {
   @Get('filter')
   async filterAlumni(@Req() req: Request, @Res() res: Response) {
     try {
-      const kategoriId =
-        typeof req.query.category_id === 'string'
-          ? req.query.category_id
-          : undefined;
-      const courseId =
-        typeof req.query.course_id === 'string'
-          ? req.query.course_id
-          : undefined;
-      const search =
-        typeof req.query.search === 'string' ? req.query.search : undefined;
-      const page = Math.max(
-        1,
-        parseInt((req.query.page as string) || '1', 10) || 1,
+      const result = await this.alumniService.getFilteredAlumniResponse(
+        req.query,
       );
-      const limit = Math.min(
-        50,
-        Math.max(1, parseInt((req.query.limit as string) || '6', 10) || 6),
-      );
-
-      const result = await this.alumniService.filterAlumni(
-        kategoriId,
-        courseId,
-        search,
-        page,
-        limit,
-      );
-
-      res.json({
-        data: result.data,
-        totalItems: result.total,
-        totalPages: result.totalPages,
-        currentPage: result.page,
-      });
+      res.json(result);
     } catch (error: unknown) {
-      const err = error as Error;
-      res.status(500).json({ error: err.message || 'Filter failed' });
+      res
+        .status(500)
+        .json({ error: extractAlumniErrorMessage(error, 'Filter failed') });
     }
   }
 
@@ -292,13 +258,7 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      const alumni = await this.alumniService.findOne(alumniId);
-      if (!alumni) {
-        req.flash('error', 'Alumni not found');
-        res.redirect(`/program/detail/program/admin/${courseId}`);
-      }
-      await this.alumniService.deleteFile(alumni.profile);
-      await this.alumniService.remove(alumniId);
+      await this.alumniService.removeWithAssets(alumniId);
       flashToast(
         req,
         'Alumni Removed',
@@ -306,8 +266,10 @@ export class AlumniController {
       );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to remove');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to remove'),
+      );
       res.redirect(`/program/detail/program/admin/${courseId}`);
     }
   }
@@ -321,13 +283,7 @@ export class AlumniController {
     @Req() req: Request,
   ) {
     try {
-      const alumni = await this.alumniService.findOne(alumniId);
-      if (!alumni) {
-        req.flash('error', 'Alumni not found');
-        res.redirect(`/category/${categoryId}`);
-      }
-      await this.alumniService.deleteFile(alumni.profile);
-      await this.alumniService.remove(alumniId);
+      await this.alumniService.removeWithAssets(alumniId);
       flashToast(
         req,
         'Alumni Deleted',
@@ -335,8 +291,10 @@ export class AlumniController {
       );
       res.redirect(`/category/${categoryId}`);
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Alumni failed to remove');
+      req.flash(
+        'error',
+        extractAlumniErrorMessage(error, 'Alumni failed to remove'),
+      );
       res.redirect(`/category/${categoryId}`);
     }
   }

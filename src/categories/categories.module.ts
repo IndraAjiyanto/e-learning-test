@@ -13,6 +13,9 @@ import { CategoryFaq } from 'src/entities/faqs.entity';
 import { CourseFlow } from 'src/entities/course_flow.entity';
 import { Portofolios } from 'src/entities/portofolios.entity';
 import { CoursesModule } from 'src/courses/courses.module';
+import { CategoryMediaService } from './services/category-media.service';
+import { CategoryQueryService } from './services/category-query.service';
+import { CategoryMutationService } from './services/category-mutation.service';
 
 @Module({
   imports: [
@@ -31,7 +34,12 @@ import { CoursesModule } from 'src/courses/courses.module';
     forwardRef(() => CoursesModule),
   ],
   controllers: [CategoriesController],
-  providers: [CategoriesService],
+  providers: [
+    CategoryMediaService,
+    CategoryQueryService,
+    CategoryMutationService,
+    CategoriesService,
+  ],
   exports: [CategoriesService],
 })
 export class CategoriesModule {}

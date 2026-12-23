@@ -1,25 +1,29 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { MaterialController } from './material.controller';
-import { MaterialService } from './material.service';
+import type { Request, Response } from 'express';
+import { PassThrough, Readable } from 'node:stream';
 import { Material } from 'src/entities/materials.entity';
 import { Session } from 'src/entities/session.entity';
 import { Syllabus } from 'src/entities/syllabus.entity';
 import { GoogleSlidesService } from './google-slides.service';
-import type { Request, Response } from 'express';
+import { MaterialController } from './material.controller';
+import { MaterialService } from './material.service';
+import { MaterialMutationService } from './services/material-mutation.service';
+import { MaterialQueryService } from './services/material-query.service';
 
 describe('MaterialController', () => {
   let controller: MaterialController;
+  let materialService: MaterialService;
 
   const materialRepository = {
     findOne: jest.fn(),
     find: jest.fn(),
-    create: jest.fn((data: Record<string, unknown>) => data),
+    create: jest.fn((data: Record<string, unknown>) => ({ ...data })),
     save: jest.fn((data: Record<string, unknown>) => Promise.resolve(data)),
-    remove: jest.fn(),
+    remove: jest.fn((data: Record<string, unknown>) => Promise.resolve(data)),
   };
 
-  const sessionRepository = { findOne: jest.fn() };
+  const sessionRepository = { findOne: jest.fn(), find: jest.fn() };
   const syllabusRepository = { findOne: jest.fn() };
   const googleSlidesService = { upload: jest.fn(), delete: jest.fn() };
 
@@ -37,6 +41,8 @@ describe('MaterialController', () => {
     const res = {
       redirect: jest.fn(),
       render: jest.fn(),
+      download: jest.fn(),
+      set: jest.fn(),
     };
     return res as unknown as Response & typeof res;
   };
@@ -48,6 +54,8 @@ describe('MaterialController', () => {
       controllers: [MaterialController],
       providers: [
         MaterialService,
+        MaterialQueryService,
+        MaterialMutationService,
         { provide: getRepositoryToken(Material), useValue: materialRepository },
         { provide: getRepositoryToken(Session), useValue: sessionRepository },
         { provide: getRepositoryToken(Syllabus), useValue: syllabusRepository },
@@ -56,6 +64,11 @@ describe('MaterialController', () => {
     }).compile();
 
     controller = module.get<MaterialController>(MaterialController);
+    materialService = module.get<MaterialService>(MaterialService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('should be defined', () => {
@@ -149,6 +162,122 @@ describe('MaterialController', () => {
         }),
       );
       expect(res.redirect).toHaveBeenCalledWith('/syllabus/syl-1');
+    });
+  });
+
+  describe('downloadMaterial', () => {
+    it('mem-pipe stream PPTX beserta header attachment', async () => {
+      const sourceStream = Readable.from(['slides']);
+      jest
+        .spyOn(materialService, 'resolveMaterialDownload')
+        .mockResolvedValueOnce({
+          action: 'stream',
+          stream: sourceStream,
+          filename: 'Slide 1.pptx',
+          contentType:
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        });
+
+      const { req } = makeReq();
+      const sink = new PassThrough() as unknown as Response & {
+        set: jest.Mock;
+      };
+      sink.set = jest.fn();
+
+      await controller.downloadMaterial('mat-1', sink, req);
+
+      expect(sink.set).toHaveBeenCalledWith({
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'Content-Disposition': 'attachment; filename="Slide%201.pptx"',
+      });
+    });
+
+    it('menampilkan flash error dan redirect back bila berkas gagal diunduh', async () => {
+      jest
+        .spyOn(materialService, 'resolveMaterialDownload')
+        .mockResolvedValueOnce({
+          action: 'error',
+          message: 'Berkas fisik tidak ditemukan di server.',
+        });
+
+      const { req, flash } = makeReq();
+      const res = makeRes();
+
+      await controller.downloadMaterial('mat-404', res, req);
+
+      expect(flash).toHaveBeenCalledWith(
+        'error',
+        'Berkas fisik tidak ditemukan di server.',
+      );
+      expect(res.redirect).toHaveBeenCalledWith('back');
+    });
+  });
+
+  describe('update & remove endpoints', () => {
+    it('mengalihkan ke redirectPath dengan toast sukses saat updatePdf berhasil', async () => {
+      jest.spyOn(materialService, 'updatePdfMaterial').mockResolvedValueOnce({
+        ok: true,
+        redirectPath: '/session/ses-1',
+      });
+      const { req, flash } = makeReq({
+        uploadedFileUrls: ['/asset/materi/pdf/new.pdf'],
+      });
+      const res = makeRes();
+
+      await controller.updatePdf(
+        'mat-1',
+        { originalname: 'new.pdf', size: 512 } as Express.Multer.File,
+        { title: 'Judul Baru' },
+        req,
+        res,
+      );
+
+      expect(flash).toHaveBeenCalledWith(
+        'toast',
+        expect.stringContaining('Changes Saved'),
+      );
+      expect(res.redirect).toHaveBeenCalledWith('/session/ses-1');
+    });
+
+    it('menampilkan toast error dan tetap redirect ke redirectPath saat updatePpt gagal', async () => {
+      jest.spyOn(materialService, 'updatePptMaterial').mockResolvedValueOnce({
+        ok: false,
+        redirectPath: '/syllabus/syl-1',
+        message: 'Invalid link',
+      });
+      const { req, flash } = makeReq();
+      const res = makeRes();
+
+      await controller.updatePpt(
+        'mat-2',
+        { link: 'bad' },
+        req,
+        res,
+        undefined as never,
+      );
+
+      expect(flash).toHaveBeenCalledWith(
+        'toastError',
+        expect.stringContaining('Invalid link'),
+      );
+      expect(res.redirect).toHaveBeenCalledWith('/syllabus/syl-1');
+    });
+
+    it('menghapus materi session dan redirect ke halaman session', async () => {
+      jest
+        .spyOn(materialService, 'remove')
+        .mockResolvedValueOnce({} as Material);
+      const { req, flash } = makeReq();
+      const res = makeRes();
+
+      await controller.remove('mat-1', 'ses-9', res, req);
+
+      expect(flash).toHaveBeenCalledWith(
+        'toast',
+        expect.stringContaining('Material Deleted'),
+      );
+      expect(res.redirect).toHaveBeenCalledWith('/session/ses-9');
     });
   });
 });
