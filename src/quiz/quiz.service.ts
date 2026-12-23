@@ -3,7 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { CreateQuizDto } from './dto/create-quiz.dto';
+import { CreateQuizDto, validateQuizMinScore } from './dto/create-quiz.dto';
 import { UpdateQuizDto } from './dto/update-quiz.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Quiz } from 'src/entities/quiz.entity';
@@ -42,6 +42,7 @@ export class QuizService {
   ) {}
 
   async create(createQuizDto: CreateQuizDto) {
+    const minScore = validateQuizMinScore(createQuizDto.minScore);
     const weeks = await this.weeksRepository.findOne({
       where: { id: createQuizDto.weeksId },
       relations: ['session'],
@@ -51,6 +52,7 @@ export class QuizService {
     }
     const quiz = this.quizRepository.create({
       ...createQuizDto,
+      minScore,
       weeks: weeks,
     });
     const newQuiz = await this.quizRepository.save(quiz);
@@ -319,6 +321,10 @@ export class QuizService {
   }
 
   async update(quizId: string, updateQuizDto: UpdateQuizDto) {
+    if (updateQuizDto.minScore !== undefined) {
+      updateQuizDto.minScore = validateQuizMinScore(updateQuizDto.minScore);
+    }
+
     const quiz = await this.findOne(quizId);
     if (!quiz) {
       throw new NotFoundException('quiz not found');

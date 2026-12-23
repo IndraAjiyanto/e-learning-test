@@ -223,6 +223,19 @@ describe('SyllabusService', () => {
         quiz: false,
       });
     });
+
+    it('menolak minScore di atas 100 tanpa menyimpan quiz', async () => {
+      syllabusRepository.findOne.mockResolvedValue(buildSyllabus());
+
+      await expect(
+        service.createQuiz('syl-1', {
+          title: 'Kuis',
+          minScore: '101',
+          duration: '30',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(quizRepository.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('removeQuiz', () => {

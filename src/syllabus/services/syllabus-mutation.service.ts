@@ -10,6 +10,7 @@ import { Quiz } from 'src/entities/quiz.entity';
 import { Syllabus } from 'src/entities/syllabus.entity';
 import { SyllabusProgress } from 'src/entities/syllabus_progress.entity';
 import { UserCourse } from 'src/entities/user_course.entity';
+import { validateQuizMinScore } from 'src/quiz/dto/create-quiz.dto';
 import { QuizService } from 'src/quiz/quiz.service';
 import { CreateSyllabusDto } from '../dto/create-syllabus.dto';
 import { UpdateSyllabusDto } from '../dto/update-syllabus.dto';
@@ -123,6 +124,7 @@ export class SyllabusMutationService {
   }
 
   async createQuiz(syllabusId: string, createQuizDto: CreateSyllabusQuizInput) {
+    const minScore = validateQuizMinScore(createQuizDto.minScore);
     const syllabus = await this.queryService.findOne(syllabusId);
     if (!syllabus) {
       throw new NotFoundException('Syllabus not found');
@@ -130,7 +132,7 @@ export class SyllabusMutationService {
 
     const quiz = this.quizRepository.create({
       quizName: createQuizDto.quizName || createQuizDto.title,
-      minScore: Number(createQuizDto.minScore),
+      minScore,
       duration: Number(createQuizDto.duration),
       syllabus: syllabus,
     });
