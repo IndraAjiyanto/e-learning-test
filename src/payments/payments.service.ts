@@ -1,32 +1,46 @@
 import { Injectable } from '@nestjs/common';
+import { Course } from 'src/entities/course.entity';
+import { InstallmentPayment } from 'src/entities/installment-payment.entity';
+import { Payment } from 'src/entities/payment.entity';
+import { UserCourse } from 'src/entities/user_course.entity';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
-import { Payment } from 'src/entities/payment.entity';
-import { Course } from 'src/entities/course.entity';
-import { UserCourse } from 'src/entities/user_course.entity';
-import { InstallmentPayment } from 'src/entities/installment-payment.entity';
 import {
+  AdminPaymentsOverviewData,
+  ApiCreatePaymentInput,
+  ApiGatewayRedirectResult,
+  ApiInstallmentMonthInput,
+  DirectXenditPaymentResult,
+  EffectivePaymentSettings,
+  ManualInstallmentMonthSubmissionResult,
+  ManualPaymentSubmissionResult,
+  ManualReuploadSubmissionResult,
   MonthlyInstallmentResult,
+  PaymentFailedViewData,
   PaymentFormData,
+  PaymentSettingsPatchInput,
+  PaymentSuccessPageResult,
+  RegistrationPageResult,
+  ReviewMainPaymentResult,
+  ReviewManualInstallmentResult,
+  UpdatePaymentSettingsResult,
   XenditOrderResult,
 } from './payments.types';
-import { PaymentEnrollmentService } from './services/payment-enrollment.service';
 import { PaymentCheckoutService } from './services/payment-checkout.service';
+import { PaymentEnrollmentService } from './services/payment-enrollment.service';
 import { PaymentInstallmentQueryService } from './services/payment-installment-query.service';
+import { PaymentWorkflowService } from './services/payment-workflow.service';
 
-export type {
-  PaymentFormData,
-  XenditOrderResult,
-  MonthlyInstallmentResult,
-} from './payments.types';
+export type { PaymentFormData, XenditOrderResult, MonthlyInstallmentResult };
 
 /**
  * Facade service untuk modul Payments.
  *
- * Tanggung jawab domain dipecah ke tiga sub-service:
+ * Tanggung jawab domain dipecah ke empat sub-service bebas circular dependency:
  * - `PaymentEnrollmentService`: Validasi kuota, enrolment/unenrolment peserta, & pembersihan file bukti.
  * - `PaymentCheckoutService`: Pembuatan order manual/Xendit (full & DP cicilan), kalkulasi voucher/snapshot, & re-upload bukti.
  * - `PaymentInstallmentQueryService`: Rekonsiliasi status Xendit, cicilan bulanan, riwayat transaksi student, & rekap admin.
+ * - `PaymentWorkflowService`: Orkestrasi workflow halaman pendaftaran/sukses/gagal, upload & cleanup file bukti, verifikasi super admin, serta API pembayaran.
  */
 @Injectable()
 export class PaymentsService {
@@ -34,6 +48,7 @@ export class PaymentsService {
     private readonly enrollmentService: PaymentEnrollmentService,
     private readonly checkoutService: PaymentCheckoutService,
     private readonly installmentQueryService: PaymentInstallmentQueryService,
+    private readonly workflowService: PaymentWorkflowService,
   ) {}
 
   // ======================== QUOTA, ENROLLMENT & FILES ========================
@@ -141,6 +156,10 @@ export class PaymentsService {
     );
   }
 
+  getReconciledUserPayments(userId: string): Promise<Payment[]> {
+    return this.workflowService.getReconciledUserPayments(userId);
+  }
+
   findPayment(userId: string) {
     return this.installmentQueryService.findPayment(userId);
   }
@@ -208,5 +227,118 @@ export class PaymentsService {
       file,
       applicant,
     );
+  }
+
+  // ======================== CONTROLLER WORKFLOW ORCHESTRATION ========================
+
+  resolvePaymentSuccessPage(
+    orderId: string,
+  ): Promise<PaymentSuccessPageResult> {
+    return this.workflowService.resolvePaymentSuccessPage(orderId);
+  }
+
+  getPaymentFailedViewData(orderId: string): Promise<PaymentFailedViewData> {
+    return this.workflowService.getPaymentFailedViewData(orderId);
+  }
+
+  initiateDirectXenditPayment(
+    userId: string,
+    courseId: string,
+    body: Record<string, unknown>,
+  ): Promise<DirectXenditPaymentResult> {
+    return this.workflowService.initiateDirectXenditPayment(
+      userId,
+      courseId,
+      body,
+    );
+  }
+
+  submitManualFullPayment(params: {
+    userId: string;
+    courseId: string;
+    body: Record<string, unknown>;
+    uploadedFile: string;
+  }): Promise<ManualPaymentSubmissionResult> {
+    return this.workflowService.submitManualFullPayment(params);
+  }
+
+  submitManualProofReupload(params: {
+    userId: string;
+    paymentId: string;
+    uploadedFile: string;
+  }): Promise<ManualReuploadSubmissionResult> {
+    return this.workflowService.submitManualProofReupload(params);
+  }
+
+  submitManualDownPayment(params: {
+    userId: string;
+    courseId: string;
+    installmentsId: string;
+    body: Record<string, unknown>;
+    createPaymentDto?: CreatePaymentDto;
+    uploadedFile: string;
+  }): Promise<ManualPaymentSubmissionResult> {
+    return this.workflowService.submitManualDownPayment(params);
+  }
+
+  submitManualInstallmentMonthProof(params: {
+    userId: string;
+    paymentId: string;
+    month: string | number;
+    body: Record<string, unknown>;
+    uploadedFile: string;
+  }): Promise<ManualInstallmentMonthSubmissionResult> {
+    return this.workflowService.submitManualInstallmentMonthProof(params);
+  }
+
+  reviewManualInstallmentPayment(
+    id: string,
+    proses: string,
+  ): Promise<ReviewManualInstallmentResult> {
+    return this.workflowService.reviewManualInstallmentPayment(id, proses);
+  }
+
+  resolveRegistrationPage(params: {
+    courseId: string;
+    userId?: string;
+    method?: string;
+  }): Promise<RegistrationPageResult> {
+    return this.workflowService.resolveRegistrationPage(params);
+  }
+
+  getAdminPaymentsOverview(): Promise<AdminPaymentsOverviewData> {
+    return this.workflowService.getAdminPaymentsOverview();
+  }
+
+  reviewMainPayment(params: {
+    paymentId: string;
+    proses: string;
+    updatePaymentDto?: UpdatePaymentDto;
+  }): Promise<ReviewMainPaymentResult> {
+    return this.workflowService.reviewMainPayment(params);
+  }
+
+  getEffectivePaymentSettings(): Promise<EffectivePaymentSettings> {
+    return this.workflowService.getEffectivePaymentSettings();
+  }
+
+  updatePaymentChannelSettings(
+    body?: PaymentSettingsPatchInput,
+  ): Promise<UpdatePaymentSettingsResult> {
+    return this.workflowService.updatePaymentChannelSettings(body);
+  }
+
+  createApiGatewayPayment(params: {
+    userId?: string;
+    body?: ApiCreatePaymentInput;
+  }): Promise<ApiGatewayRedirectResult> {
+    return this.workflowService.createApiGatewayPayment(params);
+  }
+
+  createApiMonthlyInstallmentPayment(params: {
+    userId?: string;
+    body?: ApiInstallmentMonthInput;
+  }): Promise<ApiGatewayRedirectResult> {
+    return this.workflowService.createApiMonthlyInstallmentPayment(params);
   }
 }
