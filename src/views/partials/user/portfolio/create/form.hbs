@@ -113,35 +113,57 @@
             {{t 'test.myPortfolio.createPortfolio.spanUploadImages'}}
           </p>
 
-          <div class='space-y-3 max-h-[220px] overflow-y-auto p-1'>
+          <div class='space-y-3 max-h-[420px] overflow-y-auto p-1'>
             <template x-for='(upload, idx) in imageUploads' :key='upload.id'>
-              <div class='flex h-[52px] w-full items-center justify-between gap-3 rounded-[8px] border border-[#D4D4D4] bg-white px-3 hover:shadow-sm'>
-                <div class='flex min-w-0 items-center gap-3'>
-                  <label class='flex-shrink-0 cursor-pointer rounded-[6px] border border-[#BFD3E5] bg-[#EAF4FB] px-3.5 py-1.5 font-inter text-sm font-semibold text-[#003060] transition-colors hover:bg-[#DCEAF5]'>
-                    {{t 'test.myPortfolio.modal.chooseFile'}}
-                    <input type='file' name='image' class='hidden' accept='image/jpeg,image/jpg,image/png' @change='handleFile($event, idx)'>
-                  </label>
-                  <span class='truncate font-inter text-xs sm:text-sm text-[#676767]' x-text='upload.name'></span>
+              <div
+                class='w-full rounded-[8px] border bg-white p-3 transition-shadow hover:shadow-sm'
+                :class="upload.error ? 'border-[#FCA5A5] bg-[#FEF2F2]/40' : 'border-[#D4D4D4]'"
+              >
+                <div class='flex items-center justify-between gap-3'>
+                  <div class='flex min-w-0 items-center gap-3'>
+                    <label class='flex-shrink-0 cursor-pointer rounded-[6px] border border-[#BFD3E5] bg-[#EAF4FB] px-3.5 py-1.5 font-inter text-sm font-semibold text-[#003060] transition-colors hover:bg-[#DCEAF5]'>
+                      {{t 'test.myPortfolio.modal.chooseFile'}}
+                      <input type='file' name='image' :data-upload-id='upload.id' class='hidden' accept='image/jpeg,image/jpg,image/png' @change='handleFile($event, idx)'>
+                    </label>
+                    <span class='truncate font-inter text-xs sm:text-sm text-[#676767]' x-text='upload.name'></span>
+                  </div>
+                  <button
+                    type='button'
+                    x-show='imageUploads.length > 1 || upload.file'
+                    @click='removeOrClearImage(idx)'
+                    class='flex-shrink-0 cursor-pointer px-2 py-1 text-xs text-red-500 transition-colors hover:text-red-700'
+                    title='{{t 'test.myPortfolio.modal.removeImage'}}'
+                  >
+                    <i class='fa-solid fa-trash-can'></i>
+                  </button>
                 </div>
-                <button
-                  type='button'
-                  x-show='imageUploads.length > 1'
-                  @click='imageUploads.splice(idx, 1)'
-                  class='cursor-pointer px-2 py-1 text-xs text-red-500 transition-colors hover:text-red-700'
-                  title='{{t 'test.myPortfolio.modal.removeImage'}}'
-                >
-                  <i class='fa-solid fa-trash-can'></i>
-                </button>
+
+                <template x-if='upload.previewUrl'>
+                  <div class='group relative mt-3 aspect-video w-full overflow-hidden rounded-[6px] border border-[#E5E5E5] bg-[#F8FAFC]'>
+                    <img
+                      :src='upload.previewUrl'
+                      :alt='upload.name'
+                      @click='previewModalUrl = upload.previewUrl'
+                      class='h-full w-full cursor-zoom-in object-cover transition-transform duration-200 group-hover:scale-[1.02]'
+                    />
+                    <button
+                      type='button'
+                      @click='previewModalUrl = upload.previewUrl'
+                      class='absolute bottom-2 right-2 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md bg-black/60 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-black/80 group-hover:opacity-100'
+                      aria-label='Zoom image'
+                    >
+                      <i class='fa-solid fa-expand text-xs'></i>
+                    </button>
+                  </div>
+                </template>
+
+                <p x-show='upload.error' class='mt-2 flex items-start gap-1.5 font-inter text-xs text-[#dc2626]'>
+                  <i class='fa-solid fa-circle-exclamation mt-0.5'></i>
+                  <span x-text='upload.error'></span>
+                </p>
               </div>
             </template>
           </div>
-
-          <template x-for='upload in imageUploads.filter(u => u.error)' :key="'err-' + upload.id">
-            <p class='flex items-start gap-1.5 font-inter text-xs text-[#dc2626]'>
-              <i class='fa-solid fa-circle-exclamation mt-0.5'></i>
-              <span x-text="upload.name + ': ' + upload.error"></span>
-            </p>
-          </template>
 
           <div
             @click='addImageRow()'
@@ -185,6 +207,30 @@
       </button>
     </div>
   </div>
+
+  <!-- Fullscreen Image Preview Modal -->
+  <div
+    x-show='previewModalUrl'
+    x-cloak
+    x-transition.opacity
+    @click.self="previewModalUrl = ''"
+    @keydown.escape.window="previewModalUrl = ''"
+    class='fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 sm:p-8'
+  >
+    <button
+      type='button'
+      @click="previewModalUrl = ''"
+      class='absolute right-4 top-4 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#0f172a] shadow hover:bg-white'
+      aria-label='Close preview'
+    >
+      <i class='fa-solid fa-xmark text-lg'></i>
+    </button>
+    <img
+      :src='previewModalUrl'
+      alt='Preview'
+      class='max-h-[88vh] max-w-[92vw] rounded-xl bg-white p-1 object-contain shadow-2xl'
+    />
+  </div>
 </form>
 
 <script>
@@ -199,8 +245,9 @@ function createPortfolioForm() {
       content: ''
     },
     imageUploads: [
-      { id: 1, file: null, name: '{{t 'test.myPortfolio.modal.noFileChosen'}}', error: '' }
+      { id: 1, file: null, name: '{{t 'test.myPortfolio.modal.noFileChosen'}}', error: '', previewUrl: '' }
     ],
+    previewModalUrl: '',
     loading: false,
     quillInstance: null,
 
@@ -220,46 +267,85 @@ function createPortfolioForm() {
 
     addImageRow() {
       this.imageUploads.push({
-        id: Date.now(),
+        id: Date.now() + Math.floor(Math.random() * 1000),
         file: null,
         name: '{{t 'test.myPortfolio.modal.noFileChosen'}}',
-        error: ''
+        error: '',
+        previewUrl: ''
       });
+    },
+
+    removeOrClearImage(idx) {
+      const item = this.imageUploads[idx];
+      if (!item) return;
+      if (item.previewUrl) {
+        if (this.previewModalUrl === item.previewUrl) this.previewModalUrl = '';
+        URL.revokeObjectURL(item.previewUrl);
+      }
+      if (this.imageUploads.length > 1) {
+        this.imageUploads.splice(idx, 1);
+      } else {
+        item.file = null;
+        item.name = '{{t 'test.myPortfolio.modal.noFileChosen'}}';
+        item.error = '';
+        item.previewUrl = '';
+        const inp = this.$el.querySelector(`input[type="file"][data-upload-id="${item.id}"]`);
+        if (inp) inp.value = '';
+      }
     },
 
     handleFile(event, idx) {
       const file = event.target.files[0];
       if (!file) return;
-      this.imageUploads[idx].file = file;
-      this.imageUploads[idx].name = file.name;
-      this.imageUploads[idx].error = '';
-      this.checkImage(file, idx);
+      const item = this.imageUploads[idx];
+      if (!item) return;
+      if (item.previewUrl) {
+        if (this.previewModalUrl === item.previewUrl) this.previewModalUrl = '';
+        URL.revokeObjectURL(item.previewUrl);
+      }
+      const TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
+      item.file = file;
+      item.name = file.name;
+      item.error = '';
+      item.previewUrl = TYPES.includes(file.type) ? URL.createObjectURL(file) : '';
+      this.checkImage(file, item.id);
     },
 
-    checkImage(file, idx) {
+    checkImage(file, uploadId) {
       const TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
       const MAX = 5 * 1024 * 1024;
+      const target = this.imageUploads.find(u => u.id === uploadId && u.file === file);
+      if (!target) return;
       if (!TYPES.includes(file.type)) {
-        this.imageUploads[idx].error = '{{t 'test.myPortfolio.messages.invalidType'}}';
+        target.error = '{{t 'test.myPortfolio.messages.invalidType'}}';
         return;
       }
       if (file.size > MAX) {
-        this.imageUploads[idx].error = '{{t 'test.myPortfolio.messages.fileTooLarge'}}';
+        target.error = '{{t 'test.myPortfolio.messages.fileTooLarge'}}';
         return;
       }
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
         URL.revokeObjectURL(url);
+        const current = this.imageUploads.find(u => u.id === uploadId && u.file === file);
+        if (!current) return;
         const okW = img.naturalWidth >= 1900 && img.naturalWidth <= 1920;
         const okH = img.naturalHeight >= 1000 && img.naturalHeight <= 1080;
-        this.imageUploads[idx].error = okW && okH
+        current.error = okW && okH
           ? ''
           : `${img.naturalWidth}x${img.naturalHeight} {{t 'test.myPortfolio.messages.dimensionError'}}`;
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
-        this.imageUploads[idx].error = '{{t 'test.myPortfolio.messages.unreadableImage'}}';
+        const current = this.imageUploads.find(u => u.id === uploadId && u.file === file);
+        if (!current) return;
+        if (current.previewUrl) {
+          if (this.previewModalUrl === current.previewUrl) this.previewModalUrl = '';
+          URL.revokeObjectURL(current.previewUrl);
+          current.previewUrl = '';
+        }
+        current.error = '{{t 'test.myPortfolio.messages.unreadableImage'}}';
       };
       img.src = url;
     },
