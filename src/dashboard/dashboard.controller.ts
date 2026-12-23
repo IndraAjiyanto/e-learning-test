@@ -1,26 +1,16 @@
 import { Controller, Get, Param, Query, Req, Res } from '@nestjs/common';
-import { DashboardService } from './dashboard.service';
-import { GalleryService } from '../gallery/gallery.service';
 import { Request, Response } from 'express';
-import { CategoriesService } from 'src/categories/categories.service';
 import { DenyRoles } from 'src/common/decorators/deny-roles.decorator';
-import {
-  corporateTrainingFaqs,
-  corporateTrainingPrograms,
-} from './corporate-training.data';
+import { DashboardService } from './dashboard.service';
 
 @DenyRoles('super_admin', 'admin')
 @Controller('dashboard')
 export class DashboardController {
-  constructor(
-    private readonly dashboardService: DashboardService,
-    private readonly galleryService: GalleryService,
-    private readonly kategorisService: CategoriesService,
-  ) {}
+  constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('course/filter')
   async kelasFilter(
-    @Req() req: Request,
+    @Req() _req: Request,
     @Res() res: Response,
     @Query('userId') userId?: string,
     @Query('category') category?: string,
@@ -31,90 +21,38 @@ export class DashboardController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
-    const itemsPerPage = Math.min(50, Math.max(1, parseInt(limit || '6', 10) || 6));
-
-    // Daftar putih, bukan `status === 'true'`: query string selalu berupa teks,
-    // dan 'false' yang lolos ke where akan terbaca sebagai selesai. Nilai lain
-    // diabaikan supaya filter status tidak bisa mengunci listing publik, yang
-    // memang tidak punya baris user_courses untuk disaring.
-    const statusFilter =
-      status === 'done' || status === 'ongoing' ? status : undefined;
-
-    const result = await this.dashboardService.findCoursesPaginated({
-      userId: userId || undefined,
-      category: category || undefined,
-      courseType: courseType || undefined,
-      method: method || undefined,
-      search: search || undefined,
-      status: statusFilter,
-      page: currentPage,
-      limit: itemsPerPage,
+    const result = await this.dashboardService.filterCourses({
+      userId,
+      category,
+      courseType,
+      method,
+      search,
+      status,
+      page,
+      limit,
     });
 
-    return res.json({
-      data: result.data,
-      totalItems: result.total,
-      totalPages: Math.ceil(result.total / itemsPerPage),
-      currentPage,
-    });
+    return res.json(result);
   }
 
   @Get()
   async getProtected(@Req() req: Request, @Res() res: Response) {
-    if (req.user) {
-      if (req.user.role === 'super_admin') {
-        return res.redirect('/information');
-      } else if (req.user.role === 'admin') {
-        return res.redirect('/program');
-      }
+    const result = await this.dashboardService.resolveDashboardHomePage(
+      req.user?.role,
+    );
+    if (result.status === 'redirect') {
+      return res.redirect(result.redirectUrl);
     }
 
-    const [
-      faq,
-      category,
-      alumni,
-      categoryPartner,
-      benefits,
-      about,
-      gallery,
-      partners,
-    ] = await Promise.all([
-      this.dashboardService.findFAQ(),
-      this.dashboardService.findCategories(),
-      this.dashboardService.findAllAlumni(),
-      this.dashboardService.findCategoryPartners(),
-      this.dashboardService.findAllBenefits(),
-      this.dashboardService.findAbout(),
-      this.galleryService.findAll(),
-      this.dashboardService.findAllPartners(),
-    ]);
-
-    // Di halaman home, section gallery tidak menampilkan gallery dari category program 'Free Program'
-    const homeGallery = gallery.filter(
-      (item) =>
-        item.category?.type !== 'Free Program' &&
-        item.category?.type?.toLowerCase() !== 'free program' &&
-        item.category?.name?.toLowerCase() !== 'free program',
-    );
-
     return res.render('dashboard', {
-      partners,
+      ...result.data,
       user: req.user,
-      gallery: homeGallery,
-      programs: category,
-      faq,
-      category,
-      alumni,
-      categoryPartner,
-      benefits,
-      about,
     });
   }
 
   @Get('portofolios/filter')
   async portfolioFilter(
-    @Req() req: Request,
+    @Req() _req: Request,
     @Res() res: Response,
     @Query('userId') userId?: string,
     @Query('categoryId') categoryId?: string,
@@ -124,38 +62,26 @@ export class DashboardController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
-    const itemsPerPage = Math.min(50, Math.max(1, parseInt(limit || '6', 10) || 6));
-
-    const portfolioList = await this.dashboardService.findPortfolio({
-      userId: userId || null,
-      categoryId: categoryId || null,
-      courseTypeId: courseTypeId || null,
-      role: role || null,
-      search: search || null,
-      page: currentPage,
-      limit: itemsPerPage,
+    const result = await this.dashboardService.filterPortfolios({
+      userId,
+      categoryId,
+      courseTypeId,
+      role,
+      search,
+      page,
+      limit,
     });
 
-    return res.json({
-      data: portfolioList.data,
-      totalItems: portfolioList.total,
-      totalPages: Math.ceil(portfolioList.total / itemsPerPage),
-      currentPage,
-    });
+    return res.json(result);
   }
 
   @Get('portofolios')
   async portfolio(@Req() req: Request, @Res() res: Response) {
-    // const portfolioList = await this.dashboardService.findPortfolio();
-    const kategoriList = await this.dashboardService.findCategories();
-    const courseTypeList = await this.dashboardService.findCourseTypes();
+    const viewData = await this.dashboardService.getPortfolioPageViewData();
 
     res.render('portofolio', {
       user: req.user,
-      // portfolio: portfolioList,
-      category: kategoriList,
-      courseType: courseTypeList,
+      ...viewData,
     });
   }
 
@@ -171,7 +97,7 @@ export class DashboardController {
 
   @Get('alumni/filter')
   async alumniFilter(
-    @Req() req: Request,
+    @Req() _req: Request,
     @Res() res: Response,
     @Query('search') search?: string,
     @Query('course_id') courseId?: string,
@@ -179,62 +105,33 @@ export class DashboardController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
-    const itemsPerPage = Math.min(50, Math.max(1, parseInt(limit || '6', 10) || 6));
-
-    const result = await this.dashboardService.findAlumni({
-      courseId: courseId || null,
-      categoryId: categoryId || null,
-      search: search || null,
-      page: currentPage,
-      limit: itemsPerPage,
+    const result = await this.dashboardService.filterAlumni({
+      courseId,
+      categoryId,
+      search,
+      page,
+      limit,
     });
 
-    return res.json({
-      data: result.data,
-      totalItems: result.total,
-      totalPages: Math.ceil(result.total / itemsPerPage),
-      currentPage,
-    });
+    return res.json(result);
   }
 
   /**
    * Sampel alumni acak untuk pop-up alumni mengambang
    * (partials/components/ui/floating_alumni_popup.hbs).
-   *
-   * Sengaja TIDAK memakai `alumni/filter` di atas: pop-up dippasang di shell
-   * publik, artinya endpoint ini harus bisa dipanggil tamu yang belum login -
-   * itu sebabnya ia diletakkan di DashboardController yang tanpa guard, bukan
-   * di AlumniController yang seluruhnya `@UseGuards(AuthenticatedGuard)`.
-   *
-   * `limit` diklem supaya string dari query string tidak bisa jadi angka yang
-   * tidak terduga (atau negatif) untuk `take()`.
    */
   @Get('alumni/popup')
   async alumniPopup(@Query('limit') limit?: string) {
-    const parsed = Number.parseInt(limit || '', 10);
-    const itemsPerRequest = Number.isFinite(parsed)
-      ? Math.min(Math.max(parsed, 1), 20)
-      : 8;
-
-    const data = await this.dashboardService.findRandomAlumni(itemsPerRequest);
-
-    return { data };
+    return await this.dashboardService.getAlumniPopup(limit);
   }
 
   @Get('alumni')
   async alumni(@Req() req: Request, @Res() res: Response) {
-    const kelasList = await this.dashboardService.findCourses();
-    const kategoriList = (await this.dashboardService.findCategories()).filter(
-      (c) => c.type !== 'Free Program',
-    );
-    const totalAlumni = await this.dashboardService.countAlumni();
+    const viewData = await this.dashboardService.getAlumniPageViewData();
 
     res.render('alumni', {
       user: req.user,
-      course: kelasList,
-      kategoriList: kategoriList,
-      totalAlumni,
+      ...viewData,
       // Pop-up alumni dimatikan di halaman yang menjadi tujuan kliknya: this
       // page already lists every alumni card, so the pop-up could only link
       // back to itself.
@@ -244,47 +141,21 @@ export class DashboardController {
 
   @Get('about')
   async about(@Req() req: Request, @Res() res: Response) {
-    const team = await this.dashboardService.findTeam();
-    const social = await this.dashboardService.findSocial();
-    const visions = await this.dashboardService.findVisionsMissions();
-    const commitment = await this.dashboardService.findCommitment();
-    const value = await this.dashboardService.findValue();
-    const teamLead = await this.dashboardService.findTeamLead();
-    const mission = await this.dashboardService.findMission();
-    const experience = await this.dashboardService.findExperience();
-    const award = await this.dashboardService.findAward();
-    const background = await this.dashboardService.findBackground();
-    const paragraphs = await this.dashboardService.findAboutParagraphs();
+    const viewData = await this.dashboardService.getAboutPageViewData();
+
     res.render('about', {
       user: req.user,
-      team,
-      social,
-      visions,
-      commitment,
-      value,
-      teamLead,
-      mission,
-      experience,
-      award,
-      background,
-      paragraphs,
+      ...viewData,
     });
   }
 
   @Get('about/team/lead')
   async aboutTeamLead(@Req() req: Request, @Res() res: Response) {
-    const [teamLead, background, experience, award] = await Promise.all([
-      this.dashboardService.findTeamLead(),
-      this.dashboardService.findBackground(),
-      this.dashboardService.findExperience(),
-      this.dashboardService.findAward(),
-    ]);
+    const viewData = await this.dashboardService.getAboutTeamLeadViewData();
+
     return res.render('about_team_lead', {
       user: req.user,
-      teamLead,
-      background,
-      experience,
-      award,
+      ...viewData,
     });
   }
 
@@ -302,23 +173,20 @@ export class DashboardController {
 
   @Get('gallery')
   async index(@Req() req: Request, @Res() res: Response) {
-    const gallery = await this.dashboardService.findAllGallery();
-    const programs = await this.dashboardService.findCategories();
+    const viewData = await this.dashboardService.getGalleryPageViewData();
 
     return res.render('public/gallery/index', {
       user: req.user,
-      gallery,
-      programs,
+      ...viewData,
     });
   }
 
   // 2. Menampilkan halaman kedua (Fitur yang dikurangi)
   @Get('galeri')
   async dashboard(@Res() res: Response) {
-    const gallery = await this.dashboardService.findAllGallery();
-    const programs = await this.dashboardService.findCategories();
+    const viewData = await this.dashboardService.getGalleryPageViewData();
 
-    return res.render('partials/dashboard/gallery', { gallery, programs });
+    return res.render('partials/dashboard/gallery', viewData);
   }
 
   @Get('mpp')
@@ -328,44 +196,11 @@ export class DashboardController {
 
   @Get('corporate-training')
   async corporateTraining(@Req() req: Request, @Res() res: Response) {
-    const [
-      benefits,
-      alumni,
-      gallery,
-      faq,
-      social,
-      category,
-      programs,
-      courseType,
-      categoryPartner,
-      partners,
-    ] = await Promise.all([
-      this.dashboardService.findAllBenefits(),
-      this.dashboardService.findAllAlumni(),
-      this.galleryService.findAll(),
-      this.dashboardService.findFAQ(),
-      this.dashboardService.findSocial(),
-      this.dashboardService.findCategories(),
-      this.dashboardService.findAllCategories(),
-      this.dashboardService.findCourseTypes(),
-      this.dashboardService.findCategoryPartners(),
-      this.dashboardService.findAllPartners(),
-    ]);
+    const viewData = await this.dashboardService.getCorporateTrainingViewData();
 
     return res.render('corporate_training', {
       user: req.user,
-      benefits,
-      alumni,
-      gallery,
-      faq,
-      social,
-      category,
-      programs,
-      courseType,
-      categoryPartner,
-      partners,
-      corporateTrainingPrograms,
-      corporateTrainingFaqs,
+      ...viewData,
     });
   }
 }

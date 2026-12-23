@@ -193,11 +193,7 @@ export const corporateTrainingPrograms = [
   {
     no: 22,
     name: 'JavaScript',
-    sub: L(
-      'Modern Web Developer',
-      'Modern Web Developer',
-      'モダンWeb開発',
-    ),
+    sub: L('Modern Web Developer', 'Modern Web Developer', 'モダンWeb開発'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -211,11 +207,7 @@ export const corporateTrainingPrograms = [
   {
     no: 23,
     name: 'React.js',
-    sub: L(
-      'Advanced Web Developer',
-      'Advanced Web Developer',
-      '上級Web開発',
-    ),
+    sub: L('Advanced Web Developer', 'Advanced Web Developer', '上級Web開発'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -229,11 +221,7 @@ export const corporateTrainingPrograms = [
   {
     no: 24,
     name: 'Node.js',
-    sub: L(
-      'Advanced Web Developer',
-      'Advanced Web Developer',
-      '上級Web開発',
-    ),
+    sub: L('Advanced Web Developer', 'Advanced Web Developer', '上級Web開発'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -247,11 +235,7 @@ export const corporateTrainingPrograms = [
   {
     no: 25,
     name: 'MySQL & PostgreSQL',
-    sub: L(
-      'Database Management',
-      'Database Management',
-      'データベース管理',
-    ),
+    sub: L('Database Management', 'Database Management', 'データベース管理'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -265,11 +249,7 @@ export const corporateTrainingPrograms = [
   {
     no: 26,
     name: 'Power BI & Tableau',
-    sub: L(
-      'Data Visualization',
-      'Data Visualization',
-      'データ可視化',
-    ),
+    sub: L('Data Visualization', 'Data Visualization', 'データ可視化'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -283,11 +263,7 @@ export const corporateTrainingPrograms = [
   {
     no: 27,
     name: 'Docker',
-    sub: L(
-      'DevOps Tools',
-      'DevOps Tools',
-      'DevOpsツール',
-    ),
+    sub: L('DevOps Tools', 'DevOps Tools', 'DevOpsツール'),
     category: 'code',
     categoryLabel: CODE_CLASS,
     type: THEMATIC,
@@ -495,11 +471,7 @@ export const corporateTrainingPrograms = [
   {
     no: 34,
     name: 'Behance',
-    sub: L(
-      'Personal Portfolio',
-      'Personal Portfolio',
-      '個人ポートフォリオ',
-    ),
+    sub: L('Personal Portfolio', 'Personal Portfolio', '個人ポートフォリオ'),
     category: 'design',
     categoryLabel: DESIGN_CLASS,
     type: THEMATIC,
@@ -513,11 +485,7 @@ export const corporateTrainingPrograms = [
   {
     no: 35,
     name: 'Product Photo',
-    sub: L(
-      'Business Branding',
-      'Business Branding',
-      'ビジネスブランディング',
-    ),
+    sub: L('Business Branding', 'Business Branding', 'ビジネスブランディング'),
     category: 'design',
     categoryLabel: DESIGN_CLASS,
     type: THEMATIC,
@@ -697,11 +665,7 @@ export const corporateTrainingPrograms = [
   {
     no: 41,
     name: 'Shopee Marketplace',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -715,11 +679,7 @@ export const corporateTrainingPrograms = [
   {
     no: 42,
     name: 'Tokopedia Marketplace',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -733,11 +693,7 @@ export const corporateTrainingPrograms = [
   {
     no: 43,
     name: 'TikTok Marketplace',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -751,11 +707,7 @@ export const corporateTrainingPrograms = [
   {
     no: 44,
     name: 'TikTok Ads',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -769,11 +721,7 @@ export const corporateTrainingPrograms = [
   {
     no: 45,
     name: 'Google Ads & Analytics',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -787,11 +735,7 @@ export const corporateTrainingPrograms = [
   {
     no: 46,
     name: 'Meta Ads (Facebook & Instagram)',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
@@ -805,11 +749,7 @@ export const corporateTrainingPrograms = [
   {
     no: 47,
     name: 'WhatsApp',
-    sub: L(
-      'Business Optimization',
-      'Business Optimization',
-      'ビジネス最適化',
-    ),
+    sub: L('Business Optimization', 'Business Optimization', 'ビジネス最適化'),
     category: 'business',
     categoryLabel: BUSINESS_CLASS,
     type: THEMATIC,
