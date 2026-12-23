@@ -1,11 +1,16 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException } from '@nestjs/common';
-import { QuestionsService } from './questions.service';
-import { Question } from 'src/entities/question.entity';
-import { Session } from 'src/entities/session.entity';
+import { AnswersService } from 'src/answers/answers.service';
 import { Answer } from 'src/entities/answer.entity';
+import { Question } from 'src/entities/question.entity';
 import { Quiz } from 'src/entities/quiz.entity';
+import { QuizService } from 'src/quiz/quiz.service';
+import { SessionService } from 'src/sessions/session.service';
+import { QuestionsService } from './questions.service';
+import { QuestionMediaService } from './services/question-media.service';
+import { QuestionMutationService } from './services/question-mutation.service';
+import { QuestionQueryService } from './services/question-query.service';
 
 describe('QuestionsService', () => {
   let service: QuestionsService;
@@ -22,6 +27,23 @@ describe('QuestionsService', () => {
     create: jest.Mock;
     remove: jest.Mock;
   };
+  let quizRepo: {
+    findOne: jest.Mock;
+  };
+  let quizService: {
+    hasAttempts: jest.Mock;
+    findOne: jest.Mock;
+  };
+  let sessionService: {
+    findOne: jest.Mock;
+  };
+  let answersService: {
+    create: jest.Mock;
+  };
+  let mediaService: {
+    deleteFile: jest.Mock;
+    deleteFiles: jest.Mock;
+  };
 
   beforeEach(async () => {
     questionRepo = {
@@ -29,22 +51,44 @@ describe('QuestionsService', () => {
       find: jest.fn(),
       save: jest.fn((entity: unknown) => Promise.resolve(entity)),
       create: jest.fn((dto: unknown) => dto),
-      remove: jest.fn(),
+      remove: jest.fn().mockResolvedValue(undefined),
     };
     answerRepo = {
       find: jest.fn(),
       save: jest.fn((entities: unknown) => Promise.resolve(entities)),
       create: jest.fn((dto: unknown) => dto),
-      remove: jest.fn(),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
+    quizRepo = {
+      findOne: jest.fn().mockResolvedValue({ id: 'quiz-1' }),
+    };
+    quizService = {
+      hasAttempts: jest.fn().mockResolvedValue(false),
+      findOne: jest.fn().mockResolvedValue({ id: 'quiz-1' }),
+    };
+    sessionService = {
+      findOne: jest.fn().mockResolvedValue({ id: 'session-1' }),
+    };
+    answersService = {
+      create: jest.fn().mockResolvedValue({ id: 'ans-1' }),
+    };
+    mediaService = {
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+      deleteFiles: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         QuestionsService,
+        QuestionQueryService,
+        QuestionMutationService,
+        { provide: QuestionMediaService, useValue: mediaService },
         { provide: getRepositoryToken(Question), useValue: questionRepo },
-        { provide: getRepositoryToken(Session), useValue: {} },
         { provide: getRepositoryToken(Answer), useValue: answerRepo },
-        { provide: getRepositoryToken(Quiz), useValue: {} },
+        { provide: getRepositoryToken(Quiz), useValue: quizRepo },
+        { provide: QuizService, useValue: quizService },
+        { provide: SessionService, useValue: sessionService },
+        { provide: AnswersService, useValue: answersService },
       ],
     }).compile();
 
@@ -196,5 +240,199 @@ describe('QuestionsService', () => {
         false,
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  describe('workflow methods', () => {
+    it('cleans up uploaded files and returns locked when creating on an attempted quiz', async () => {
+      quizService.hasAttempts.mockResolvedValue(true);
+
+      const result = await service.createForQuiz(
+        'quiz-1',
+        { quizId: 'quiz-1', questionText: 'Q1', options: ['A'] },
+        {
+          uploadedImageUrls: ['/asset/quiz_question/q1.png'],
+          uploadedAnswerAudioUrls: ['/asset/quiz_answer/audio/a1.mp3'],
+        },
+      );
+
+      expect(result).toEqual({ status: 'locked', redirectUrl: '/quiz/quiz-1' });
+      expect(mediaService.deleteFiles).toHaveBeenCalledWith([
+        '/asset/quiz_question/q1.png',
+        '/asset/quiz_answer/audio/a1.mp3',
+      ]);
+      expect(questionRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('cleans up uploaded files when createForQuiz validation fails', async () => {
+      const result = await service.createForQuiz(
+        'quiz-1',
+        {
+          quizId: 'quiz-1',
+          questionText: 'Q1',
+          questionType: 'multiple_choice',
+          options: ['A'],
+        },
+        {
+          uploadedImageUrls: ['/q.png'],
+          uploadedAudioUrls: ['/q.mp3'],
+        },
+      );
+
+      expect(result).toEqual({
+        status: 'error',
+        message:
+          'Question can only have one type of media: an image or a voice note.',
+        redirectUrl: '/quiz/quiz-1',
+      });
+      expect(mediaService.deleteFiles).toHaveBeenCalledWith([
+        '/q.png',
+        '/q.mp3',
+      ]);
+    });
+
+    it('creates question and answers on createForQuiz success', async () => {
+      questionRepo.save.mockResolvedValue({ id: 'q-new' });
+
+      const result = await service.createForQuiz(
+        'quiz-1',
+        {
+          quizId: 'quiz-1',
+          questionText: 'Q1',
+          questionType: 'multiple_choice',
+          options: ['Opt A', 'Opt B'],
+          answers: 1,
+        },
+        {
+          uploadedImageUrls: ['/q.png'],
+          uploadedAnswerImageUrls: ['/a.png', null, null, null],
+        },
+      );
+
+      expect(result).toEqual({ status: 'ok', redirectUrl: '/quiz/quiz-1' });
+      expect(answersService.create).toHaveBeenCalledTimes(2);
+      expect(answersService.create).toHaveBeenNthCalledWith(1, {
+        questionsId: 'q-new',
+        answer: 'Opt A',
+        image: '/a.png',
+        audio: null,
+        is_correct: false,
+      });
+      expect(answersService.create).toHaveBeenNthCalledWith(2, {
+        questionsId: 'q-new',
+        answer: 'Opt B',
+        image: null,
+        audio: null,
+        is_correct: true,
+      });
+      expect(mediaService.deleteFiles).not.toHaveBeenCalled();
+    });
+
+    it('deletes obsolete media only after updateForQuiz DB save succeeds', async () => {
+      const existingAnswers = [
+        {
+          id: 'a1',
+          answer: 'Old A',
+          isCorrect: true,
+          image: '/old-a.png',
+          audio: null,
+        },
+      ];
+      questionRepo.findOne.mockResolvedValue({
+        id: 'q-1',
+        questionText: 'Old Q',
+        questionType: 'multiple_choice',
+        image: '/old-q.png',
+        audio: null,
+        answers: existingAnswers,
+        quiz: { id: 'quiz-1' },
+      });
+      answerRepo.find.mockResolvedValue(existingAnswers);
+
+      const result = await service.updateForQuiz(
+        'q-1',
+        'quiz-1',
+        {
+          questionText: 'Updated Q',
+          questionType: 'multiple_choice',
+          answer: ['New A'],
+          answers: 0,
+        },
+        {
+          uploadedImageUrls: ['/new-q.png'],
+          removeAnswerImageA: 'true',
+        },
+      );
+
+      expect(result).toEqual({ status: 'ok', redirectUrl: '/quiz/quiz-1' });
+      expect(mediaService.deleteFiles).toHaveBeenCalledWith([
+        '/old-q.png',
+        '/old-a.png',
+      ]);
+      expect(answerRepo.save.mock.invocationCallOrder[0]).toBeLessThan(
+        mediaService.deleteFiles.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('deletes question media only after removeForQuiz DB delete succeeds', async () => {
+      const question = {
+        id: 'q-1',
+        image: '/q.png',
+        audio: '/q.mp3',
+        answers: [{ id: 'a1', image: '/a1.png', audio: '/a1.mp3' }],
+      };
+      questionRepo.findOne.mockResolvedValue(question);
+      answerRepo.find.mockResolvedValue(question.answers);
+
+      const result = await service.removeForQuiz('q-1', 'quiz-1');
+
+      expect(result).toEqual({ status: 'ok', redirectUrl: '/quiz/quiz-1' });
+      expect(questionRepo.remove).toHaveBeenCalledWith(question);
+      expect(mediaService.deleteFiles).toHaveBeenCalledWith([
+        '/q.png',
+        '/q.mp3',
+        '/a1.png',
+        '/a1.mp3',
+      ]);
+      expect(questionRepo.remove.mock.invocationCallOrder[0]).toBeLessThan(
+        mediaService.deleteFiles.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('returns locked without deleting DB or files when removeForQuiz quiz has attempts', async () => {
+      quizService.hasAttempts.mockResolvedValue(true);
+
+      const result = await service.removeForQuiz('q-1', 'quiz-1');
+
+      expect(result).toEqual({ status: 'locked', redirectUrl: '/quiz/quiz-1' });
+      expect(questionRepo.remove).not.toHaveBeenCalled();
+      expect(mediaService.deleteFiles).not.toHaveBeenCalled();
+    });
+
+    it('returns view-models for create, edit, and session quiz pages', async () => {
+      questionRepo.findOne.mockResolvedValue({
+        id: 'q-1',
+        questionType: 'multiple_choice',
+        answers: [{ id: 'a1' }],
+        quiz: { id: 'quiz-1' },
+      });
+      questionRepo.find.mockResolvedValue([{ id: 'q-1' }]);
+      quizService.hasAttempts.mockResolvedValue(true);
+
+      const createData = await service.getCreateFormViewData('quiz-1');
+      const editData = await service.getEditFormViewData('q-1');
+      const sessionData = await service.getSessionQuizViewData(
+        'session-1',
+        'course-1',
+      );
+
+      expect(createData).toEqual({ quiz: { id: 'quiz-1' } });
+      expect(editData.isAttempted).toBe(true);
+      expect(editData.question).toMatchObject({ id: 'q-1' });
+      expect(sessionData).toEqual({
+        questions: [{ id: 'q-1' }],
+        session: { id: 'session-1' },
+        courseId: 'course-1',
+      });
+    });
   });
 });

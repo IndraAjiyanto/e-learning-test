@@ -42,6 +42,19 @@ const ANSWER_AUDIO_FIELDS = [
   'answerAudioD',
 ] as const;
 
+export const QUESTION_MEDIA_FIELDS = [
+  { name: 'image', maxCount: 1 },
+  { name: 'audio', maxCount: 1 },
+  { name: 'answerImageA', maxCount: 1 },
+  { name: 'answerImageB', maxCount: 1 },
+  { name: 'answerImageC', maxCount: 1 },
+  { name: 'answerImageD', maxCount: 1 },
+  { name: 'answerAudioA', maxCount: 1 },
+  { name: 'answerAudioB', maxCount: 1 },
+  { name: 'answerAudioC', maxCount: 1 },
+  { name: 'answerAudioD', maxCount: 1 },
+];
+
 type QuestionUploadRequest = {
   files?: Record<string, Express.Multer.File[]>;
   body: {
@@ -81,7 +94,12 @@ export class QuestionMediaInterceptor implements NestInterceptor {
     });
     answerAudios.forEach((file) => {
       if (file) {
-        this.validateFile(file, AUDIO_TYPES, 20 * 1024 * 1024, 'answer voice note');
+        this.validateFile(
+          file,
+          AUDIO_TYPES,
+          20 * 1024 * 1024,
+          'answer voice note',
+        );
       }
     });
 

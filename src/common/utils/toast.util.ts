@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 export interface ToastPayload {
   title: string;
@@ -125,5 +125,60 @@ export function readFlashToastInfo(req: Request): ToastPayload | null {
     return { title: parsed.title, description: parsed.description ?? '' };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Kembalikan flash yang sudah dikonsumsi middleware global (`src/main.ts`)
+ * ke dalam session sebelum redirect lanjutan dari handler GET.
+ * Tanpa ini, double-redirect (mis. GET /quiz/:id -> /syllabus/quiz/detail/:id)
+ * akan menghilangkan notifikasi karena `req.flash()` bersifat sekali baca.
+ */
+export function preserveFlashMessages(req: Request, res: Response): void {
+  const locals = res.locals as
+    | {
+        toast?: ToastPayload | null;
+        toastError?: ToastPayload | null;
+        toastWarning?: ToastPayload | null;
+        toastInfo?: ToastPayload | null;
+        success?: string[];
+        error?: string[];
+        info?: string[];
+        warning?: string[];
+      }
+    | undefined;
+
+  if (!locals || typeof req.flash !== 'function') return;
+
+  if (locals.toast?.title) {
+    flashToast(req, locals.toast.title, locals.toast.description ?? '');
+  }
+  if (locals.toastError?.title) {
+    flashToastError(
+      req,
+      locals.toastError.title,
+      locals.toastError.description ?? '',
+    );
+  }
+  if (locals.toastWarning?.title) {
+    flashToastWarning(
+      req,
+      locals.toastWarning.title,
+      locals.toastWarning.description ?? '',
+    );
+  }
+  if (locals.toastInfo?.title) {
+    flashToastInfo(
+      req,
+      locals.toastInfo.title,
+      locals.toastInfo.description ?? '',
+    );
+  }
+
+  for (const key of ['success', 'error', 'info', 'warning'] as const) {
+    const messages = locals[key];
+    if (Array.isArray(messages) && messages.length > 0) {
+      messages.forEach((msg) => req.flash(key, msg));
+    }
   }
 }

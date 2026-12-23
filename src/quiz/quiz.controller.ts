@@ -21,7 +21,11 @@ import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { Request, Response } from 'express';
 import { UsersService } from 'src/users/users.service';
-import { flashToast, flashToastError } from 'src/common/utils/toast.util';
+import {
+  flashToast,
+  flashToastError,
+  preserveFlashMessages,
+} from 'src/common/utils/toast.util';
 
 @UseGuards(AuthenticatedGuard)
 @Controller('quiz')
@@ -79,6 +83,7 @@ export class QuizController {
   ) {
     const quiz = await this.quizService.findOne(quizId);
     if (quiz?.syllabus) {
+      preserveFlashMessages(req, res);
       return res.redirect(`/syllabus/quiz/detail/${quiz.id}`);
     }
     const [scoreCount, questions] = await Promise.all([
