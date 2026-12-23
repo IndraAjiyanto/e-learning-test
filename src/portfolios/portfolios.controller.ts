@@ -28,7 +28,11 @@ import { ValidateAudio } from 'src/common/decorators/validate-audio.decorator';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
-import { capabilitiesForCourse } from 'src/courses/program-type';
+import {
+  PortfolioCreateBody,
+  PortfolioUpdateBody,
+  PortfolioUploadBody,
+} from './portfolios.types';
 
 @UseGuards(AuthenticatedGuard)
 @UseFilters(FileUploadExceptionFilter)
@@ -37,17 +41,11 @@ import { capabilitiesForCourse } from 'src/courses/program-type';
 export class PortfoliosController {
   constructor(private readonly portfoliosService: PortfoliosService) {}
 
-  /**
-   * Tab Portfolio sekarang dimuat per program, jadi halaman tujuan wajib
-   * membawa `courseId` program yang sedang dibuka. Tanpa itu setiap penyimpanan
-   * melempar student kembali ke program pertama yang ia ikuti, bukan ke
-   * program tempat ia sedang menyunting.
-   */
-  private portfolioRedirectUrl(courseId?: string, isFromProfile?: boolean) {
-    if (isFromProfile || !courseId) {
-      return '/users/profile?tab=portfolio';
-    }
-    return `/users/profile?tab=course-portfolio&courseId=${encodeURIComponent(courseId)}`;
+  private isAjaxRequest(req: Request): boolean {
+    return Boolean(
+      req.xhr ||
+      (req.headers.accept && req.headers.accept.includes('application/json')),
+    );
   }
 
   @Roles('user')
@@ -63,8 +61,9 @@ export class PortfoliosController {
   })
   uploadImage(@Res() res: Response, @Req() req: Request) {
     try {
-      const imageUrl = (req.body as { uploadedImageUrls?: string[] })
-        ?.uploadedImageUrls?.[0];
+      const imageUrl = this.portfoliosService.getUploadedImageUrl(
+        req.body as PortfolioUploadBody,
+      );
       res.json({ success: 1, file: { url: imageUrl } });
     } catch (error: unknown) {
       const err = error as Error;
@@ -85,8 +84,9 @@ export class PortfoliosController {
   )
   @ValidateAudio({ folder: 'portfolio/temp' })
   uploadAudio(@Res() res: Response, @Req() req: Request) {
-    const audioUrl = (req.body as { uploadedAudioUrls?: string[] })
-      ?.uploadedAudioUrls?.[0];
+    const audioUrl = this.portfoliosService.getUploadedAudioUrl(
+      req.body as PortfolioUploadBody,
+    );
     if (!audioUrl) {
       return res.status(400).json({
         success: 0,
@@ -107,10 +107,8 @@ export class PortfoliosController {
     maxWidth: 1920,
     minHeight: 1000,
     maxHeight: 1080,
-    // Tipe dan ukuran berkas sudah lama dijanjikan keterangan di bawah kotak
-    // unggah ("JPG, JPEG, or PNG - max 5MB"), tetapi rute ini tidak
-    // memeriksa satu pun: berkas 40MB atau .bmp tetap lolos selama dimensinya
-    // pas. Sekarang yang dijanjikan layar dan yang dijaga server sama.
+    // Tipe dan ukuran berkas dijaga sama dengan keterangan unggah
+    // ("JPG, JPEG, or PNG - max 5MB").
     maxSize: 5 * 1024 * 1024,
     allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
     folder: 'portfolio',
@@ -120,80 +118,41 @@ export class PortfoliosController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const isAjax =
-      req.xhr ||
-      (req.headers.accept && req.headers.accept.includes('application/json'));
+    const isAjax = this.isAjaxRequest(req);
+    const result = await this.portfoliosService.createFromRequest({
+      dto: createPortfolioDto,
+      body: req.body as PortfolioCreateBody,
+      paramCourseId: req.params.courseId
+        ? String(req.params.courseId)
+        : undefined,
+      queryFrom: req.query.from,
+      userId: req.user?.id,
+    });
 
-    try {
-      const contentHtml = this.portfoliosService.ChangeImageEditorJS(
-        createPortfolioDto.content,
-        '/asset/portfolio/temp',
-        '/asset/portfolio/isi',
-      );
-
-      createPortfolioDto.content = contentHtml;
-      createPortfolioDto.contentHtml = contentHtml;
-
-      const courseId =
-        createPortfolioDto.courseId || String(req.params.courseId || '');
-      createPortfolioDto.courseId = courseId;
-      const body = req.body as {
-        uploadedImageUrls?: string[];
-        from?: string;
-        fromCourse?: unknown;
-      };
-      createPortfolioDto.image = body.uploadedImageUrls || [];
-      if (req.user) {
-        createPortfolioDto.userId = req.user.id;
-      }
-      const newPortfolio =
-        await this.portfoliosService.create(createPortfolioDto);
-
+    if (result.status === 'ok') {
       if (isAjax) {
         return res.status(201).json({
           success: true,
           message: 'Portfolio successfully created',
-          data: newPortfolio,
+          data: result.data,
         });
       }
-
-      const isFromProfile =
-        body.from === 'portfolio' ||
-        req.query.from === 'portfolio' ||
-        (!body.fromCourse && !req.params.courseId);
-
       flashToast(
         req,
         'Portfolio created',
         'Your project is now in your portfolio list.',
       );
-      res.redirect(this.portfolioRedirectUrl(courseId, isFromProfile));
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to upload portofolios';
-      if (isAjax) {
-        return res.status(400).json({
-          success: false,
-          message,
-        });
-      }
-
-      flashToastError(
-        req,
-        'Upload failed',
-        error instanceof Error
-          ? error.message
-          : 'The image could not be uploaded. Please try again.',
-      );
-      const body = req.body as { from?: string; fromCourse?: unknown };
-      const isFromProfile =
-        body.from === 'portfolio' ||
-        req.query.from === 'portfolio' ||
-        (!body.fromCourse && !req.params.courseId);
-      res.redirect(
-        this.portfolioRedirectUrl(createPortfolioDto.courseId, isFromProfile),
-      );
+      return res.redirect(result.redirectUrl);
     }
+
+    if (isAjax) {
+      return res.status(400).json({
+        success: false,
+        message: result.message,
+      });
+    }
+    flashToastError(req, 'Upload failed', result.toastMessage);
+    return res.redirect(result.redirectUrl);
   }
 
   @Roles('user')
@@ -203,16 +162,11 @@ export class PortfoliosController {
     @Res() res: Response,
     @Param('userId') userId: string,
   ) {
-    const [category, courseType] = await Promise.all([
-      this.portfoliosService.findCategoryMyPortfolio(userId),
-      this.portfoliosService.findCourseTypes(),
-    ]);
-    // const portfolio = await this.portfoliosService.findByUser(userId);
+    const viewData =
+      await this.portfoliosService.getMyPortfolioViewData(userId);
     res.render('user/myportfolio', {
       user: req.user,
-      // portfolio,
-      category,
-      courseType,
+      ...viewData,
     });
   }
 
@@ -223,42 +177,16 @@ export class PortfoliosController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const userId = req.user?.id;
-    const isFromCourse = Boolean(courseId);
-    let course: Awaited<
-      ReturnType<PortfoliosService['findCourseForPortfolio']>
-    > = null;
-    if (courseId) {
-      if (userId) {
-        const existing =
-          await this.portfoliosService.findPortfolioByUserAndCourse(
-            userId,
-            String(courseId),
-          );
-        if (existing) {
-          return res.redirect(`/portfolio/formEdit/${existing.id}`);
-        }
-      }
-      course = await this.portfoliosService.findCourseForPortfolio(
-        String(courseId),
-      );
-    }
-    // Hanya program yang benar-benar sudah diselesaikan DAN belum memiliki portfolio
-    // yang boleh dipilih saat create dari my portfolio.
-    const courses =
-      userId && !isFromCourse
-        ? await this.portfoliosService.findCompletedCoursesWithoutPortfolio(
-            userId,
-          )
-        : [];
-
-    res.render('user/portofolios/create', {
-      user: req.user,
-      isFromCourse,
+    const result = await this.portfoliosService.resolveFormCreatePage(
+      req.user?.id,
       courseId,
-      course,
-      courses,
-      bareShell: true,
+    );
+    if (result.status === 'redirect') {
+      return res.redirect(result.redirectUrl);
+    }
+    return res.render('user/portofolios/create', {
+      user: req.user,
+      ...result.data,
     });
   }
 
@@ -269,44 +197,16 @@ export class PortfoliosController {
     @Res() res: Response,
     @Query('courseId') courseId?: string,
   ) {
-    const userId = req.user?.id;
-    if (!userId || !courseId) {
+    const viewData = await this.portfoliosService.getFragmentData(
+      req.user?.id,
+      courseId,
+    );
+    if (!viewData) {
       return res.send('');
     }
-
-    // Galeri ini menampilkan karya SETIAP student di program tersebut, jadi
-    // program yang boleh dibuka dibatasi ke yang benar-benar diikuti pemanggil.
-    // Tanpa baris ini `?courseId=` bisa diisi program mana saja.
-    if (!(await this.portfoliosService.isEnrolledInCourse(userId, courseId))) {
-      return res.send('');
-    }
-
     return res.render(
       'partials/user/sidebar_user_profile/my_portofolio/index',
-      {
-        // Satu berkas JSON untuk seluruh panel. Partial ini dimuat lewat
-        // loadCourseFragment yang menempelkannya dengan `innerHTML`, dan skrip
-        // yang disisipkan begitu TIDAK dieksekusi - jadi data tidak boleh lewat
-        // `window.x = ...` di dalam partial. `jsonSafe` menutup lubang `</script>`
-        // di dalam teks portfolio.
-        portfolioData: {
-          currentUserId: userId,
-          // Tombol Create Portfolio hanya muncul setelah student menyelesaikan
-          // seluruh week atau syllabus di program ini (user_courses.progress = true).
-          canCreatePortfolio: await this.portfoliosService.hasCompletedLearning(
-            userId,
-            String(courseId),
-          ),
-          course: await this.portfoliosService.findCourseForPortfolio(
-            String(courseId),
-          ),
-          items: await this.portfoliosService.findByCourse(
-            String(courseId),
-            userId,
-          ),
-        },
-        layout: false,
-      },
+      viewData,
     );
   }
 
@@ -318,21 +218,14 @@ export class PortfoliosController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    // Halaman formulir ikut dijaga, bukan hanya aksi simpannya: tanpa ini
-    // student lain tetap bisa membuka formulir edit karya orang lain hanya
-    // dengan menebak URL-nya, walau saving-nya nanti ditolak.
-    const portfolio = await this.portfoliosService.findOwnedOne(
+    const viewData = await this.portfoliosService.getFormEditViewData(
       portfolioId,
       req.user?.id,
+      courseId,
     );
-    const isFromCourse = Boolean(courseId);
-    const resolvedCourseId = courseId || portfolio.course?.id;
     res.render('user/portofolios/edit', {
       user: req.user,
-      portfolio,
-      isFromCourse,
-      courseId: resolvedCourseId,
-      bareShell: true,
+      ...viewData,
     });
   }
 
@@ -349,17 +242,13 @@ export class PortfoliosController {
     @Req() req: Request,
   ) {
     try {
-      const portfolio = await this.portfoliosService.findOne(portofolioId);
-      const isFromCourse = Boolean(courseId);
-      const resolvedCourseId = courseId || portfolio.course?.id;
-      const courseCaps = capabilitiesForCourse(portfolio.course);
+      const viewData = await this.portfoliosService.getDetailViewData(
+        portofolioId,
+        courseId,
+      );
       return res.render('user/portofolios/detail', {
         user: req.user,
-        portfolio,
-        courseCaps,
-        isFromCourse,
-        courseId: resolvedCourseId,
-        bareShell: true,
+        ...viewData,
       });
     } catch {
       flashToastError(
@@ -393,96 +282,35 @@ export class PortfoliosController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const isAjax =
-      req.xhr ||
-      (req.headers.accept && req.headers.accept.includes('application/json'));
+    const isAjax = this.isAjaxRequest(req);
+    const result = await this.portfoliosService.updateFromRequest({
+      portfolioId,
+      courseId,
+      dto: updatePortfolioDto,
+      body: req.body as PortfolioUpdateBody,
+      queryFrom: req.query.from,
+      userId: req.user?.id,
+    });
 
-    try {
-      const oldPortfolio = await this.portfoliosService.findOwnedOne(
-        portfolioId,
-        req.user?.id,
-      );
-
-      if (updatePortfolioDto.content) {
-        const finalHtml = this.portfoliosService.ChangeImageEditorJS(
-          updatePortfolioDto.content,
-          '/asset/portfolio/temp',
-          '/asset/portfolio/isi',
-        );
-        updatePortfolioDto.content = finalHtml;
-        updatePortfolioDto.contentHtml = finalHtml;
-
-        await this.portfoliosService.cleanupRemovedContentImages(
-          oldPortfolio.content,
-          finalHtml,
-        );
-      }
-
-      // Gambar lama yang dipertahankan dikirim lewat `keepImages`, bukan
-      // `image`: nama `image` dipakai juga oleh berkas yang diunggah, dan pada
-      // multipart keduanya bertabrakan - form edit lama mengirimnya sebagai
-      // `image[]` sehingga tidak pernah terbaca DTO, dan setiap penyimpanan
-      // menghapus seluruh gambar lamanya. `image` tetap dibaca sebagai
-      // cadangan untuk pemanggil lama.
-      interface PortfolioUpdateBody {
-        keepImages?: string | string[];
-        'keepImages[]'?: string | string[];
-        uploadedImageUrls?: string[];
-      }
-      const b = req.body as PortfolioUpdateBody;
-      const rawKeep =
-        b.keepImages ?? b['keepImages[]'] ?? updatePortfolioDto.image ?? [];
-      const keptImages = (Array.isArray(rawKeep) ? rawKeep : [rawKeep]).filter(
-        (url): url is string => typeof url === 'string' && url.length > 0,
-      );
-      const combineImage = [...keptImages, ...(b.uploadedImageUrls || [])];
-      const newImageUrls = await this.portfoliosService.deleteUnusedImages(
-        oldPortfolio.image,
-        combineImage,
-      );
-
-      const updateData = {
-        title: updatePortfolioDto.title,
-        description: updatePortfolioDto.description,
-        // `link` sempat tidak ikut di sini, jadi menyunting portfolio tidak
-        // pernah bisa mengubah tautan proyeknya.
-        link: updatePortfolioDto.link,
-        image: newImageUrls,
-        content: updatePortfolioDto.content,
-        contentHtml: updatePortfolioDto.contentHtml,
-      };
-
-      await this.portfoliosService.update(portfolioId, updateData);
-
+    if (result.status === 'ok') {
       if (isAjax) {
         return res.status(200).json({
           success: true,
           message: 'Portfolio successfully updated',
         });
       }
-
-      const body = req.body as { from?: string };
-      const isFromProfile =
-        body.from === 'portfolio' || req.query.from === 'portfolio';
-
       flashToast(req, 'Portfolio updated', 'Your changes have been saved.');
-      return res.redirect(this.portfolioRedirectUrl(courseId, isFromProfile));
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to update portfolio';
-      if (isAjax) {
-        return res.status(400).json({
-          success: false,
-          message,
-        });
-      }
-
-      flashToastError(req, 'Portfolio not saved', message);
-      const body = req.body as { from?: string };
-      const isFromProfile =
-        body.from === 'portfolio' || req.query.from === 'portfolio';
-      return res.redirect(this.portfolioRedirectUrl(courseId, isFromProfile));
+      return res.redirect(result.redirectUrl);
     }
+
+    if (isAjax) {
+      return res.status(400).json({
+        success: false,
+        message: result.message,
+      });
+    }
+    flashToastError(req, 'Portfolio not saved', result.message);
+    return res.redirect(result.redirectUrl);
   }
 
   @Roles('user', 'admin', 'super_admin')
@@ -493,52 +321,32 @@ export class PortfoliosController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const isAjax =
-      req.xhr ||
-      (req.headers.accept && req.headers.accept.includes('application/json'));
+    const isAjax = this.isAjaxRequest(req);
+    const result = await this.portfoliosService.removeFromRequest({
+      portfolioId,
+      courseId,
+      userId: req.user?.id,
+      userRole: req.user?.role,
+    });
 
-    const isPrivileged =
-      req.user?.role === 'admin' || req.user?.role === 'super_admin';
-
-    try {
-      const portfolio = isPrivileged
-        ? await this.portfoliosService.findOne(portfolioId)
-        : await this.portfoliosService.findOwnedOne(portfolioId, req.user?.id);
-      for (const imageUrl of portfolio.image ?? []) {
-        await this.portfoliosService.deleteFile(imageUrl);
-      }
-      await this.portfoliosService.remove(portfolio);
-
+    if (result.status === 'ok') {
       if (isAjax) {
         return res.status(200).json({
           success: true,
           message: 'Portfolio successfully deleted',
         });
       }
-
       flashToast(req, 'Portfolio deleted', 'The portfolio has been removed.');
-      if (isPrivileged) {
-        return res.redirect(`/program/detail/program/admin/${courseId}`);
-      }
-      res.redirect(this.portfolioRedirectUrl(courseId));
-    } catch (error: unknown) {
-      const err = error as Error;
-      if (isAjax) {
-        return res.status(400).json({
-          success: false,
-          message: err.message || 'Failed to delete portfolio',
-        });
-      }
-
-      flashToastError(
-        req,
-        'Portfolio not deleted',
-        err.message || 'Please try again in a moment.',
-      );
-      if (isPrivileged) {
-        return res.redirect(`/program/detail/program/admin/${courseId}`);
-      }
-      res.redirect(this.portfolioRedirectUrl(courseId));
+      return res.redirect(result.redirectUrl);
     }
+
+    if (isAjax) {
+      return res.status(400).json({
+        success: false,
+        message: result.message,
+      });
+    }
+    flashToastError(req, 'Portfolio not deleted', result.toastMessage);
+    return res.redirect(result.redirectUrl);
   }
 }
