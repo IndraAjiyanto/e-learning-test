@@ -23,6 +23,8 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
 import { flashToast, flashToastError } from 'src/common/utils/toast.util';
 import { DenyRoles } from 'src/common/decorators/deny-roles.decorator';
+import { CategoryUploadedFilesMap } from './categories.types';
+import { extractCategoryErrorMessage } from './mappers/category.mapper';
 
 @UseFilters(FileUploadExceptionFilter)
 @UseInterceptors(MulterErrorInterceptor)
@@ -47,56 +49,10 @@ export class CategoriesController {
     @Req() req: Request,
   ) {
     try {
-      const files = req.files as {
-        icon?: Express.Multer.File[];
-        hero_section_image?: Express.Multer.File[];
-      };
-
-      const iconFile = files?.icon?.[0];
-      const heroFile = files?.hero_section_image?.[0];
-
-      if (iconFile && iconFile.size > 0) {
-        this.categoriesService.validateImage(iconFile, {
-          maxSize: 5 * 1024 * 1024,
-          allowedTypes: [
-            'image/jpeg',
-            'image/jpg',
-            'image/png',
-            'image/svg+xml',
-          ],
-        });
-
-        if (!iconFile.mimetype.includes('svg')) {
-          this.categoriesService.validateImageDimensions(iconFile, {
-            minWidth: 1000,
-            maxWidth: 2000,
-            minHeight: 1000,
-            maxHeight: 2000,
-          });
-        }
-
-        createCategoriesDto.icon = await this.categoriesService.saveFile(
-          iconFile,
-          'category',
-        );
-      }
-
-      if (heroFile && heroFile.size > 0) {
-        this.categoriesService.validateImage(heroFile, {
-          maxSize: 5 * 1024 * 1024,
-          allowedTypes: [
-            'image/jpeg',
-            'image/jpg',
-            'image/png',
-            'image/svg+xml',
-          ],
-        });
-
-        createCategoriesDto.hero_section_image =
-          await this.categoriesService.saveFile(heroFile, 'category');
-      }
-
-      await this.categoriesService.create(createCategoriesDto);
+      await this.categoriesService.createWithFiles(
+        createCategoriesDto,
+        req.files as CategoryUploadedFilesMap | undefined,
+      );
       flashToast(
         req,
         'Category Created',
@@ -104,8 +60,10 @@ export class CategoriesController {
       );
       res.redirect('/category');
     } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'category failed to create');
+      req.flash(
+        'error',
+        extractCategoryErrorMessage(error, 'category failed to create'),
+      );
       res.redirect('/category');
     }
   }
@@ -113,19 +71,10 @@ export class CategoriesController {
   @Roles('super_admin')
   @Get('formCreate')
   async formCreate(@Res() res: Response, @Req() req: Request) {
-    const courseTypes = await this.categoriesService.findCourseTypes();
-    // Opsi nomor urut: 1..(jumlah data + 1) — posisi untuk kategori baru.
-    const count = await this.categoriesService.count();
-    const noNumbers = Array.from({ length: count + 1 }, (_, i) => i + 1);
-    const takenNumbers = await this.categoriesService.getTakenNumbers();
-    const takenCategoryNames =
-      await this.categoriesService.getTakenCategoryNames();
+    const viewData = await this.categoriesService.getCreateFormViewData();
     res.render('super_admin/category/create', {
       user: req.user,
-      courseTypes,
-      noNumbers,
-      takenNumbers,
-      takenCategoryNames,
+      ...viewData,
     });
   }
 
@@ -143,70 +92,14 @@ export class CategoriesController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const category = await this.categoriesService.findOneCategory(categoryName);
-    category.contact = category.contact?.replace(/^0/, '62');
+    const result =
+      await this.categoriesService.getProgramPageViewData(categoryName);
+    if (!result) return;
 
-    const [
-      benefit_category,
-      gallery,
-      faqs,
-      alumni,
-      courses,
-      courseTypes,
-      portfolio,
-    ] = await Promise.all([
-      this.categoriesService.findBenefitByCategory(category.id),
-      this.categoriesService.findGalleryByCategory(category.id),
-      this.categoriesService.findFaqByCategory(category.id),
-      this.categoriesService.findAlumniByCategory(category.id),
-      this.categoriesService.findCourseByCategory(category.id),
-      this.categoriesService.findCourseTypes(),
-      category?.type === 'Paid Program'
-        ? this.categoriesService.findPortfolioByCategory(category.id)
-        : Promise.resolve(null),
-    ]);
-
-    if (category?.type === 'Special Program') {
-      const isJapan = Boolean(
-        category.name &&
-        (category.name.toLowerCase().includes('japan') ||
-          category.name === 'LPK'),
-      );
-      res.render('special_program', {
-        category,
-        user: req.user,
-        courses,
-        courseTypes,
-        alumni,
-        benefit_category,
-        faqs,
-        gallery,
-        isJapan,
-      });
-    } else if (category?.type === 'Paid Program') {
-      res.render('paid_program', {
-        category,
-        user: req.user,
-        courses,
-        courseTypes,
-        alumni,
-        portfolio,
-        benefit_category,
-        faqs,
-        gallery,
-      });
-    } else if (category?.type === 'Free Program') {
-      res.render('free_program', {
-        category,
-        user: req.user,
-        courses,
-        courseTypes,
-        benefit_category,
-        alumni,
-        gallery,
-        faqs,
-      });
-    }
+    res.render(result.template, {
+      ...result.viewData,
+      user: req.user,
+    });
   }
 
   @Roles('super_admin')
@@ -255,7 +148,7 @@ export class CategoriesController {
   @Roles('super_admin')
   @Post('bulk-delete')
   async removeManyPost(
-    @Body('ids') rawIds: any,
+    @Body('ids') rawIds: unknown,
     @Body('redirectUrl') redirectUrl: string,
     @Req() req: Request,
     @Res() res: Response,
@@ -266,56 +159,8 @@ export class CategoriesController {
         req.headers.accept.includes('application/json') &&
         !req.headers.accept.includes('text/html'));
 
-    let ids: string[] = [];
-    if (Array.isArray(rawIds)) {
-      const flattened = rawIds.flatMap((item) =>
-        typeof item === 'string' && item.includes(',') ? item.split(',') : item,
-      );
-      ids = Array.from(
-        new Set(
-          flattened.map((s) => String(s).trim()).filter((s) => s.length > 0),
-        ),
-      );
-    } else if (typeof rawIds === 'string' && rawIds.trim()) {
-      try {
-        const parsed = JSON.parse(rawIds);
-        if (Array.isArray(parsed)) {
-          const flattened = parsed.flatMap((item) =>
-            typeof item === 'string' && item.includes(',')
-              ? item.split(',')
-              : item,
-          );
-          ids = Array.from(
-            new Set(
-              flattened
-                .map((s) => String(s).trim())
-                .filter((s) => s.length > 0),
-            ),
-          );
-        } else {
-          ids = Array.from(
-            new Set(
-              rawIds
-                .split(',')
-                .map((s) => s.trim())
-                .filter((s) => s.length > 0),
-            ),
-          );
-        }
-      } catch {
-        ids = Array.from(
-          new Set(
-            rawIds
-              .split(',')
-              .map((s) => s.trim())
-              .filter((s) => s.length > 0),
-          ),
-        );
-      }
-    }
-
     try {
-      const result = await this.categoriesService.removeMany(ids);
+      const result = await this.categoriesService.removeManyFromRawIds(rawIds);
       if (wantsJson) {
         return res.json({
           success: true,
@@ -330,10 +175,10 @@ export class CategoriesController {
       );
       return res.redirect(redirectUrl || req.header('Referer') || '/category');
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error
-          ? error.message
-          : 'Failed to delete selected categories';
+      const msg = extractCategoryErrorMessage(
+        error,
+        'Failed to delete selected categories',
+      );
       if (wantsJson) {
         return res.status(400).json({
           success: false,
@@ -348,7 +193,7 @@ export class CategoriesController {
   @Roles('super_admin')
   @Delete('bulk-delete')
   async removeManyDelete(
-    @Body('ids') rawIds: any,
+    @Body('ids') rawIds: unknown,
     @Body('redirectUrl') redirectUrl: string,
     @Req() req: Request,
     @Res() res: Response,
@@ -380,25 +225,11 @@ export class CategoriesController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const category = await this.categoriesService.findOne(categoryId);
-    const courseTypes = await this.categoriesService.findCourseTypes();
-    // Opsi nomor urut saat edit: 1..jumlah data (kategori sendiri termasuk).
-    const count = await this.categoriesService.count();
-    const noNumbers = Array.from(
-      { length: Math.max(count, 1) },
-      (_, i) => i + 1,
-    );
-    const takenNumbers =
-      await this.categoriesService.getTakenNumbers(categoryId);
-    const takenCategoryNames =
-      await this.categoriesService.getTakenCategoryNames(categoryId);
+    const viewData =
+      await this.categoriesService.getEditFormViewData(categoryId);
     res.render('super_admin/category/edit', {
       user: req.user,
-      category,
-      courseTypes,
-      noNumbers,
-      takenNumbers,
-      takenCategoryNames,
+      ...viewData,
     });
   }
 
@@ -421,66 +252,11 @@ export class CategoriesController {
     @Req() req: Request,
   ) {
     try {
-      const category = await this.categoriesService.findOne(categoryId);
-
-      const files = req.files as {
-        icon?: Express.Multer.File[];
-        hero_section_image?: Express.Multer.File[];
-      };
-
-      const iconFile = files?.icon?.[0];
-      const heroFile = files?.hero_section_image?.[0];
-
-      if (iconFile && iconFile.size > 0) {
-        this.categoriesService.validateImage(iconFile, {
-          maxSize: 5 * 1024 * 1024,
-          allowedTypes: [
-            'image/jpeg',
-            'image/jpg',
-            'image/png',
-            'image/svg+xml',
-          ],
-        });
-
-        if (!iconFile.mimetype.includes('svg')) {
-          this.categoriesService.validateImageDimensions(iconFile, {
-            minWidth: 1000,
-            maxWidth: 2000,
-            minHeight: 1000,
-            maxHeight: 2000,
-          });
-        }
-
-        if (category.icon) {
-          await this.categoriesService.deleteFile(category.icon);
-        }
-
-        updateCategoriesDto.icon = await this.categoriesService.saveFile(
-          iconFile,
-          'category',
-        );
-      }
-
-      if (heroFile && heroFile.size > 0) {
-        this.categoriesService.validateImage(heroFile, {
-          maxSize: 5 * 1024 * 1024,
-          allowedTypes: [
-            'image/jpeg',
-            'image/jpg',
-            'image/png',
-            'image/svg+xml',
-          ],
-        });
-
-        if (category.hero_section_image) {
-          await this.categoriesService.deleteFile(category.hero_section_image);
-        }
-
-        updateCategoriesDto.hero_section_image =
-          await this.categoriesService.saveFile(heroFile, 'category');
-      }
-
-      await this.categoriesService.update(categoryId, updateCategoriesDto);
+      await this.categoriesService.updateWithFiles(
+        categoryId,
+        updateCategoriesDto,
+        req.files as CategoryUploadedFilesMap | undefined,
+      );
       flashToast(
         req,
         'Changes Saved',
@@ -488,9 +264,10 @@ export class CategoriesController {
       );
       res.redirect('/category/' + categoryId);
     } catch (error: unknown) {
-      const err = error as Error;
-      console.log(error);
-      req.flash('error', err.message || 'category failed to update');
+      req.flash(
+        'error',
+        extractCategoryErrorMessage(error, 'category failed to update'),
+      );
       res.redirect('/category/' + categoryId);
     }
   }
@@ -509,12 +286,7 @@ export class CategoriesController {
       req.headers['content-type']?.includes('application/json');
 
     try {
-      const category = await this.categoriesService.findOne(categoryId);
       await this.categoriesService.remove(categoryId);
-      if (category.icon) await this.categoriesService.deleteFile(category.icon);
-      if (category.hero_section_image) {
-        await this.categoriesService.deleteFile(category.hero_section_image);
-      }
       if (isJson) {
         return res.json({
           success: true,
@@ -528,8 +300,10 @@ export class CategoriesController {
       );
       res.redirect('/category');
     } catch (error: unknown) {
-      const err = error as Error;
-      const errorMessage = err.message || 'category failed to delete';
+      const errorMessage = extractCategoryErrorMessage(
+        error,
+        'category failed to delete',
+      );
       if (isJson) {
         return res.status(400).json({
           success: false,
