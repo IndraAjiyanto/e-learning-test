@@ -2,13 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Profile, Strategy, VerifyCallback } from 'passport-google-oauth20';
 import { AuthService } from './auth.service';
+import { isGoogleLoginConfigured } from './mappers/auth.mapper';
 
-export function isGoogleLoginConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() &&
-    process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim(),
-  );
-}
+export { isGoogleLoginConfigured };
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -62,7 +58,12 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
         return;
       }
 
-      const picture = profile.photos?.[0]?.value ?? null;
+      const rawPicture =
+        profile.photos?.[0]?.value ??
+        (typeof profile._json?.picture === 'string'
+          ? profile._json.picture
+          : null);
+      const picture = rawPicture?.trim() || null;
       const user = await this.authService.validateOrCreateGoogleUser({
         googleId: profile.id,
         email,
