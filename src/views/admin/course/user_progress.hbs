@@ -1,0 +1,563 @@
+{{!--
+  Page: Admin / Super Admin — Detail Progress Belajar User di Program
+  Path: admin/course/user_progress.hbs
+  Route: GET /program/detail/program/admin/:courseId/user/:userId
+  Roles: admin, super_admin
+  Data kontrak: {
+    user, course, student, enrollment, caps, structure, summary,
+    weeks, syllabusItems, finalAssignment, finalAssignmentSubmission,
+    portfolio, certificate
+  }
+--}}
+<div class='min-h-screen bg-[#f3f3f3] px-4 py-8 sm:px-[34px] sm:py-[42px]'>
+  <div class='mx-auto flex w-full max-w-[1052px] flex-col gap-4'>
+
+    {{!-- Header / Hero Card --}}
+    <div class='box-border flex w-full flex-col gap-5 rounded-[12px] border border-[#D9D9D9] bg-white p-5 sm:p-6'>
+      <div class='flex flex-wrap items-center justify-between gap-4'>
+        <a
+          href='/program/detail/program/admin/{{course.id}}'
+          class='inline-flex w-fit items-center gap-1.5 font-inter text-sm font-medium text-[#718096] transition-colors hover:text-[#003060]'
+        >
+          <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-4 w-4 shrink-0' aria-hidden='true'>
+            <path d='m15 18-6-6 6-6' />
+          </svg>
+          <span>Back to program</span>
+        </a>
+
+        <div class='flex flex-wrap items-center gap-2'>
+          <button
+            type='button'
+            onclick="exportSingleUserProgress('{{course.id}}', '{{student.id}}', this)"
+            class='inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#86EFAC] bg-[#16A34A] px-3.5 font-inter text-xs font-semibold text-white transition-colors hover:bg-[#15803D] cursor-pointer'
+            title='Export user progress to Excel'
+            aria-label='Export user progress to Excel'
+          >
+            <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='h-4 w-4 shrink-0' aria-hidden='true'>
+              <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' />
+              <polyline points='7 10 12 15 17 10' />
+              <line x1='12' x2='12' y1='15' y2='3' />
+            </svg>
+            <span>Export Excel</span>
+          </button>
+
+          {{#if (eq summary.overallStatus 'completed')}}
+            <span class='inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 font-inter text-xs font-semibold text-[#15803D]'>
+              <span class='h-1.5 w-1.5 rounded-full bg-[#22C55E]'></span>
+              Completed
+            </span>
+          {{else if (eq summary.overallStatus 'in_progress')}}
+            <span class='inline-flex items-center gap-1.5 rounded-full bg-[#DBEAFE] px-3 py-1 font-inter text-xs font-semibold text-[#1D4ED8]'>
+              <span class='h-1.5 w-1.5 rounded-full bg-[#3B82F6]'></span>
+              In Progress
+            </span>
+          {{else}}
+            <span class='inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F9] px-3 py-1 font-inter text-xs font-semibold text-[#475569]'>
+              <span class='h-1.5 w-1.5 rounded-full bg-[#94A3B8]'></span>
+              Not Started
+            </span>
+          {{/if}}
+        </div>
+      </div>
+
+      <div class='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div class='flex min-w-0 items-center gap-4'>
+          {{#if student.profile}}
+            <img
+              src='{{student.profile}}'
+              alt='{{student.username}}'
+              class='h-16 w-16 shrink-0 rounded-full border border-[#E5E5E5] object-cover'
+            />
+          {{else}}
+            <div class='flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#E4F1F7] font-inter text-xl font-bold text-[#003060]'>
+              {{substring student.username 0 1}}
+            </div>
+          {{/if}}
+
+          <div class='flex min-w-0 flex-col gap-1'>
+            <h1 class='truncate font-montserrat text-2xl font-bold leading-tight text-[#003060]'>
+              {{student.username}}
+            </h1>
+            <p class='truncate font-inter text-sm font-medium text-[#525252]'>{{student.email}}</p>
+            <div class='flex flex-wrap items-center gap-2 pt-0.5'>
+              <span class='inline-flex items-center rounded-2xl bg-[#F5F5F5] px-2.5 py-0.5 font-inter text-xs font-medium text-[#404040]'>
+                {{course.name}}
+              </span>
+              {{#if course.category}}
+                <span class='inline-flex items-center rounded-2xl bg-[#F5F5F5] px-2.5 py-0.5 font-inter text-xs font-medium text-[#525252]'>
+                  {{course.category.name}}{{#if course.courseType}} · {{course.courseType.nameClassesType}}{{/if}}
+                </span>
+              {{/if}}
+              {{#if enrollment.enrolledAt}}
+                <span class='font-inter text-xs text-[#737373]'>
+                  Joined {{formatDateSimple enrollment.enrolledAt}}
+                </span>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <div class='flex shrink-0 flex-col items-start gap-1 rounded-[10px] border border-[#E5E5E5] bg-[#FAFAFA] px-4 py-3 sm:items-end'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Current Stage</span>
+          <span class='font-inter text-base font-bold text-[#003060]'>{{summary.currentLabel}}</span>
+          <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.overallPercent}}% Completed</span>
+        </div>
+      </div>
+
+      {{!-- Overall Progress Bar --}}
+      <div class='flex w-full flex-col gap-1.5 border-t border-[#F0F0F0] pt-4'>
+        <div class='flex items-center justify-between'>
+          <span class='font-inter text-sm font-semibold text-[#171717]'>Overall Learning Progress</span>
+          <span class='font-inter text-sm font-semibold text-[#003060]'>
+            {{#if (eq structure 'syllabus')}}
+              {{summary.syllabusCompleted}} / {{summary.syllabusTotal}} Syllabus ({{summary.overallPercent}}%)
+            {{else}}
+              {{summary.weeksCompleted}} / {{summary.weeksTotal}} Weeks ({{summary.overallPercent}}%)
+            {{/if}}
+          </span>
+        </div>
+        <div class='h-3 w-full overflow-hidden rounded-full bg-[#E4E5E6]'>
+          <div
+            class='h-3 rounded-full bg-gradient-to-r from-[#0063c6] to-[#003060] transition-all duration-300'
+            style='width: {{summary.overallPercent}}%;'
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    {{!-- KPI Summary Cards --}}
+    {{#if (eq structure 'syllabus')}}
+      <div class='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Syllabus Completed</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.syllabusCompleted}}<span class='text-sm font-medium text-[#737373]'>/{{summary.syllabusTotal}}</span></span>
+            <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.syllabusPercent}}%</span>
+          </div>
+          <div class='mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]'>
+            <div class='h-1.5 rounded-full bg-[#003060]' style='width: {{summary.syllabusPercent}}%;'></div>
+          </div>
+        </div>
+
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Quizzes Passed</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.quizzesPassed}}<span class='text-sm font-medium text-[#737373]'>/{{summary.quizzesTotal}}</span></span>
+            <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.quizzesPercent}}%</span>
+          </div>
+          <div class='mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]'>
+            <div class='h-1.5 rounded-full bg-[#22C55E]' style='width: {{summary.quizzesPercent}}%;'></div>
+          </div>
+        </div>
+
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Certificate</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            {{#if certificate}}
+              <span class='font-inter text-base font-bold text-[#15803D]'>Issued</span>
+              <span class='truncate font-inter text-xs text-[#737373]'>{{default certificate.noCertificate '-'}}</span>
+            {{else}}
+              <span class='font-inter text-base font-bold text-[#737373]'>Not Issued</span>
+              <span class='font-inter text-xs text-[#A3A3A3]'>Pending completion</span>
+            {{/if}}
+          </div>
+        </div>
+      </div>
+    {{else}}
+      <div class='grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4'>
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Attendance</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.sessionsAttended}}<span class='text-sm font-medium text-[#737373]'>/{{summary.sessionsTotal}}</span></span>
+            <span class='font-inter text-xs font-semibold text-[#1D4ED8]'>{{summary.sessionsPercent}}%</span>
+          </div>
+          <div class='mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]'>
+            <div class='h-1.5 rounded-full bg-[#3B82F6]' style='width: {{summary.sessionsPercent}}%;'></div>
+          </div>
+        </div>
+
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Assignments Approved</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.assignmentsApproved}}<span class='text-sm font-medium text-[#737373]'>/{{summary.assignmentsTotal}}</span></span>
+            <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.assignmentsPercent}}%</span>
+          </div>
+          <span class='font-inter text-[11px] text-[#737373]'>{{summary.assignmentsSubmitted}} submitted</span>
+        </div>
+
+        <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+          <span class='font-inter text-xs font-medium text-[#737373]'>Quizzes Passed</span>
+          <div class='flex items-baseline justify-between gap-2'>
+            <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.quizzesPassed}}<span class='text-sm font-medium text-[#737373]'>/{{summary.quizzesTotal}}</span></span>
+            <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.quizzesPercent}}%</span>
+          </div>
+          <div class='mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]'>
+            <div class='h-1.5 rounded-full bg-[#22C55E]' style='width: {{summary.quizzesPercent}}%;'></div>
+          </div>
+        </div>
+
+        {{#if caps.logbookEnabled}}
+          <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+            <span class='font-inter text-xs font-medium text-[#737373]'>Logbooks Approved</span>
+            <div class='flex items-baseline justify-between gap-2'>
+              <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.logbooksApproved}}<span class='text-sm font-medium text-[#737373]'>/{{summary.logbooksTotal}}</span></span>
+              <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.logbooksPercent}}%</span>
+            </div>
+            <span class='font-inter text-[11px] text-[#737373]'>{{summary.logbooksInReview}} in review · {{summary.logbooksRejected}} rejected</span>
+          </div>
+        {{else}}
+          <div class='flex flex-col gap-1 rounded-[12px] border border-[#D9D9D9] bg-white p-4'>
+            <span class='font-inter text-xs font-medium text-[#737373]'>Weeks Completed</span>
+            <div class='flex items-baseline justify-between gap-2'>
+              <span class='font-inter text-2xl font-bold text-[#003060]'>{{summary.weeksCompleted}}<span class='text-sm font-medium text-[#737373]'>/{{summary.weeksTotal}}</span></span>
+              <span class='font-inter text-xs font-semibold text-[#15803D]'>{{summary.weeksPercent}}%</span>
+            </div>
+            <div class='mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]'>
+              <div class='h-1.5 rounded-full bg-[#003060]' style='width: {{summary.weeksPercent}}%;'></div>
+            </div>
+          </div>
+        {{/if}}
+      </div>
+    {{/if}}
+
+    {{!-- Detailed Progress Section --}}
+    <div class='flex w-full flex-col gap-4 rounded-[12px] border border-[#D9D9D9] bg-white p-5 sm:p-6'>
+      <div class='flex items-center justify-between gap-3 border-b border-[#E5E5E5] pb-3'>
+        <h2 class='font-montserrat text-base font-semibold text-[#003060]'>
+          {{#if (eq structure 'syllabus')}}Syllabus Progress Breakdown{{else}}Weekly Learning Breakdown{{/if}}
+        </h2>
+        <span class='font-inter text-xs font-medium text-[#737373]'>
+          {{#if (eq structure 'syllabus')}}{{syllabusItems.length}} Modules{{else}}{{weeks.length}} Weeks{{/if}}
+        </span>
+      </div>
+
+      {{#if (eq structure 'syllabus')}}
+        <div class='flex flex-col gap-3'>
+          {{#each syllabusItems}}
+            <div class='flex flex-col gap-3 rounded-[10px] border border-[#D9D9D9] bg-white p-4 sm:flex-row sm:items-center sm:justify-between'>
+              <div class='flex min-w-0 items-start gap-3'>
+                <div class='flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-inter text-sm font-bold {{#if (eq this.status 'completed')}}bg-[#DCFCE7] text-[#15803D]{{else if (eq this.status 'in_progress')}}bg-[#DBEAFE] text-[#1D4ED8]{{else}}bg-[#F1F5F9] text-[#64748B]{{/if}}'>
+                  {{this.syllabusNumber}}
+                </div>
+                <div class='flex min-w-0 flex-col gap-1'>
+                  <div class='flex flex-wrap items-center gap-2'>
+                    <h3 class='font-inter text-sm font-semibold text-[#171717]'>{{this.title}}</h3>
+                    {{#if (eq this.status 'completed')}}
+                      <span class='inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>
+                        <span class='h-1.5 w-1.5 rounded-full bg-[#22C55E]'></span>Completed
+                      </span>
+                    {{else if (eq this.status 'in_progress')}}
+                      <span class='inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2 py-0.5 font-inter text-[11px] font-medium text-[#1D4ED8]'>
+                        <span class='h-1.5 w-1.5 rounded-full bg-[#3B82F6]'></span>In Progress
+                      </span>
+                    {{else}}
+                      <span class='inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>
+                        <span class='h-1.5 w-1.5 rounded-full bg-[#94A3B8]'></span>Locked
+                      </span>
+                    {{/if}}
+                  </div>
+                  {{#if this.description}}
+                    <p class='line-clamp-2 font-inter text-xs text-[#737373]'>{{this.description}}</p>
+                  {{/if}}
+                  <span class='font-inter text-xs text-[#737373]'>{{this.materialsCount}} Material(s)</span>
+                </div>
+              </div>
+
+              {{#if this.quiz}}
+                <div class='flex shrink-0 flex-col gap-1 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 sm:min-w-[200px] sm:items-end'>
+                  <span class='font-inter text-xs font-semibold text-[#404040]'>Quiz: {{this.quiz.quizName}}</span>
+                  <div class='flex flex-wrap items-center gap-2 font-inter text-xs text-[#525252]'>
+                    <span>Min: {{this.quiz.minScore}}</span>
+                    <span>•</span>
+                    <span>Attempts: {{this.quiz.attemptsCount}}</span>
+                  </div>
+                  {{#if this.quiz.attemptsCount}}
+                    <span class='font-inter text-xs font-semibold {{#if this.quiz.passed}}text-[#15803D]{{else}}text-[#DC2626]{{/if}}'>
+                      Best Score: {{this.quiz.bestScore}} ({{#if this.quiz.passed}}Passed{{else}}Not Passed{{/if}})
+                    </span>
+                  {{else}}
+                    <span class='font-inter text-xs text-[#737373]'>Not attempted yet</span>
+                  {{/if}}
+                </div>
+              {{else}}
+                <span class='shrink-0 font-inter text-xs text-[#A3A3A3]'>No quiz</span>
+              {{/if}}
+            </div>
+          {{else}}
+            <div class='rounded-[8px] border border-dashed border-[#D9D9D9] px-4 py-10 text-center font-inter text-sm text-[#737373]'>
+              No syllabus modules have been added to this program yet.
+            </div>
+          {{/each}}
+        </div>
+      {{else}}
+        <div class='flex flex-col gap-3'>
+          {{#each weeks}}
+            <div
+              x-data='{ open: {{#if this.isDefaultOpen}}true{{else}}false{{/if}} }'
+              class='overflow-hidden rounded-[10px] border border-[#D9D9D9] bg-white'
+            >
+              <button
+                type='button'
+                @click='open = !open'
+                class='flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#FAFAFA]'
+              >
+                <div class='flex min-w-0 items-center gap-3'>
+                  <div class='flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-inter text-sm font-bold {{#if (eq this.status 'completed')}}bg-[#DCFCE7] text-[#15803D]{{else if (eq this.status 'in_progress')}}bg-[#DBEAFE] text-[#1D4ED8]{{else}}bg-[#F1F5F9] text-[#64748B]{{/if}}'>
+                    {{this.weekNumber}}
+                  </div>
+                  <div class='flex min-w-0 flex-col gap-0.5'>
+                    <div class='flex flex-wrap items-center gap-2'>
+                      <span class='font-inter text-sm font-semibold text-[#171717]'>Week {{this.weekNumber}}</span>
+                      {{#if this.isFinal}}
+                        <span class='rounded-full bg-[#FEF3C7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#92400E]'>Final Week</span>
+                      {{/if}}
+                      {{#if (eq this.status 'completed')}}
+                        <span class='inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>
+                          <span class='h-1.5 w-1.5 rounded-full bg-[#22C55E]'></span>Completed
+                        </span>
+                      {{else if (eq this.status 'in_progress')}}
+                        <span class='inline-flex items-center gap-1 rounded-full bg-[#DBEAFE] px-2 py-0.5 font-inter text-[11px] font-medium text-[#1D4ED8]'>
+                          <span class='h-1.5 w-1.5 rounded-full bg-[#3B82F6]'></span>In Progress
+                        </span>
+                      {{else}}
+                        <span class='inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>
+                          <span class='h-1.5 w-1.5 rounded-full bg-[#94A3B8]'></span>Locked
+                        </span>
+                      {{/if}}
+                    </div>
+                    <p class='truncate font-inter text-xs text-[#737373]'>{{this.description}}</p>
+                  </div>
+                </div>
+
+                <div class='flex shrink-0 items-center gap-3'>
+                  <div class='hidden flex-wrap items-center gap-2 font-inter text-xs text-[#525252] md:flex'>
+                    <span class='rounded bg-[#F5F5F5] px-2 py-0.5'>Attend {{this.weekSummary.sessionsAttended}}/{{this.weekSummary.sessionsTotal}}</span>
+                    <span class='rounded bg-[#F5F5F5] px-2 py-0.5'>Task {{this.weekSummary.assignmentsApproved}}/{{this.weekSummary.assignmentsTotal}}</span>
+                    <span class='rounded bg-[#F5F5F5] px-2 py-0.5'>Quiz {{this.weekSummary.quizzesPassed}}/{{this.weekSummary.quizzesTotal}}</span>
+                  </div>
+                  <svg
+                    xmlns='http://www.w3.org/2000/svg'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    stroke-width='2'
+                    stroke-linecap='round'
+                    stroke-linejoin='round'
+                    class='h-4 w-4 text-[#737373] transition-transform duration-200'
+                    :class="open ? 'rotate-180' : ''"
+                  >
+                    <path d='m6 9 6 6 6-6' />
+                  </svg>
+                </div>
+              </button>
+
+              <div x-show='open' x-cloak class='border-t border-[#E5E5E5] bg-[#FAFAFA] px-4 py-4'>
+                {{!-- Sessions --}}
+                <div class='flex flex-col gap-2'>
+                  <h3 class='font-inter text-xs font-semibold uppercase tracking-wide text-[#525252]'>Sessions</h3>
+                  {{#each this.sessions}}
+                    <div class='flex flex-col gap-3 rounded-[8px] border border-[#E5E5E5] bg-white p-3'>
+                      <div class='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
+                        <div class='flex min-w-0 flex-col gap-0.5'>
+                          <div class='flex flex-wrap items-center gap-2'>
+                            <span class='font-inter text-sm font-semibold text-[#171717]'>
+                              Session {{this.sessionOrder}}{{#if this.topic}} — {{this.topic}}{{/if}}
+                            </span>
+                            {{#if this.isUnlocked}}
+                              <span class='rounded-full bg-[#E4F1F7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#003060]'>Unlocked</span>
+                            {{else}}
+                              <span class='rounded-full bg-[#F1F5F9] px-2 py-0.5 font-inter text-[11px] font-medium text-[#64748B]'>Locked</span>
+                            {{/if}}
+                          </div>
+                          {{#if this.date}}
+                            <span class='font-inter text-xs text-[#737373]'>
+                              {{formatDateSimple this.date}}{{#if this.startTime}} · {{formatTime this.startTime}}{{#if this.endTime}} - {{formatTime this.endTime}}{{/if}}{{/if}}
+                            </span>
+                          {{/if}}
+                        </div>
+
+                        <div class='flex flex-wrap items-center gap-1.5'>
+                          {{!-- Attendance badge --}}
+                          {{#if this.attendance}}
+                            <span class='inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-inter text-[11px] font-medium {{#if (eq this.attendance.status 'present')}}bg-[#DCFCE7] text-[#15803D]{{else if (or (eq this.attendance.status 'permission') (eq this.attendance.status 'sick'))}}bg-[#FEF3C7] text-[#92400E]{{else}}bg-[#FEF2F2] text-[#DC2626]{{/if}}'>
+                              Attendance: {{this.attendance.status}}
+                            </span>
+                          {{else}}
+                            <span class='inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>
+                              Not Attended
+                            </span>
+                          {{/if}}
+
+                          {{!-- Logbook badge --}}
+                          {{#if ../caps.logbookEnabled}}
+                            {{#if this.logbook}}
+                              {{#if (eq this.logbook.process 'approved')}}
+                                <span class='inline-flex items-center rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>Logbook: Approved</span>
+                              {{else if (eq this.logbook.process 'rejected')}}
+                                <span class='inline-flex items-center rounded-full bg-[#FEF2F2] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#DC2626]'>Logbook: Rejected</span>
+                              {{else}}
+                                <span class='inline-flex items-center rounded-full bg-[#DBEAFE] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#1D4ED8]'>Logbook: In Review</span>
+                              {{/if}}
+                            {{else}}
+                              <span class='inline-flex items-center rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>Logbook: None</span>
+                            {{/if}}
+                          {{/if}}
+                        </div>
+                      </div>
+
+                      {{!-- Session Assignments --}}
+                      {{#if this.assignments.length}}
+                        <div class='flex flex-col gap-1.5 border-t border-[#F0F0F0] pt-2'>
+                          <span class='font-inter text-[11px] font-semibold uppercase tracking-wide text-[#737373]'>Assignments</span>
+                          {{#each this.assignments}}
+                            <div class='flex flex-wrap items-center justify-between gap-2 rounded bg-[#FAFAFA] px-2.5 py-1.5'>
+                              <span class='font-inter text-xs font-medium text-[#404040]'>{{this.title}}</span>
+                              <div class='flex items-center gap-2'>
+                                {{#if this.submission}}
+                                  <span class='font-inter text-[11px] text-[#737373]'>{{formatDateSimple this.submission.createdAt}}</span>
+                                {{/if}}
+                                {{#if (eq this.status 'approved')}}
+                                  <span class='rounded-full bg-[#DCFCE7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>Approved</span>
+                                {{else if (eq this.status 'process')}}
+                                  <span class='rounded-full bg-[#DBEAFE] px-2 py-0.5 font-inter text-[11px] font-medium text-[#1D4ED8]'>In Review</span>
+                                {{else if (eq this.status 'rejected')}}
+                                  <span class='rounded-full bg-[#FEF2F2] px-2 py-0.5 font-inter text-[11px] font-medium text-[#DC2626]'>Rejected</span>
+                                {{else}}
+                                  <span class='rounded-full bg-[#F1F5F9] px-2 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>Not Submitted</span>
+                                {{/if}}
+                              </div>
+                            </div>
+                          {{/each}}
+                        </div>
+                      {{/if}}
+                    </div>
+                  {{else}}
+                    <p class='rounded-[8px] border border-dashed border-[#D9D9D9] bg-white px-3 py-3 font-inter text-xs text-[#737373]'>No sessions in this week.</p>
+                  {{/each}}
+                </div>
+
+                {{!-- Quizzes --}}
+                {{#if this.quizzes.length}}
+                  <div class='mt-4 flex flex-col gap-2'>
+                    <h3 class='font-inter text-xs font-semibold uppercase tracking-wide text-[#525252]'>Quizzes</h3>
+                    <div class='flex flex-col gap-2'>
+                      {{#each this.quizzes}}
+                        <div class='flex flex-col gap-2 rounded-[8px] border border-[#E5E5E5] bg-white p-3 sm:flex-row sm:items-center sm:justify-between'>
+                          <div class='flex flex-col gap-0.5'>
+                            <div class='flex flex-wrap items-center gap-2'>
+                              <span class='font-inter text-sm font-semibold text-[#171717]'>{{this.quizName}}</span>
+                              {{#if this.isUnlocked}}
+                                <span class='rounded-full bg-[#E4F1F7] px-2 py-0.5 font-inter text-[11px] font-medium text-[#003060]'>Unlocked</span>
+                              {{else}}
+                                <span class='rounded-full bg-[#F1F5F9] px-2 py-0.5 font-inter text-[11px] font-medium text-[#64748B]'>Locked</span>
+                              {{/if}}
+                            </div>
+                            <span class='font-inter text-xs text-[#737373]'>Min score: {{this.minScore}} · Duration: {{this.duration}} min · Attempts: {{this.attemptsCount}}</span>
+                          </div>
+
+                          <div class='flex shrink-0 items-center gap-2'>
+                            {{#if this.attemptsCount}}
+                              <span class='font-inter text-xs font-semibold text-[#404040]'>Best: {{this.bestScore}}</span>
+                              {{#if this.passed}}
+                                <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#15803D]'>Passed</span>
+                              {{else}}
+                                <span class='rounded-full bg-[#FEF2F2] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#DC2626]'>Not Passed</span>
+                              {{/if}}
+                            {{else}}
+                              <span class='rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-[11px] font-medium text-[#475569]'>Not Attempted</span>
+                            {{/if}}
+                          </div>
+                        </div>
+                      {{/each}}
+                    </div>
+                  </div>
+                {{/if}}
+              </div>
+            </div>
+          {{else}}
+            <div class='rounded-[8px] border border-dashed border-[#D9D9D9] px-4 py-10 text-center font-inter text-sm text-[#737373]'>
+              No weeks have been added to this program yet.
+            </div>
+          {{/each}}
+        </div>
+      {{/if}}
+    </div>
+
+    {{!-- Program Milestones --}}
+    <div class='grid grid-cols-1 gap-4 {{#if caps.finalAssignment}}md:grid-cols-3{{else}}md:grid-cols-2{{/if}}'>
+      {{#if caps.finalAssignment}}
+        <div class='flex flex-col gap-2 rounded-[12px] border border-[#D9D9D9] bg-white p-5'>
+          <span class='font-montserrat text-sm font-semibold text-[#003060]'>Final Assignment</span>
+          {{#if finalAssignment}}
+            <span class='font-inter text-xs font-medium text-[#404040]'>{{finalAssignment.title}}</span>
+            {{#if finalAssignmentSubmission}}
+              <div class='flex flex-wrap items-center gap-2 pt-1'>
+                {{#if (eq finalAssignmentSubmission.status 'approved')}}
+                  <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-xs font-medium text-[#15803D]'>Approved</span>
+                {{else if (eq finalAssignmentSubmission.status 'rejected')}}
+                  <span class='rounded-full bg-[#FEF2F2] px-2.5 py-0.5 font-inter text-xs font-medium text-[#DC2626]'>Rejected</span>
+                {{else}}
+                  <span class='rounded-full bg-[#DBEAFE] px-2.5 py-0.5 font-inter text-xs font-medium text-[#1D4ED8]'>In Review</span>
+                {{/if}}
+                <span class='font-inter text-xs text-[#737373]'>{{formatDateSimple finalAssignmentSubmission.createdAt}}</span>
+              </div>
+            {{else}}
+              <span class='w-fit rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-xs font-medium text-[#475569]'>Not Submitted</span>
+            {{/if}}
+          {{else}}
+            <span class='font-inter text-xs text-[#A3A3A3]'>Not configured for this program</span>
+          {{/if}}
+        </div>
+      {{/if}}
+
+      <div class='flex flex-col gap-2 rounded-[12px] border border-[#D9D9D9] bg-white p-5'>
+        <span class='font-montserrat text-sm font-semibold text-[#003060]'>Portfolio</span>
+        {{#if portfolio}}
+          <span class='truncate font-inter text-xs font-medium text-[#404040]'>{{portfolio.title}}</span>
+          <div class='flex flex-wrap items-center gap-2 pt-1'>
+            <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-xs font-medium text-[#15803D]'>Uploaded</span>
+            <span class='font-inter text-xs text-[#737373]'>{{formatDateSimple portfolio.createdAt}}</span>
+          </div>
+          {{#if portfolio.link}}
+            <a
+              href='{{portfolio.link}}'
+              target='_blank'
+              rel='noopener noreferrer'
+              class='mt-1 inline-flex w-fit items-center gap-1 font-inter text-xs font-semibold text-[#003060] hover:underline'
+            >
+              View Portfolio Link
+            </a>
+          {{/if}}
+        {{else}}
+          <span class='w-fit rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-xs font-medium text-[#475569]'>Not Uploaded</span>
+        {{/if}}
+      </div>
+
+      <div class='flex flex-col gap-2 rounded-[12px] border border-[#D9D9D9] bg-white p-5'>
+        <span class='font-montserrat text-sm font-semibold text-[#003060]'>Certificate</span>
+        {{#if certificate}}
+          <span class='font-inter text-xs font-medium text-[#404040]'>No: {{default certificate.noCertificate '-'}}</span>
+          <div class='flex flex-wrap items-center gap-2 pt-1'>
+            <span class='rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-inter text-xs font-medium text-[#15803D]'>Issued</span>
+            <span class='font-inter text-xs text-[#737373]'>{{formatDateSimple certificate.createdAt}}</span>
+          </div>
+          {{#if certificate.certificate}}
+            <a
+              href='{{certificate.certificate}}'
+              target='_blank'
+              rel='noopener noreferrer'
+              class='mt-1 inline-flex w-fit items-center gap-1 font-inter text-xs font-semibold text-[#003060] hover:underline'
+            >
+              Open Certificate File
+            </a>
+          {{/if}}
+        {{else}}
+          <span class='w-fit rounded-full bg-[#F1F5F9] px-2.5 py-0.5 font-inter text-xs font-medium text-[#475569]'>Not Issued</span>
+        {{/if}}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{{> components/ui/admin/program/progress-export-script}}

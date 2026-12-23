@@ -740,6 +740,30 @@ export class CoursesController {
   }
 
   @Roles('super_admin', 'admin')
+  @Get('/userProgram/:courseId/progress/all')
+  async getAllUsersProgress(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+    @Res() res: Response,
+  ) {
+    const data = await this.coursesService.getCourseAllUsersProgress(courseId);
+    res.json(data);
+  }
+
+  @Roles('super_admin', 'admin')
+  @Get('/userProgram/:courseId/:userId/progress')
+  async getSingleUserProgress(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Res() res: Response,
+  ) {
+    const data = await this.coursesService.getCourseUserProgressJson(
+      courseId,
+      userId,
+    );
+    res.json(data);
+  }
+
+  @Roles('super_admin', 'admin')
   @Get('/userProgram/:courseId')
   async getUserKelas(
     @Param('courseId') courseId: string,
@@ -847,6 +871,34 @@ export class CoursesController {
   ) {
     const portfolios = await this.coursesService.findCoursePortfolios(courseId);
     res.json(portfolios);
+  }
+
+  @Roles('admin', 'super_admin')
+  @Get('/detail/program/admin/:courseId/user/:userId')
+  async userProgressDetail(
+    @Param('courseId', new ParseUUIDPipe()) courseId: string,
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Res() res: Response,
+    @Req() req: Request,
+  ) {
+    try {
+      const progress = await this.coursesService.getCourseUserProgress(
+        courseId,
+        userId,
+      );
+      return res.render('admin/course/user_progress', {
+        user: req.user,
+        ...progress,
+      });
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'User progress not found';
+      req.flash('error', message);
+      if (message === 'Program not found') {
+        return res.redirect('/program');
+      }
+      return res.redirect(`/program/detail/program/admin/${courseId}`);
+    }
   }
 
   @Roles('admin', 'super_admin')

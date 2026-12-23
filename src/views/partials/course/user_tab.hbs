@@ -7,7 +7,26 @@
   Komponen: form/search-input (widthClass w-full), program/user-list (→ user-row → user-avatar), table/pagination
 --}}
 <div class='box-border w-full flex flex-col gap-[12px] justify-start items-stretch'>
-  {{> components/ui/admin/form/search-input placeholder='Search user...' name='searchUser' value='searchInput' widthClass='w-full'}}
+  <div class='box-border w-full flex flex-row flex-wrap sm:flex-nowrap gap-[12px] justify-start items-center'>
+    <div class='flex-1 min-w-0'>
+      {{> components/ui/admin/form/search-input placeholder='Search user...' name='searchUser' value='searchInput' widthClass='w-full'}}
+    </div>
+    <button
+      type='button'
+      @click="exportAllUsersProgress('{{course.id}}', $el)"
+      :disabled='loading || data.length === 0'
+      class='box-border shrink-0 h-[44px] inline-flex flex-row gap-[8px] px-[16px] justify-center items-center bg-[#16A34A] border border-[#86EFAC] shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] rounded-[8px] hover:bg-[#15803D] transition-colors cursor-pointer whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60'
+      title='Export all users progress to Excel'
+      aria-label='Export all users progress to Excel'
+    >
+      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='w-[18px] h-[18px] shrink-0' aria-hidden='true'>
+        <path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' />
+        <polyline points='7 10 12 15 17 10' />
+        <line x1='12' x2='12' y1='15' y2='3' />
+      </svg>
+      <span class='text-[14px]/[normal] text-[#FFFFFF] font-inter font-semibold whitespace-nowrap'>Export All</span>
+    </button>
+  </div>
   {{> components/ui/admin/program/user-list}}
 
   {{!-- Pagination menyatu: border atas, reuse table/pagination (currentPage 1-based, totalPages, changePage) --}}
@@ -15,6 +34,8 @@
     {{> components/ui/admin/table/pagination}}
   </div>
 </div>
+
+{{> components/ui/admin/program/progress-export-script}}
 
 <script>
 function userData() {

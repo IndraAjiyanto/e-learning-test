@@ -226,6 +226,18 @@ export class CoursesService {
     return this.learningService.findSyllabusForUser(courseId, userId);
   }
 
+  getCourseUserProgress(courseId: string, userId: string) {
+    return this.learningService.getCourseUserProgress(courseId, userId);
+  }
+
+  getCourseUserProgressJson(courseId: string, userId: string) {
+    return this.learningService.getCourseUserProgressJson(courseId, userId);
+  }
+
+  getCourseAllUsersProgress(courseId: string) {
+    return this.learningService.getCourseAllUsersProgress(courseId);
+  }
+
   getMyProgramShellData(
     targetUserId: string,
     currentUserId: string,
