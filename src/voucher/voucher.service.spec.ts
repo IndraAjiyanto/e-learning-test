@@ -1,14 +1,17 @@
+import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException, ConflictException } from '@nestjs/common';
-import { VoucherService } from './voucher.service';
-import { Voucher } from 'src/entities/voucher.entity';
 import { Course } from 'src/entities/course.entity';
-import { User } from 'src/entities/user.entity';
 import { Payment } from 'src/entities/payment.entity';
+import { User } from 'src/entities/user.entity';
+import { Voucher } from 'src/entities/voucher.entity';
+import { VoucherMutationService } from './services/voucher-mutation.service';
+import { VoucherQueryService } from './services/voucher-query.service';
+import { VoucherService } from './voucher.service';
 
 describe('VoucherService', () => {
   let service: VoucherService;
+  let queryService: VoucherQueryService;
   let voucherRepo: {
     createQueryBuilder: jest.Mock;
     create: jest.Mock;
@@ -30,6 +33,9 @@ describe('VoucherService', () => {
   };
 
   beforeEach(async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
     voucherRepo = {
       createQueryBuilder: jest.fn(),
       create: jest.fn(),
@@ -53,6 +59,8 @@ describe('VoucherService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         VoucherService,
+        VoucherQueryService,
+        VoucherMutationService,
         {
           provide: getRepositoryToken(Voucher),
           useValue: voucherRepo,
@@ -73,6 +81,11 @@ describe('VoucherService', () => {
     }).compile();
 
     service = module.get<VoucherService>(VoucherService);
+    queryService = module.get<VoucherQueryService>(VoucherQueryService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('should be defined', () => {
@@ -107,13 +120,13 @@ describe('VoucherService', () => {
 
   describe('isCodeAvailable', () => {
     it('returns true if no existing voucher matches code', async () => {
-      jest.spyOn(service, 'findByCode').mockResolvedValue(null);
+      jest.spyOn(queryService, 'findByCode').mockResolvedValue(null);
       const available = await service.isCodeAvailable('NEWCODE');
       expect(available).toBe(true);
     });
 
     it('returns false if existing voucher found and no excludeId given', async () => {
-      jest.spyOn(service, 'findByCode').mockResolvedValue({
+      jest.spyOn(queryService, 'findByCode').mockResolvedValue({
         id: 'v1',
         code_voucher: 'EXISTING',
       } as Voucher);
@@ -122,7 +135,7 @@ describe('VoucherService', () => {
     });
 
     it('returns true if existing voucher has same id as excludeId (self update)', async () => {
-      jest.spyOn(service, 'findByCode').mockResolvedValue({
+      jest.spyOn(queryService, 'findByCode').mockResolvedValue({
         id: 'v1',
         code_voucher: 'EXISTING',
       } as Voucher);
@@ -131,7 +144,7 @@ describe('VoucherService', () => {
     });
 
     it('returns false if existing voucher belongs to a different id', async () => {
-      jest.spyOn(service, 'findByCode').mockResolvedValue({
+      jest.spyOn(queryService, 'findByCode').mockResolvedValue({
         id: 'v2',
         code_voucher: 'EXISTING',
       } as Voucher);
@@ -142,7 +155,7 @@ describe('VoucherService', () => {
 
   describe('create', () => {
     it('throws ConflictException if voucher code is already in use', async () => {
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(false);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(false);
 
       await expect(
         service.create({
@@ -156,7 +169,7 @@ describe('VoucherService', () => {
     });
 
     it('creates and saves voucher successfully if code is available', async () => {
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(true);
       voucherRepo.create.mockImplementation(
         (data: Partial<Voucher>) => data as Voucher,
       );
@@ -186,7 +199,7 @@ describe('VoucherService', () => {
     });
 
     it('stores null quota when quota is omitted or empty', async () => {
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(true);
       voucherRepo.create.mockImplementation(
         (data: Partial<Voucher>) => data as Voucher,
       );
@@ -205,7 +218,7 @@ describe('VoucherService', () => {
     });
 
     it('throws BadRequestException when quota is invalid', async () => {
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(true);
 
       await expect(
         service.create({
@@ -227,11 +240,11 @@ describe('VoucherService', () => {
 
   describe('update', () => {
     it('throws ConflictException if updated code is taken by another voucher', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({
+      jest.spyOn(queryService, 'findOne').mockResolvedValue({
         id: 'v1',
         code_voucher: 'OLDCODE',
       } as Voucher);
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(false);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(false);
 
       await expect(
         service.update('v1', { code_voucher: 'TAKENCODE' }),
@@ -246,8 +259,8 @@ describe('VoucherService', () => {
         code_voucher: 'OLDCODE',
         type: 'discount',
       } as Voucher;
-      jest.spyOn(service, 'findOne').mockResolvedValue(existing);
-      jest.spyOn(service, 'isCodeAvailable').mockResolvedValue(true);
+      jest.spyOn(queryService, 'findOne').mockResolvedValue(existing);
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(true);
       voucherRepo.save.mockImplementation((data: Voucher) =>
         Promise.resolve(data),
       );
@@ -269,7 +282,7 @@ describe('VoucherService', () => {
         type: 'free',
         quota: 10,
       } as Voucher;
-      jest.spyOn(service, 'findOne').mockResolvedValue(existing);
+      jest.spyOn(queryService, 'findOne').mockResolvedValue(existing);
       voucherRepo.save.mockImplementation((data: Voucher) =>
         Promise.resolve(data),
       );
@@ -279,6 +292,162 @@ describe('VoucherService', () => {
       });
 
       expect(result.quota).toBeNull();
+    });
+  });
+
+  describe('controller workflow methods', () => {
+    it('getIndexViewData enriches vouchers with usage and remaining quota', async () => {
+      jest.spyOn(queryService, 'findAll').mockResolvedValue([
+        {
+          id: 'v1',
+          code_voucher: 'PROMO10',
+          quota: 10,
+          allowed_users: [],
+        } as unknown as Voucher,
+        {
+          id: 'v2',
+          code_voucher: 'UNLIM',
+          quota: null,
+          allowed_users: [],
+        } as unknown as Voucher,
+      ]);
+      jest
+        .spyOn(queryService, 'getUsageCountsMap')
+        .mockResolvedValue(
+          new Map([['promo10', { used: 3, approved: 3, pending: 1 }]]),
+        );
+
+      const result = await service.getIndexViewData();
+
+      expect(result.fallbackError).toBeUndefined();
+      expect(result.vouchers).toEqual([
+        expect.objectContaining({
+          id: 'v1',
+          target_users_label: 'Public (All Users)',
+          used_count: 3,
+          approved_count: 3,
+          pending_count: 1,
+          remaining_quota: 7,
+        }),
+        expect.objectContaining({
+          id: 'v2',
+          used_count: 0,
+          approved_count: 0,
+          pending_count: 0,
+          remaining_quota: null,
+        }),
+      ]);
+    });
+
+    it('getIndexViewData returns fallback error when query fails', async () => {
+      jest
+        .spyOn(queryService, 'findAll')
+        .mockRejectedValue(new Error('DB down'));
+
+      const result = await service.getIndexViewData();
+
+      expect(result.vouchers).toEqual([]);
+      expect(result.fallbackError).toContain('Gagal memuat data voucher');
+    });
+
+    it('getCreateFormViewData loads courses and users in parallel', async () => {
+      const courses = [{ id: 'c1', name: 'Course 1' }] as Course[];
+      const users = [{ id: 'u1', username: 'user1' }] as User[];
+      courseRepo.find.mockResolvedValue(courses);
+      userRepo.find.mockResolvedValue(users);
+
+      const result = await service.getCreateFormViewData();
+
+      expect(result).toEqual({ courses, users });
+    });
+
+    it('getEditFormViewData loads voucher, usage, courses, and users', async () => {
+      const voucher = {
+        id: 'v1',
+        code_voucher: 'PROMO10',
+        quota: 5,
+      } as Voucher;
+      jest.spyOn(queryService, 'findOne').mockResolvedValue(voucher);
+      jest
+        .spyOn(queryService, 'getUsageForCode')
+        .mockResolvedValue({ used: 5, approved: 5, pending: 1 });
+      courseRepo.find.mockResolvedValue([{ id: 'c1', name: 'C1' }]);
+      userRepo.find.mockResolvedValue([{ id: 'u1', username: 'U1' }]);
+
+      const result = await service.getEditFormViewData('v1');
+
+      expect(result).toEqual({
+        status: 'ok',
+        voucher,
+        usage: {
+          used: 5,
+          approved: 5,
+          pending: 1,
+          remaining: 0,
+          isExhausted: true,
+        },
+        courses: [{ id: 'c1', name: 'C1' }],
+        users: [{ id: 'u1', username: 'U1' }],
+      });
+    });
+
+    it('getEditFormViewData returns not_found when voucher is missing', async () => {
+      voucherRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.getEditFormViewData('missing');
+
+      expect(result).toEqual({
+        status: 'not_found',
+        message: 'Voucher tidak ditemukan',
+      });
+    });
+
+    it('createVoucher classifies duplicate PG constraint error', async () => {
+      jest.spyOn(queryService, 'isCodeAvailable').mockResolvedValue(true);
+      voucherRepo.create.mockImplementation(
+        (data: Partial<Voucher>) => data as Voucher,
+      );
+      voucherRepo.save.mockRejectedValue({ code: '23505' });
+
+      const result = await service.createVoucher({
+        code_voucher: 'RACE',
+        type: 'free',
+      });
+
+      expect(result).toEqual({ status: 'duplicate' });
+    });
+
+    it('updateVoucher defaults omitted relation arrays to empty arrays', async () => {
+      const existing = {
+        id: 'v1',
+        code_voucher: 'OLD',
+        type: 'free',
+        courses: [{ id: 'c1' } as Course],
+        allowed_users: [{ id: 'u1' } as User],
+      } as Voucher;
+      jest.spyOn(queryService, 'findOne').mockResolvedValue(existing);
+      voucherRepo.save.mockImplementation((data: Voucher) =>
+        Promise.resolve(data),
+      );
+
+      const result = await service.updateVoucher('v1', { type: 'free' });
+
+      expect(result.status).toBe('ok');
+      if (result.status === 'ok') {
+        expect(result.voucher.courses).toEqual([]);
+        expect(result.voucher.allowed_users).toEqual([]);
+      }
+    });
+
+    it('removeVoucher returns failed result when voucher does not exist', async () => {
+      voucherRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.removeVoucher('missing');
+
+      expect(result).toEqual({
+        status: 'failed',
+        message: 'Voucher tidak ditemukan',
+      });
     });
   });
 
@@ -393,7 +562,7 @@ describe('VoucherService', () => {
         allowed_users: [],
       });
       const countSpy = jest
-        .spyOn(service, 'countUsedByCode')
+        .spyOn(queryService, 'countUsedByCode')
         .mockResolvedValue(4);
 
       const result = await service.validateVoucher(
@@ -419,11 +588,83 @@ describe('VoucherService', () => {
         courses: [],
         allowed_users: [],
       });
-      jest.spyOn(service, 'countUsedByCode').mockResolvedValue(5);
+      jest.spyOn(queryService, 'countUsedByCode').mockResolvedValue(5);
 
       await expect(
         service.validateVoucher('LIMITED5', 'c1', 100000, 'u1'),
       ).rejects.toThrow('Kuota voucher sudah habis.');
+    });
+  });
+
+  describe('validateVoucherForApi', () => {
+    it('returns 400 when payload is incomplete', async () => {
+      const result = await service.validateVoucherForApi(
+        { code: '', courseId: 'c1', subtotal: 100000 },
+        'u1',
+      );
+      expect(result).toEqual({
+        statusCode: 400,
+        body: { status: 'error', message: 'Data tidak lengkap' },
+      });
+    });
+
+    it('returns 401 when userId is missing', async () => {
+      const result = await service.validateVoucherForApi(
+        { code: 'PROMO', courseId: 'c1', subtotal: 100000 },
+        undefined,
+      );
+      expect(result).toEqual({
+        statusCode: 401,
+        body: { status: 'error', message: 'Silakan login terlebih dahulu' },
+      });
+    });
+
+    it('normalizes promo code and returns 200 payload on success', async () => {
+      voucherRepo.findOne.mockResolvedValue({
+        id: 'v1',
+        code_voucher: 'PROMO10',
+        active: true,
+        type: 'discount',
+        percent: 10,
+        courses: [],
+        allowed_users: [],
+      });
+
+      const result = await service.validateVoucherForApi(
+        { code: '  promo10 ', courseId: 'c1', subtotal: 100000 },
+        'u1',
+      );
+
+      expect(result).toEqual({
+        statusCode: 200,
+        body: {
+          status: 'success',
+          data: {
+            subtotal: 100000,
+            discount_amount: 10000,
+            final_total: 90000,
+            promo_code: 'PROMO10',
+          },
+          message: 'Kode promo berhasil diterapkan!',
+        },
+      });
+    });
+
+    it('returns 400 with error message when voucher is invalid', async () => {
+      voucherRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.validateVoucherForApi(
+        { code: 'INVALID', courseId: 'c1', subtotal: 100000 },
+        'u1',
+      );
+
+      expect(result).toEqual({
+        statusCode: 400,
+        body: {
+          status: 'error',
+          message: 'Voucher tidak ditemukan atau tidak aktif.',
+        },
+      });
     });
   });
 
