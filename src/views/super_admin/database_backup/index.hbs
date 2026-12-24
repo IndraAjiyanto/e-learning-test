@@ -104,7 +104,7 @@
               {{#unless driveReady}}{{#unless status.enabled}}disabled{{/unless}}{{/unless}}
               class='inline-flex h-11 w-full items-center justify-center rounded-lg border px-[18px] py-2.5 font-inter text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 sm:w-auto {{#if status.enabled}}border-[#dc2626] bg-white text-[#dc2626] hover:bg-[#fef2f2]{{else}}border-[#15803d] bg-[#15803d] text-white hover:bg-[#166534]{{/if}}'
             >
-              {{#if status.enabled}}Disable DB Cron{{else}}Enable DB Cron{{/if}}
+              {{#if status.enabled}}Turn Off Auto Backup{{else}}Turn On Auto Backup{{/if}}
             </button>
           </form>
 
@@ -118,9 +118,9 @@
             {{> components/ui/super_admin/form/button
               type='submit'
               variant='primary'
-              label='Backup Database Now'
+              label='Back Up System Data Now'
               loading=true
-              loadingLabel='Processing DB Backup...'
+              loadingLabel='Backing Up System Data...'
               disabled=(ternary (or status.isRunning (not driveReady)) 'true' 'loading')
               class='w-full sm:w-auto'
             }}
@@ -296,7 +296,7 @@
               {{#unless publicDriveReady}}{{#unless publicStatus.enabled}}disabled{{/unless}}{{/unless}}
               class='inline-flex h-11 w-full items-center justify-center rounded-lg border px-[18px] py-2.5 font-inter text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 sm:w-auto {{#if publicStatus.enabled}}border-[#dc2626] bg-white text-[#dc2626] hover:bg-[#fef2f2]{{else}}border-[#15803d] bg-[#15803d] text-white hover:bg-[#166534]{{/if}}'
             >
-              {{#if publicStatus.enabled}}Disable Public Cron{{else}}Enable Public Cron{{/if}}
+              {{#if publicStatus.enabled}}Turn Off Auto Backup{{else}}Turn On Auto Backup{{/if}}
             </button>
           </form>
 
@@ -310,9 +310,9 @@
             {{> components/ui/super_admin/form/button
               type='submit'
               variant='primary'
-              label='Backup Public Folder Now'
+              label='Back Up Media & Files Now'
               loading=true
-              loadingLabel='Archiving Public Folder...'
+              loadingLabel='Backing Up Media & Files...'
               disabled=(ternary (or publicStatus.isRunning (not publicDriveReady)) 'true' 'loading')
               class='w-full sm:w-auto'
             }}
