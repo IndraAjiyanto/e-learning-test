@@ -2,12 +2,12 @@
   Component: Logbook Review Table (Admin) — organism, prefix logbook-
   Path: components/ui/admin/logbook/logbook-table.hbs
   Dipakai: {{> components/ui/admin/logbook/logbook-table}} di dalam scope logbookData() pada admin/session/detail → tab logbook.
-  Composes: program/user-avatar (userObj), logbook/logbook-status-badge (statusVar), program/logbook-pill tidak dipakai di sini.
+  Composes: program/user-avatar (userObj), button/view-button.
 
   Header h44 bg FAFAFA Inter 12/500 #525252 p12 24 + border-bottom; Row h72 Inter 14/normal #525252 p16 24 + border-bottom + hover #fafafa
-  Kolom: User 268 | Activity 240 | Activity Details 240 | Obstacle 200 | Documentation 138 | Documentation Link 180 | Program Name 280 | Status 140 | Confirm 140 | Action(Details) 227
-  Action: Details berisi edit (square-pen #525252 20) + delete (trash-2 #DC2626 20) + View (75 #003060). Confirm: Approve 40 #BBF7D0 check #16A34A + Reject 40 #FECACA x #DC2626
-  Reuse: user-avatar sudah ada; status-badge baru karena warna/logika logbook spesifik; toolbar terpisah.
+  Kolom: User 300 | Activity flex-1 (min 240) | Confirm 140 | Action 227
+  Action: edit (square-pen #525252 20) + delete (trash-2 #DC2626 20) + View (75 #003060). Confirm: Approve 40 #BBF7D0 check #16A34A + Reject 40 #FECACA x #DC2626
+  Reuse: user-avatar sudah ada; toolbar terpisah.
   BE: GET /session/logbooks/:sessionId → Logbook[] { id, activity, activityDetails, obstacles, documentation, otherDocumentation, process, createdAt, user { id, username, email, biodata? }, session.weeks.course.name }
       PATCH /logbooks/:id/:proses (approved/rejected), GET /logbooks/formEdit/:id, DELETE /logbooks/:sessionId/:id
   Alpine parent: filteredData, pageNumber, size, formatDate(), openModal(), exportExcel(), searchInput/search
@@ -26,25 +26,19 @@
   {{!-- Table --}}
   <div x-show='filteredData && filteredData.length > 0' class='logbook-review-scroll w-full overflow-x-auto overflow-y-hidden [scrollbar-width:thin] [scrollbar-color:#D4D4D4_transparent]'>
     {{!-- Header --}}
-    <div class='w-full min-w-[2052px] h-[44px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#FAFAFA] [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#E5E5E5] [margin:0px_0px_-0.5px_0px]'>
-      <div class='box-border w-[268px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>User</div></div>
-      <div class='box-border w-[240px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Activity</div></div>
-      <div class='box-border w-[240px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Activity Details</div></div>
-      <div class='box-border w-[200px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Obstacle</div></div>
-      <div class='box-border w-[138px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Documentation</div></div>
-      <div class='box-border w-[180px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Documentation Link</div></div>
-      <div class='box-border w-[280px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Program Name</div></div>
-      <div class='box-border w-[140px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Status</div></div>
+    <div class='w-full min-w-[907px] h-[44px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#FAFAFA] [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#E5E5E5] [margin:0px_0px_-0.5px_0px]'>
+      <div class='box-border w-[300px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>User</div></div>
+      <div class='box-border flex-1 min-w-[240px] h-full flex flex-row gap-0 p-[12px_24px] justify-start items-center overflow-hidden'><div class='text-[12px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-medium text-left'>Activity</div></div>
       <div class='box-border w-[140px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-center items-center'><div class='text-[12px]/[normal] text-[#525252] font-inter font-medium text-center whitespace-nowrap'>Confirm</div></div>
       <div class='box-border w-[227px] shrink-0 h-full flex flex-row gap-0 p-[12px_24px] justify-center items-center'><div class='text-[12px]/[normal] text-[#525252] font-inter font-medium text-center whitespace-nowrap'>Action</div></div>
     </div>
 
     {{!-- Body --}}
     <template x-for='(log, index) in filteredData' :key='log.id'>
-      <div class='w-full min-w-[2052px] h-[72px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#FFFFFF] [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#E5E5E5] [margin:0px_0px_-0.5px_0px] hover:bg-[#fafafa] transition-colors'>
+      <div class='w-full min-w-[907px] h-[72px] shrink-0 flex flex-row gap-0 justify-start items-start bg-[#FFFFFF] [border-width:0px_0px_1px_0px] [border-style:solid] [border-color:#E5E5E5] [margin:0px_0px_-0.5px_0px] hover:bg-[#fafafa] transition-colors'>
 
         {{!-- User --}}
-        <div class='box-border w-[268px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
+        <div class='box-border w-[300px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
           <div class='box-border flex-1 min-w-0 flex flex-row gap-[10px] justify-start items-center'>
             {{> components/ui/admin/program/user-avatar userObj='log.user'}}
             <div class='flex-1 min-w-0 flex flex-col gap-0 justify-center items-start'>
@@ -55,51 +49,8 @@
         </div>
 
         {{!-- Activity --}}
-        <div class='box-border w-[240px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
+        <div class='box-border flex-1 min-w-[240px] h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center overflow-hidden'>
           <div class='text-[14px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-normal text-left' x-text="log.activity ?? '-'" :title="log.activity ?? ''"></div>
-        </div>
-
-        {{!-- Activity Details --}}
-        <div class='box-border w-[240px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          <div class='text-[14px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-normal text-left' x-text="log.activityDetails ?? '-'" :title="log.activityDetails ?? ''"></div>
-        </div>
-
-        {{!-- Obstacle --}}
-        <div class='box-border w-[200px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          <div class='text-[14px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-normal text-left' x-text="log.obstacles ?? '-'" :title="log.obstacles ?? ''"></div>
-        </div>
-
-        {{!-- Documentation image 90x52 --}}
-        <div class='box-border w-[138px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          <div class='box-border w-[90px] shrink-0 h-[52px] flex flex-row gap-0 justify-center items-center bg-[#F9F5FF] [outline:1px_solid_#E9D7FE] [outline-offset:-0.5px] rounded-[12px] overflow-hidden cursor-pointer' @click='openModal(log.id)'>
-            <template x-if='log.documentation'>
-              <img :src='log.documentation' alt='Doc' class='h-full w-full object-cover' />
-            </template>
-            <template x-if='!log.documentation'>
-              <svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#7F56D9' stroke-width='2'><rect width='18' height='18' x='3' y='3' rx='2'/><circle cx='9' cy='9' r='2'/><path d='m21 15-3-3-3 3'/></svg>
-            </template>
-          </div>
-        </div>
-
-        {{!-- Documentation Link --}}
-        <div class='box-border w-[180px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          <template x-if='log.otherDocumentation'>
-            <a :href='log.otherDocumentation' target='_blank' rel='noopener noreferrer'
-              class='text-[14px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#3B82F6] font-inter font-normal text-left hover:underline' x-text='log.otherDocumentation' :title='log.otherDocumentation'></a>
-          </template>
-          <template x-if='!log.otherDocumentation'>
-            <div class='text-[14px]/[normal] flex-1 text-[#525252] font-inter font-normal text-left'>-</div>
-          </template>
-        </div>
-
-        {{!-- Program Name --}}
-        <div class='box-border w-[280px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          <div class='text-[14px]/[normal] flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[#525252] font-inter font-normal text-left' x-text="log.session?.weeks?.course?.name ?? '-'" :title="log.session?.weeks?.course?.name ?? ''"></div>
-        </div>
-
-        {{!-- Status --}}
-        <div class='box-border w-[140px] shrink-0 h-full flex flex-row gap-0 p-[16px_24px] justify-start items-center'>
-          {{> components/ui/admin/logbook/logbook-status-badge statusVar='log.process'}}
         </div>
 
         {{!-- Confirm: Approve / Reject --}}

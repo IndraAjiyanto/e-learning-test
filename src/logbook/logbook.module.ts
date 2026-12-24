@@ -14,6 +14,10 @@ import { QuizProgress } from 'src/entities/quiz_progress.entity';
 import { Attendance } from 'src/entities/attendance.entity';
 import { AnswerTask } from 'src/entities/answer_task.entity';
 import { Score } from 'src/entities/score.entity';
+import { LogbookMediaService } from './services/logbook-media.service';
+import { LogbookMutationService } from './services/logbook-mutation.service';
+import { LogbookProgressService } from './services/logbook-progress.service';
+import { LogbookQueryService } from './services/logbook-query.service';
 
 @Module({
   imports: [
@@ -33,7 +37,13 @@ import { Score } from 'src/entities/score.entity';
     CommonModule,
   ],
   controllers: [LogbookController],
-  providers: [LogbookService],
+  providers: [
+    LogbookService,
+    LogbookQueryService,
+    LogbookMutationService,
+    LogbookProgressService,
+    LogbookMediaService,
+  ],
   exports: [LogbookService],
 })
 export class LogbookModule {}
