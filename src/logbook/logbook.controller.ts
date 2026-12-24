@@ -24,6 +24,18 @@ import { Request, Response } from 'express';
 import { ProcessStatus } from 'src/entities/types/process-status';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
 import { flashToast, flashToastError } from 'src/common/utils/toast.util';
+import { LogbookUploadBody } from './logbook.types';
+import {
+  buildLogbookMyProgramUrl,
+  extractLogbookErrorMessage,
+  isLogbookAdminRole,
+} from './mappers/logbook.mapper';
+
+const LOGBOOK_DOCUMENTATION_VALIDATION = {
+  maxSize: 5 * 1024 * 1024,
+  allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
+  folder: 'logbook_user',
+};
 
 @UseGuards(AuthenticatedGuard)
 @Controller('logbooks')
@@ -36,75 +48,47 @@ export class LogbookController {
     FileInterceptor('documentation', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'logbook_user',
-  })
+  @ValidateImage(LOGBOOK_DOCUMENTATION_VALIDATION)
   async create(
     @Param('sessionId') sessionId: string,
     @Body() createLogbookDto: CreateLogbookDto,
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      // Penjaga yang sama dengan formCreate, tetapi di jalur tulisnya: form
-      // bisa saja dikirim dari halaman yang sudah terbuka sebelum admin
-      // mematikan sakelarnya.
-      if (!(await this.logbookService.logbookEnabledForSession(sessionId))) {
-        flashToastError(
-          req,
-          'Logbook is off for this program',
-          'This program does not use logbooks.',
-        );
-        return res.redirect('/users/profile');
-      }
+    const result = await this.logbookService.submitLogbook(
+      sessionId,
+      createLogbookDto,
+      req.user,
+      req.body as LogbookUploadBody,
+    );
 
-      createLogbookDto.documentation =
-        (req.body as { uploadedImageUrls?: string[] })
-          ?.uploadedImageUrls?.[0] ?? null;
-      if (req.user?.role === 'user') {
-        createLogbookDto.userId = req.user.id;
-        createLogbookDto.process = 'process';
-      } else if (
-        req.user?.role === 'admin' ||
-        req.user?.role === 'super_admin'
-      ) {
-        createLogbookDto.process = 'approved';
-      }
-      createLogbookDto.sessionId = sessionId;
-      await this.logbookService.create(createLogbookDto);
-      const session = await this.logbookService.findSession(sessionId);
-      if (req.user?.role === 'admin' || req.user?.role === 'super_admin') {
-        flashToast(
-          req,
-          'Logbook Created',
-          'The new logbook entry has been added to this session.',
-        );
-        res.redirect(`/session/${sessionId}`);
-      } else if (req.user?.role === 'user') {
-        flashToast(
-          req,
-          'Logbook Created',
-          'Your logbook has been submitted and is under review.',
-        );
-        res.redirect(
-          `/program/myProgram/${req.user.id}?courseId=${session.weeks.course.id}`,
-        );
-      }
-    } catch (error: unknown) {
-      const session = await this.logbookService.findSession(sessionId);
-      const errorMessage =
-        (error instanceof Error ? error.message : null) ||
-        'Failed to add log book';
-      flashToastError(req, 'Logbook not saved', errorMessage);
-      if (req.user?.role === 'admin' || req.user?.role === 'super_admin') {
-        res.redirect(`/session/${sessionId}`);
-      } else if (req.user?.role === 'user') {
-        res.redirect(
-          `/program/myProgram/${req.user.id}?courseId=${session.weeks.course.id}`,
-        );
-      }
+    if (result.status === 'disabled') {
+      flashToastError(
+        req,
+        'Logbook is off for this program',
+        'This program does not use logbooks.',
+      );
+      return res.redirect(result.redirectUrl);
+    }
+
+    if (result.status === 'failed') {
+      flashToastError(req, 'Logbook not saved', result.message);
+    } else if (result.audience === 'admin') {
+      flashToast(
+        req,
+        'Logbook Created',
+        'The new logbook entry has been added to this session.',
+      );
+    } else if (result.audience === 'user') {
+      flashToast(
+        req,
+        'Logbook Created',
+        'Your logbook has been submitted and is under review.',
+      );
+    }
+
+    if (result.redirectUrl) {
+      res.redirect(result.redirectUrl);
     }
   }
 
@@ -145,9 +129,7 @@ export class LogbookController {
         'Logbook is off for this program',
         'This program does not use logbooks.',
       );
-      return res.redirect(
-        `/program/myProgram/${req.user!.id}?courseId=${courseId}`,
-      );
+      return res.redirect(buildLogbookMyProgramUrl(req.user!.id, courseId));
     }
     res.render('user/logbooks/createLog', {
       user: req.user,
@@ -164,13 +146,13 @@ export class LogbookController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const logbooks = await this.logbookService.findOne(logbookId);
-    if (req.user!.role === 'admin' || req.user!.role === 'super_admin') {
-      res.render('admin/logbooks/edit', { user: req.user, logbook: logbooks });
+    const logbook = await this.logbookService.findOne(logbookId);
+    if (isLogbookAdminRole(req.user!.role)) {
+      res.render('admin/logbooks/edit', { user: req.user, logbook });
     } else {
       res.render('user/logbooks/edit', {
         user: req.user,
-        logbook: logbooks,
+        logbook,
         bareShell: true,
       });
     }
@@ -183,10 +165,10 @@ export class LogbookController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const logbooks = await this.logbookService.findOne(logbookId);
+    const logbook = await this.logbookService.findOne(logbookId);
     res.render('user/logbooks/detail', {
       user: req.user,
-      logbook: logbooks,
+      logbook,
       bareShell: true,
     });
   }
@@ -208,11 +190,7 @@ export class LogbookController {
     FileInterceptor('documentation', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'logbook_user',
-  })
+  @ValidateImage(LOGBOOK_DOCUMENTATION_VALIDATION)
   async update(
     @UploadedFile() documentation: Express.Multer.File,
     @Param('logbookId') logbookId: string,
@@ -220,48 +198,25 @@ export class LogbookController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    try {
-      const logbooks = await this.logbookService.findOne(logbookId);
-      if (documentation && documentation.size > 0) {
-        if (logbooks.documentation) {
-          await this.logbookService.deleteFile(logbooks.documentation);
-        }
-        updateLogbookDto.documentation =
-          (req.body as { uploadedImageUrls?: string[] })
-            ?.uploadedImageUrls?.[0] || documentation.path;
-      }
-      updateLogbookDto.process = 'process';
-      await this.logbookService.update(logbookId, updateLogbookDto);
-      flashToast(req, 'Changes Saved', 'The logbook has been updated.');
-      if (req.user?.role === 'admin' || req.user?.role === 'super_admin') {
-        res.redirect(`/session/${logbooks.session.id}`);
-      } else if (req.user?.role === 'user') {
-        res.redirect(
-          `/program/myProgram/${req.user.id}?courseId=${logbooks.session.weeks.course.id}`,
-        );
-      }
-    } catch (error: unknown) {
-      console.log('====== ERROR UPDATE LOGBOOK ======');
-      console.error(
-        (error as { response?: unknown })?.response ||
-          (error instanceof Error ? error.message : null) ||
-          error,
-      );
+    const result = await this.logbookService.updateWithDocumentation(
+      logbookId,
+      updateLogbookDto,
+      req.user,
+      {
+        hasNewDocumentation: Boolean(documentation && documentation.size > 0),
+        uploadBody: req.body as LogbookUploadBody,
+        uploadedFilePath: documentation?.path,
+      },
+    );
 
-      const logbooks = await this.logbookService.findOne(logbookId);
-      flashToastError(
-        req,
-        'Logbook not saved',
-        (error instanceof Error ? error.message : null) ||
-          'Please try again in a moment.',
-      );
-      if (req.user?.role === 'admin' || req.user?.role === 'super_admin') {
-        res.redirect(`/session/${logbooks.session.id}`);
-      } else if (req.user?.role === 'user') {
-        res.redirect(
-          `/program/myProgram/${req.user.id}?courseId=${logbooks.session.weeks.course.id}`,
-        );
-      }
+    if (result.status === 'failed') {
+      flashToastError(req, 'Logbook not saved', result.message);
+    } else {
+      flashToast(req, 'Changes Saved', 'The logbook has been updated.');
+    }
+
+    if (result.redirectUrl) {
+      res.redirect(result.redirectUrl);
     }
   }
 
@@ -274,29 +229,24 @@ export class LogbookController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    try {
-      const logbooks = await this.logbookService.findOne(logbookId);
-      if (logbooks.process === 'approved' || logbooks.process === 'rejected') {
-        flashToastError(
-          req,
-          'Status Locked',
-          'Logbook status cannot be changed once approved or rejected.',
-        );
-        return res.redirect(`/session/${logbooks.session.id}`);
-      }
-      updateLogbookDto.process = proses;
-      await this.logbookService.update(logbookId, updateLogbookDto);
-      flashToast(req, 'Status Updated', 'The logbook status has been updated.');
-      res.redirect(`/session/${logbooks.session.id}`);
-    } catch (error: unknown) {
-      const logbooks = await this.logbookService.findOne(logbookId);
-      req.flash(
-        'error',
-        (error instanceof Error ? error.message : null) ||
-          'logbooks failed to update proses',
+    const result = await this.logbookService.updateProcessStatus(
+      logbookId,
+      updateLogbookDto,
+      proses,
+    );
+
+    if (result.status === 'locked') {
+      flashToastError(
+        req,
+        'Status Locked',
+        'Logbook status cannot be changed once approved or rejected.',
       );
-      res.redirect(`/session/${logbooks.session.id}`);
+    } else if (result.status === 'failed') {
+      req.flash('error', result.message);
+    } else {
+      flashToast(req, 'Status Updated', 'The logbook status has been updated.');
     }
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('admin', 'super_admin')
@@ -308,25 +258,19 @@ export class LogbookController {
     @Res() res: Response,
   ) {
     try {
-      const logbooks = await this.logbookService.findOne(logbookId);
-      await this.logbookService.remove(logbookId);
-      if (logbooks && logbooks.documentation) {
-        await this.logbookService.deleteFile(logbooks.documentation);
-      }
+      await this.logbookService.removeWithAssets(logbookId);
       flashToast(
         req,
         'Logbook Deleted',
         'The logbook has been permanently removed.',
       );
-      res.redirect(`/session/${sessionId}`);
     } catch (error: unknown) {
       flashToastError(
         req,
         'Cannot Delete Logbook',
-        (error instanceof Error ? error.message : null) ||
-          'Failed to delete logbook',
+        extractLogbookErrorMessage(error, 'Failed to delete logbook'),
       );
-      res.redirect(`/session/${sessionId}`);
     }
+    res.redirect(`/session/${sessionId}`);
   }
 }
