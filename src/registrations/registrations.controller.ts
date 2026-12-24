@@ -10,22 +10,38 @@ import {
   Res,
   Req,
 } from '@nestjs/common';
-import { RegistrationsService } from './registrations.service';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Request, Response } from 'express';
+import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
+import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
+import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
 import { CreateRegistrationsDto } from './dto/create-registrations.dto';
 import { UpdateRegistrationsDto } from './dto/update-registrations.dto';
-import { Roles } from 'src/common/decorators/roles.decorator';
-import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
-import { Request, Response } from 'express';
-import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
-import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
-import { normalizePhone08, isValidIndonesianPhone } from 'src/common/helpers/wa.helper';
+import { RegistrationsService } from './registrations.service';
+import { RegistrationSubmitBody } from './registrations.types';
+
+const REGISTRATION_IMAGE_VALIDATION = {
+  maxSize: 5 * 1024 * 1024,
+  allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
+  folder: 'registration',
+};
 
 @UseGuards(AuthenticatedGuard)
 @Controller('registration')
 export class RegistrationsController {
   constructor(private readonly registrationsService: RegistrationsService) {}
+
+  private isJsonRequest(req: Request, includeContentType = false): boolean {
+    return (
+      Boolean(req.xhr) ||
+      Boolean(req.headers.accept?.includes('application/json')) ||
+      (includeContentType &&
+        Boolean(req.headers['content-type']?.includes('application/json'))) ||
+      req.headers['x-requested-with'] === 'XMLHttpRequest'
+    );
+  }
 
   @Roles('user')
   @Post(':userId/:courseId')
@@ -33,11 +49,7 @@ export class RegistrationsController {
     FileInterceptor('file', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-    folder: 'registration',
-  })
+  @ValidateImage(REGISTRATION_IMAGE_VALIDATION)
   async create(
     @Param('userId') userId: string,
     @Param('courseId') courseId: string,
@@ -45,113 +57,61 @@ export class RegistrationsController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      interface RegistrationReqBody {
-        uploadedImageUrls?: string[];
-        user_fullname?: string;
-        user_email?: string;
-        user_no?: string;
-        current_status?: string;
-        referal_source?: string;
-        attend_program?: string;
-      }
-      const b = req.body as RegistrationReqBody;
-      const isJson =
-        Boolean(req.xhr) ||
-        Boolean(req.headers.accept?.includes('application/json')) ||
-        req.headers['x-requested-with'] === 'XMLHttpRequest';
+    const isJson = this.isJsonRequest(req);
+    const result = await this.registrationsService.submitRegistration(
+      userId,
+      courseId,
+      createRegistrationDto,
+      req.body as RegistrationSubmitBody,
+    );
 
-      const rawUserNo = (
-        b?.user_no ||
-        createRegistrationDto?.user_no ||
-        ''
-      ).trim();
-      if (!isValidIndonesianPhone(rawUserNo)) {
+    switch (result.status) {
+      case 'invalid_phone':
         if (isJson) {
-          return res.status(400).json({
-            success: false,
-            message:
-              'Nomor WhatsApp tidak valid. Gunakan format diawali 08, 628, atau +628 dengan panjang minimal 10 digit.',
-          });
+          return res
+            .status(400)
+            .json({ success: false, message: result.message });
         }
-        req.flash(
-          'error',
-          'Nomor WhatsApp tidak valid. Gunakan format diawali 08, 628, atau +628 dengan panjang minimal 10 digit.',
-        );
+        req.flash('error', result.message);
         return res.redirect('back');
-      }
 
-      createRegistrationDto.file = b?.uploadedImageUrls?.[0] || '';
-      createRegistrationDto.courseId = courseId;
-      createRegistrationDto.userId = userId;
-      createRegistrationDto.process = 'approved';
-      createRegistrationDto.user_fullname = b?.user_fullname || '';
-      createRegistrationDto.user_email = b?.user_email || '';
-      createRegistrationDto.user_no = normalizePhone08(rawUserNo);
-      createRegistrationDto.current_status = b?.current_status || '';
-      createRegistrationDto.referal_source = b?.referal_source || '';
-      createRegistrationDto.attend_program = b?.attend_program === 'true';
-      const registration = await this.registrationsService.create(
-        createRegistrationDto,
-      );
+      case 'already_registered':
+        if (isJson) {
+          return res
+            .status(400)
+            .json({ success: false, message: result.jsonMessage });
+        }
+        req.flash('info', result.flashMessage);
+        return res.redirect(result.redirectUrl);
 
-      if (registration == false) {
-        await this.registrationsService.deleteFile(createRegistrationDto.file);
+      case 'not_found':
         if (isJson) {
-          return res.status(400).json({
-            success: false,
-            message: 'You have already registered for this program',
-          });
+          return res
+            .status(400)
+            .json({ success: false, message: result.jsonMessage });
         }
-        req.flash('info', 'you have already registered for this program');
-        return res.redirect(`/users/profile?tab=history-payment#pendaftaran`);
-      } else if (!registration) {
+        req.flash('error', result.flashMessage);
+        return res.redirect(result.redirectUrl);
+
+      case 'error':
         if (isJson) {
-          return res.status(400).json({
-            success: false,
-            message: 'Registration failed. User or course not found.',
-          });
+          return res
+            .status(400)
+            .json({ success: false, message: result.message });
         }
-        req.flash('error', 'Registration failed');
-        return res.redirect(`/users/profile?tab=history-payment#pendaftaran`);
-      } else {
-        try {
-          await this.registrationsService.addUserToCourse(userId, courseId);
-        } catch {
-          // ignore
-        }
+        req.flash('error', result.message);
+        return res.redirect(result.redirectUrl);
+
+      case 'ok':
         if (isJson) {
           return res.status(200).json({
             success: true,
-            message:
-              'Registration successful! You are now enrolled in the program.',
-            redirectUrl: '/users/profile?tab=dashboard',
+            message: result.message,
+            redirectUrl: result.redirectUrl,
           });
         }
-        req.flash(
-          'success',
-          'Registration successful! You are now enrolled in the program.',
-        );
-        return res.redirect(`/users/profile?tab=dashboard`);
-      }
-    } catch (error: unknown) {
-      if (createRegistrationDto.file) {
-        await this.registrationsService.deleteFile(createRegistrationDto.file);
-      }
-      const err = error as Error;
-      console.error('🔴 [Registration] Error:', error);
-      const isJson =
-        Boolean(req.xhr) ||
-        Boolean(req.headers.accept?.includes('application/json')) ||
-        req.headers['x-requested-with'] === 'XMLHttpRequest';
-      if (isJson) {
-        return res.status(400).json({
-          success: false,
-          message: err.message || 'Registration failed',
-        });
-      }
-      req.flash('error', err.message || 'Registration failed');
-      return res.redirect(`/users/profile?tab=history-payment#pendaftaran`);
+        req.flash('success', result.message);
+        return res.redirect(result.redirectUrl);
     }
   }
 
@@ -170,107 +130,43 @@ export class RegistrationsController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const isJson =
-      Boolean(req.xhr) ||
-      Boolean(req.headers.accept?.includes('application/json')) ||
-      Boolean(req.headers['content-type']?.includes('application/json')) ||
-      req.headers['x-requested-with'] === 'XMLHttpRequest';
+    const isJson = this.isJsonRequest(req, true);
+    const result = await this.registrationsService.updateProcessStatus(
+      registrationId,
+      processStatus,
+      updateRegistrationDto,
+    );
 
-    try {
-      const registration =
-        await this.registrationsService.findOne(registrationId);
-      if (!registration) {
+    switch (result.status) {
+      case 'not_found':
         if (isJson) {
           return res
             .status(404)
-            .json({ success: false, message: 'Registration not found' });
+            .json({ success: false, message: result.message });
         }
-        return res.redirect('/program');
-      }
+        return res.redirect(result.redirectUrl);
 
-      const userId = registration['user']?.['id'];
-      const courseId = registration['course']?.['id'];
-
-      if (processStatus === 'approved' || processStatus === 'acc') {
-        const course = registration['course'];
-        if (courseId && course?.quota && course.quota > 0) {
-          const enrolledCount =
-            await this.registrationsService.countEnrolledStudents(courseId);
-          if (enrolledCount >= course.quota) {
-            const msg = `Program sudah mencapai kapasitas maksimal (${course.quota} siswa). Pendaftaran tidak dapat disetujui.`;
-            if (isJson) {
-              return res.status(400).json({ success: false, message: msg });
-            }
-            req.flash('error', msg);
-            return res.redirect(
-              `/program/detail/program/admin/${courseId || ''}`,
-            );
-          }
-        }
-
-        updateRegistrationDto.file = registration['file'];
-        if (userId) updateRegistrationDto.userId = userId;
-        if (courseId) updateRegistrationDto.courseId = courseId;
-        updateRegistrationDto.process = 'approved';
-        await this.registrationsService.update(
-          registrationId,
-          updateRegistrationDto,
-        );
-        if (userId && courseId) {
-          try {
-            await this.registrationsService.addUserToCourse(userId, courseId);
-          } catch {
-            // ignore
-          }
-        }
-
-        req.flash('success', 'Process successfully changed to approved');
+      case 'quota_full':
+      case 'error':
         if (isJson) {
-          return res.status(200).json({
-            success: true,
-            message: 'Process successfully changed to approved',
-          });
+          return res
+            .status(400)
+            .json({ success: false, message: result.message });
         }
-        return res.redirect(`/program/detail/program/admin/${courseId || ''}`);
-      } else if (processStatus === 'rejected') {
-        updateRegistrationDto.file = registration['file'];
-        if (userId) updateRegistrationDto.userId = userId;
-        if (courseId) updateRegistrationDto.courseId = courseId;
-        updateRegistrationDto.process = 'rejected';
-        await this.registrationsService.update(
-          registrationId,
-          updateRegistrationDto,
-        );
-        if (userId && courseId) {
-          try {
-            await this.registrationsService.removeCourseUser(userId, courseId);
-          } catch {
-            // ignore
-          }
-        }
-        req.flash('success', 'Process successfully changed to rejected');
+        req.flash('error', result.message);
+        return res.redirect(result.redirectUrl);
+
+      case 'ok':
+        req.flash('success', result.message);
         if (isJson) {
-          return res.status(200).json({
-            success: true,
-            message: 'Process successfully changed to rejected',
-          });
+          return res
+            .status(200)
+            .json({ success: true, message: result.message });
         }
-        return res.redirect(`/program/detail/program/admin/${courseId || ''}`);
-      }
-    } catch (error: unknown) {
-      const err = error as Error;
-      if (isJson) {
-        return res.status(400).json({
-          success: false,
-          message: err.message || 'Failed to update process',
-        });
-      }
-      const registration =
-        await this.registrationsService.findOne(registrationId);
-      req.flash('error', err.message || 'Failed to update process');
-      return res.redirect(
-        `/program/detail/program/admin/${registration?.['course']?.['id'] || ''}`,
-      );
+        return res.redirect(result.redirectUrl);
+
+      case 'ignored':
+        return;
     }
   }
 }
