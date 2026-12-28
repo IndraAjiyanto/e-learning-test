@@ -323,12 +323,6 @@ function validateEditorImageFile(file, uploadUrl) {
   return { valid: true };
 }
 
-function formatRecordingTimer(seconds) {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
-}
-
 /**
  * Factory inisialisasi Quill
  */
@@ -358,7 +352,7 @@ export function createQuillEditor(holder, options = {}) {
     [{ script: 'sub' }, { script: 'super' }],
     [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
     [{ direction: 'rtl' }, { align: [] }],
-    ['link', 'image', 'video', 'audio', 'record-audio', 'formula', 'table'],
+    ['link', 'image', 'video', 'audio', 'formula', 'table'],
     ['clean'],
   ];
 
@@ -537,11 +531,6 @@ export function createQuillEditor(holder, options = {}) {
 
   if (toolbar && toolbar.container) {
     const audioButton = toolbar.container.querySelector('.ql-audio');
-    const recordButton = toolbar.container.querySelector('.ql-record-audio');
-    const micIcon =
-      '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 11a2.25 2.25 0 0 0 2.25-2.25v-4.5a2.25 2.25 0 0 0-4.5 0v4.5A2.25 2.25 0 0 0 9 11Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.25 8.75a3.75 3.75 0 0 0 7.5 0M9 12.5v2.25m-2.25 0h4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-    const stopIcon =
-      '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="4" width="10" height="10" rx="1" fill="currentColor"/></svg>';
 
     if (audioButton) {
       audioButton.innerHTML =
@@ -549,17 +538,6 @@ export function createQuillEditor(holder, options = {}) {
       audioButton.title = 'Upload voice note';
       audioButton.setAttribute('aria-label', 'Upload voice note');
     }
-
-    const setRecordingState = (isRecording) => {
-      if (!recordButton) return;
-      recordButton.innerHTML = isRecording ? stopIcon : micIcon;
-      recordButton.title = isRecording
-        ? 'Stop recording'
-        : 'Record voice note';
-      recordButton.setAttribute('aria-label', recordButton.title);
-      recordButton.classList.toggle('ql-recording', isRecording);
-    };
-    setRecordingState(false);
 
     const showAudioError = (message) => {
       if (typeof window.showErrorToast === 'function') {
@@ -905,224 +883,6 @@ export function createQuillEditor(holder, options = {}) {
 
       toolbar.addHandler('audio', () => {
         openAudioUploadModal();
-      });
-
-      let mediaRecorder = null;
-      let audioStream = null;
-      let recordingChunks = [];
-      let recordingError = '';
-      let discardRecording = false;
-      let recordingTimerId = null;
-      let recordingSeconds = 0;
-
-      const recBar = document.createElement('div');
-      recBar.className = 'ka-rec-bar';
-      recBar.hidden = true;
-      recBar.innerHTML = `
-        <div class="ka-rec-bar-left">
-          <span class="ka-rec-dot"></span>
-          <span class="ka-rec-status">Recording voice note</span>
-          <span class="ka-rec-timer">00:00</span>
-          <span class="ka-rec-limit">&middot; Max 20 MB</span>
-        </div>
-        <div class="ka-rec-bar-actions">
-          <button type="button" class="ka-rec-cancel">Cancel</button>
-          <button type="button" class="ka-rec-stop">Stop &amp; Insert</button>
-        </div>
-      `;
-      toolbar.container.insertAdjacentElement('afterend', recBar);
-
-      const recStatusEl = recBar.querySelector('.ka-rec-status');
-      const recTimerEl = recBar.querySelector('.ka-rec-timer');
-      const recCancelBtn = recBar.querySelector('.ka-rec-cancel');
-      const recStopBtn = recBar.querySelector('.ka-rec-stop');
-
-      const stopRecordingTimer = () => {
-        if (recordingTimerId) {
-          clearInterval(recordingTimerId);
-          recordingTimerId = null;
-        }
-      };
-
-      const resetRecordingBar = () => {
-        stopRecordingTimer();
-        recordingSeconds = 0;
-        if (recTimerEl) recTimerEl.textContent = '00:00';
-        if (recStatusEl) recStatusEl.textContent = 'Recording voice note';
-        if (recStopBtn) {
-          recStopBtn.disabled = false;
-          recStopBtn.textContent = 'Stop & Insert';
-        }
-        if (recCancelBtn) recCancelBtn.disabled = false;
-        recBar.classList.remove('is-uploading');
-        recBar.hidden = true;
-      };
-
-      recStopBtn?.addEventListener('click', () => {
-        if (mediaRecorder?.state === 'recording') {
-          discardRecording = false;
-          mediaRecorder.stop();
-        }
-      });
-
-      recCancelBtn?.addEventListener('click', () => {
-        if (mediaRecorder?.state === 'recording') {
-          discardRecording = true;
-          mediaRecorder.stop();
-        } else {
-          resetRecordingBar();
-        }
-      });
-
-      toolbar.addHandler('record-audio', () => {
-        if (mediaRecorder?.state === 'recording') {
-          discardRecording = false;
-          mediaRecorder.stop();
-          return;
-        }
-
-        if (!window.isSecureContext) {
-          showAudioError('Microphone recording requires HTTPS or localhost.');
-          return;
-        }
-        if (
-          !navigator.mediaDevices?.getUserMedia ||
-          typeof MediaRecorder === 'undefined'
-        ) {
-          showAudioError(
-            'This browser does not support microphone recording.',
-          );
-          return;
-        }
-
-        const startRecording = async () => {
-          try {
-            audioStream = await navigator.mediaDevices.getUserMedia({
-              audio: true,
-            });
-            const formats = [
-              'audio/webm;codecs=opus',
-              'audio/webm',
-              'audio/mp4',
-              'audio/ogg',
-            ];
-            const mimeType = formats.find((type) =>
-              typeof MediaRecorder.isTypeSupported === 'function' &&
-              MediaRecorder.isTypeSupported(type),
-            );
-            mediaRecorder = mimeType
-              ? new MediaRecorder(audioStream, { mimeType })
-              : new MediaRecorder(audioStream);
-            recordingChunks = [];
-            recordingError = '';
-            discardRecording = false;
-            recordingSeconds = 0;
-
-            mediaRecorder.ondataavailable = (event) => {
-              if (event.data.size > 0) recordingChunks.push(event.data);
-              const size = recordingChunks.reduce(
-                (total, chunk) => total + chunk.size,
-                0,
-              );
-              if (size > MAX_EDITOR_AUDIO_BYTES) {
-                recordingError = 'Recording exceeds the 20 MB limit.';
-                mediaRecorder?.stop();
-              }
-            };
-            mediaRecorder.onerror = () => {
-              recordingError =
-                'Recording failed. Check microphone access and try again.';
-              mediaRecorder?.stop();
-            };
-            mediaRecorder.onstop = async () => {
-              const recorder = mediaRecorder;
-              const chunks = recordingChunks;
-              const wasDiscarded = discardRecording;
-              const recordedType = (
-                recorder?.mimeType ||
-                chunks[0]?.type ||
-                mimeType ||
-                'audio/webm'
-              )
-                .split(';')[0]
-                .toLowerCase();
-              const blob = new Blob(chunks, { type: recordedType });
-              audioStream?.getTracks().forEach((track) => track.stop());
-              audioStream = null;
-              mediaRecorder = null;
-              recordingChunks = [];
-              discardRecording = false;
-              setRecordingState(false);
-              stopRecordingTimer();
-
-              if (wasDiscarded) {
-                resetRecordingBar();
-                return;
-              }
-              if (recordingError) {
-                resetRecordingBar();
-                showAudioError(recordingError);
-                recordingError = '';
-                return;
-              }
-              if (!blob.size) {
-                resetRecordingBar();
-                showAudioError('No audio was recorded. Please try again.');
-                return;
-              }
-
-              const extension =
-                recordedType === 'audio/mp4'
-                  ? 'm4a'
-                  : recordedType === 'audio/ogg'
-                    ? 'ogg'
-                    : recordedType === 'audio/aac'
-                      ? 'aac'
-                      : 'webm';
-              const file = new File([blob], `voice-note.${extension}`, {
-                type: recordedType,
-              });
-
-              recBar.classList.add('is-uploading');
-              if (recStatusEl) recStatusEl.textContent = 'Uploading voice note...';
-              if (recStopBtn) {
-                recStopBtn.disabled = true;
-                recStopBtn.textContent = 'Uploading...';
-              }
-              if (recCancelBtn) recCancelBtn.disabled = true;
-
-              const url = await uploadAudioFile(file);
-              resetRecordingBar();
-              if (url) {
-                insertAudioEmbed(url);
-              }
-            };
-            mediaRecorder.start(1000);
-            setRecordingState(true);
-            recBar.hidden = false;
-            if (recTimerEl) recTimerEl.textContent = '00:00';
-            recordingTimerId = setInterval(() => {
-              recordingSeconds += 1;
-              if (recTimerEl) {
-                recTimerEl.textContent = formatRecordingTimer(recordingSeconds);
-              }
-            }, 1000);
-          } catch (error) {
-            audioStream?.getTracks().forEach((track) => track.stop());
-            audioStream = null;
-            mediaRecorder = null;
-            setRecordingState(false);
-            resetRecordingBar();
-            showAudioError(
-              error instanceof DOMException &&
-                error.name === 'NotAllowedError'
-                ? 'Microphone access was denied. Allow access and try again.'
-                : 'Unable to start recording. Check microphone access.',
-            );
-          }
-        };
-
-        void startRecording();
       });
     }
   }

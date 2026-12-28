@@ -864,121 +864,15 @@ body {
 }
 
 /* ==========================================================================
-   Quill Editor Themed Voice Upload Modal & Recording Bar (#003060 / #E4F1F7)
+   Quill Editor Themed Voice Upload Modal (#003060 / #E4F1F7)
    ========================================================================== */
-.ql-toolbar.ql-snow button.ql-audio,
-.ql-toolbar.ql-snow button.ql-record-audio {
+.ql-toolbar.ql-snow button.ql-audio {
   border-radius: 6px;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.ql-toolbar.ql-snow button.ql-audio:hover,
-.ql-toolbar.ql-snow button.ql-record-audio:hover {
+.ql-toolbar.ql-snow button.ql-audio:hover {
   background-color: #E4F1F7 !important;
   color: #003060 !important;
-}
-.ql-toolbar.ql-snow button.ql-record-audio.ql-recording {
-  background-color: #FEE2E2 !important;
-  color: #DC2626 !important;
-}
-
-.ka-rec-bar[hidden] {
-  display: none !important;
-}
-.ka-rec-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background-color: #FEF2F2;
-  border-bottom: 1px solid #FECACA;
-  font-family: 'Inter', sans-serif;
-}
-.ka-rec-bar.is-uploading {
-  background-color: #F4F7FC;
-  border-bottom-color: #CFE6F5;
-}
-.ka-rec-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.ka-rec-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 9999px;
-  background-color: #DC2626;
-  animation: ka-rec-pulse 1.2s ease-in-out infinite;
-  flex-shrink: 0;
-}
-.ka-rec-bar.is-uploading .ka-rec-dot {
-  background-color: #003060;
-}
-@keyframes ka-rec-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.85); }
-}
-.ka-rec-status {
-  font-size: 13px;
-  font-weight: 600;
-  color: #991B1B;
-}
-.ka-rec-bar.is-uploading .ka-rec-status {
-  color: #003060;
-}
-.ka-rec-timer {
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #DC2626;
-  background-color: #FFFFFF;
-  border: 1px solid #FECACA;
-  border-radius: 9999px;
-  padding: 1px 8px;
-}
-.ka-rec-limit {
-  font-size: 11px;
-  color: #718096;
-}
-.ka-rec-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ka-rec-cancel {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid #D4D4D4;
-  background-color: #FFFFFF;
-  color: #404040;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ka-rec-cancel:hover:not(:disabled) {
-  background-color: #F5F5F5;
-}
-.ka-rec-stop {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid #003060;
-  background-color: #003060;
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ka-rec-stop:hover:not(:disabled) {
-  background-color: #002244;
-}
-.ka-rec-stop:disabled,
-.ka-rec-cancel:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .ka-voice-modal-backdrop {
