@@ -10,46 +10,37 @@ import {
   Res,
   Req,
 } from '@nestjs/common';
-import { SessionService } from './session.service';
+import { Request, Response } from 'express';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
+import { flashToast } from 'src/common/utils/toast.util';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { UpdateSessionDto } from './dto/update-session.dto';
-import { AuthenticatedGuard } from 'src/common/guards/authentication.guard';
-import { Roles } from 'src/common/decorators/roles.decorator';
-import { Request, Response } from 'express';
-import { MaterialService } from 'src/materials/material.service';
-import { flashToast } from 'src/common/utils/toast.util';
+import { SessionService } from './session.service';
 
 @UseGuards(AuthenticatedGuard)
 @Controller('session')
 export class SessionController {
-  constructor(
-    private readonly sessionService: SessionService,
-    private readonly materialService: MaterialService,
-  ) {}
+  constructor(private readonly sessionService: SessionService) {}
 
   @Roles('admin', 'super_admin')
   @Post()
   async create(
-    @Body() CreateSessionDto: CreateSessionDto,
+    @Body() createSessionDto: CreateSessionDto,
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      CreateSessionDto.sessionOrder = await this.sessionService.getNextOrder(
-        CreateSessionDto.weeksId,
-      );
-      await this.sessionService.create(CreateSessionDto);
+    const result = await this.sessionService.createForWeek(createSessionDto);
+    if (result.status === 'ok') {
       flashToast(
         req,
         'Session Created',
         'The new session has been added to this week.',
       );
-      res.redirect(`/week/${CreateSessionDto.weeksId}`);
-    } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'session unsucces create');
-      res.redirect(`/week/${CreateSessionDto.weeksId}`);
+    } else {
+      req.flash('error', result.message);
     }
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('admin', 'super_admin')
@@ -60,22 +51,20 @@ export class SessionController {
     @Param('weeksId') weeksId: string,
     @Req() req: Request,
   ) {
-    try {
-      createPertemuanDto.weeksId = weeksId;
-      createPertemuanDto.sessionOrder =
-        await this.sessionService.getNextOrder(weeksId);
-      await this.sessionService.create(createPertemuanDto);
+    const result = await this.sessionService.createForWeek(
+      createPertemuanDto,
+      weeksId,
+    );
+    if (result.status === 'ok') {
       flashToast(
         req,
         'Session Created',
         'The new session has been added to this week.',
       );
-      res.redirect(`/week/${weeksId}`);
-    } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'session unsucces create');
-      res.redirect(`/week/${weeksId}`);
+    } else {
+      req.flash('error', result.message);
     }
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('admin', 'super_admin')
@@ -101,17 +90,10 @@ export class SessionController {
     @Req() req: Request,
     @Param('id') id: string,
   ) {
-    const session = await this.sessionService.findOne(id);
-    const course = await this.sessionService.findAllCourses();
-    let maxSession = 0;
-    if (session && session.weeks) {
-      maxSession = await this.sessionService.findWeekSessions(session.weeks.id);
-    }
+    const viewData = await this.sessionService.getEditFormViewData(id);
     res.render('admin/session/edit', {
       user: req.user,
-      course,
-      session,
-      maxSession,
+      ...viewData,
     });
   }
 
@@ -139,11 +121,8 @@ export class SessionController {
   @Roles('admin', 'super_admin')
   @Get('attendance/:sessionId')
   async getAbsen(@Param('sessionId') sessionId: string, @Res() res: Response) {
-    const session = await this.sessionService.findOne(sessionId);
-    const attendances = await this.sessionService.findStudentsInCourse(
-      session.weeks.course.id,
-      sessionId,
-    );
+    const attendances =
+      await this.sessionService.findSessionAttendances(sessionId);
     res.json(attendances);
   }
 
@@ -160,7 +139,8 @@ export class SessionController {
     @Param('sessionId') sessionId: string,
     @Res() res: Response,
   ) {
-    const materialPdf = await this.materialService.findMaterialPdf(sessionId);
+    const materialPdf =
+      await this.sessionService.findSessionMaterialPdf(sessionId);
     res.json(materialPdf);
   }
 
@@ -171,7 +151,7 @@ export class SessionController {
     @Res() res: Response,
   ) {
     const materialVideo =
-      await this.materialService.findMaterialVideo(sessionId);
+      await this.sessionService.findSessionMaterialVideo(sessionId);
     res.json(materialVideo);
   }
 
@@ -181,7 +161,8 @@ export class SessionController {
     @Param('sessionId') sessionId: string,
     @Res() res: Response,
   ) {
-    const materialPpt = await this.materialService.findMaterialPpt(sessionId);
+    const materialPpt =
+      await this.sessionService.findSessionMaterialPpt(sessionId);
     res.json(materialPpt);
   }
 
@@ -192,14 +173,10 @@ export class SessionController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const [session, hasCompletedUser] = await Promise.all([
-      this.sessionService.findOne(sessionId),
-      this.sessionService.hasCompletedUser(sessionId),
-    ]);
+    const viewData = await this.sessionService.getDetailViewData(sessionId);
     res.render('admin/session/detail', {
       user: req.user,
-      session,
-      hasCompletedUser,
+      ...viewData,
     });
   }
 
@@ -211,21 +188,20 @@ export class SessionController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      await this.sessionService.update(sessionId, updateSessionDto);
+    const result = await this.sessionService.updateForWeek(
+      sessionId,
+      updateSessionDto,
+    );
+    if (result.status === 'ok') {
       flashToast(
         req,
         'Changes Saved',
         'The session information has been updated.',
       );
-      const session = await this.sessionService.findOne(sessionId);
-      res.redirect(`/week/${session.weeks.id}`);
-    } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'Session unsuccess update');
-      const session = await this.sessionService.findOne(sessionId);
-      res.redirect(`/week/${session.weeks.id}`);
+    } else {
+      req.flash('error', result.message);
     }
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('admin', 'super_admin')
@@ -236,18 +212,16 @@ export class SessionController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      await this.sessionService.remove(id, weeksId);
+    const result = await this.sessionService.removeForWeek(id, weeksId);
+    if (result.status === 'ok') {
       flashToast(
         req,
         'Session Deleted',
         'The session has been permanently removed.',
       );
-      res.redirect(`/week/${weeksId}`);
-    } catch (error: unknown) {
-      const err = error as Error;
-      req.flash('error', err.message || 'session unsucces delete');
-      res.redirect(`/week/${weeksId}`);
+    } else {
+      req.flash('error', result.message);
     }
+    res.redirect(result.redirectUrl);
   }
 }
