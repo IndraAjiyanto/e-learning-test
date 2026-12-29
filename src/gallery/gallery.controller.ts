@@ -10,46 +10,44 @@ import {
   Req,
   UseInterceptors,
   UseFilters,
-  BadRequestException,
 } from '@nestjs/common';
-import { GalleryService } from './gallery.service';
-import { CategoriesService } from '../categories/categories.service';
-import { CreateGalleryDto } from './dto/create-gallery.dto';
-import { UpdateGalleryDto } from './dto/update-gallery.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Response, Request } from 'express';
 import { multerConfigMemoryOnly } from 'src/common/config/multer.config';
 import { Roles } from 'src/common/decorators/roles.decorator';
-import { flashToast } from 'src/common/utils/toast.util';
-import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
 import { ValidateImage } from 'src/common/decorators/validate-image.decorator';
-import { Response, Request } from 'express';
 import { FileUploadExceptionFilter } from 'src/common/filters/file-upload-exception.filter';
 import { MulterErrorInterceptor } from 'src/common/interceptors/multer-error.interceptor';
+import { ValidateImageInterceptor } from 'src/common/interceptors/validate-image.interceptor';
+import { flashToast } from 'src/common/utils/toast.util';
+import { CreateGalleryDto } from './dto/create-gallery.dto';
+import { UpdateGalleryDto } from './dto/update-gallery.dto';
+import { GalleryService } from './gallery.service';
+import { GalleryUploadBody } from './gallery.types';
+
+const GALLERY_IMAGE_VALIDATION = {
+  minWidth: 300,
+  maxWidth: 2000,
+  minHeight: 300,
+  maxHeight: 2000,
+  folder: 'program',
+  maxSize: 5 * 1024 * 1024,
+  allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
+};
 
 @UseFilters(FileUploadExceptionFilter)
 @UseInterceptors(MulterErrorInterceptor)
 @Controller('gallery')
 export class GalleryController {
-  constructor(
-    private readonly galleryService: GalleryService,
-    private readonly kategorisService: CategoriesService,
-  ) {}
-
-  // @Get()
-  // async findAll(@Res() res: Response, @Req() req: Request) {
-  //   const gallery = await this.galleryService.findAll();
-  //   res.render('super_admin/gallery/index', { user: req.user, gallery, notSidebar:true});
-  // }
+  constructor(private readonly galleryService: GalleryService) {}
 
   @Get()
   async index(@Res() res: Response, @Req() req: Request) {
-    const gallery = await this.galleryService.findAll();
-    const programs = await this.kategorisService.findAll();
+    const viewData = await this.galleryService.getIndexViewData();
 
     res.render('super_admin/gallery/index', {
       user: req.user,
-      gallery,
-      programs,
+      ...viewData,
     });
   }
 
@@ -60,8 +58,9 @@ export class GalleryController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const category = await this.kategorisService.findOne(categoryId);
-    res.render('super_admin/gallery/create', { user: req.user, category });
+    const viewData =
+      await this.galleryService.getCreateFormViewData(categoryId);
+    res.render('super_admin/gallery/create', { user: req.user, ...viewData });
   }
 
   @Roles('super_admin')
@@ -70,49 +69,28 @@ export class GalleryController {
     FileInterceptor('image', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    minWidth: 300,
-    maxWidth: 2000,
-    minHeight: 300,
-    maxHeight: 2000,
-    folder: 'program',
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-  })
+  @ValidateImage(GALLERY_IMAGE_VALIDATION)
   async create(
     @Body() createGalleryDto: CreateGalleryDto,
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      const uploaded = (req.body as { uploadedImageUrls?: string[] })
-        ?.uploadedImageUrls;
-      if (!uploaded || uploaded.length === 0 || !uploaded[0]) {
-        throw new BadRequestException('No image uploaded');
-      }
+    const result = await this.galleryService.createWithImage(
+      createGalleryDto,
+      req.body as GalleryUploadBody,
+    );
 
-      createGalleryDto.filePath = uploaded[0];
-
-      const gallery = await this.galleryService.create(createGalleryDto);
-
+    if (result.status === 'ok') {
       flashToast(
         req,
         'Gallery Created',
         'The new gallery item has been added to this category.',
       );
-
-      res.redirect(
-        `/category/${gallery.category?.id ?? createGalleryDto.categoryId}`,
-      );
-    } catch (error: unknown) {
-      req.flash(
-        'error',
-        (error instanceof Error ? error.message : null) ||
-          'Gallery failed to create',
-      );
-
-      res.redirect(`/category/${createGalleryDto.categoryId}`);
+    } else {
+      req.flash('error', result.message);
     }
+
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('super_admin')
@@ -132,12 +110,11 @@ export class GalleryController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    const gallery = await this.galleryService.findOne(galleryId);
+    const viewData = await this.galleryService.getEditFormViewData(galleryId);
 
     res.render('super_admin/gallery/edit', {
       user: req.user,
-      gallery,
-      category: gallery.category,
+      ...viewData,
     });
   }
 
@@ -147,50 +124,26 @@ export class GalleryController {
     FileInterceptor('image', multerConfigMemoryOnly),
     ValidateImageInterceptor,
   )
-  @ValidateImage({
-    minWidth: 300,
-    maxWidth: 2000,
-    minHeight: 300,
-    maxHeight: 2000,
-    folder: 'program',
-    maxSize: 5 * 1024 * 1024,
-    allowedTypes: ['image/jpeg', 'image/jpg', 'image/png'],
-  })
+  @ValidateImage(GALLERY_IMAGE_VALIDATION)
   async update(
     @Param('id') id: string,
     @Body() updateGalleryDto: UpdateGalleryDto,
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      const data: UpdateGalleryDto & { filePath?: string } = {
-        ...updateGalleryDto,
-      };
+    const result = await this.galleryService.updateWithImage(
+      id,
+      updateGalleryDto,
+      req.body as GalleryUploadBody,
+    );
 
-      const updateUploaded = (req.body as { uploadedImageUrls?: string[] })
-        ?.uploadedImageUrls;
-      if (updateUploaded && updateUploaded.length > 0 && updateUploaded[0]) {
-        data.filePath = updateUploaded[0];
-      }
-
-      const gallery = await this.galleryService.update(id, data);
-
+    if (result.status === 'ok') {
       flashToast(req, 'Changes Saved', 'The gallery item has been updated.');
-
-      res.redirect(`/category/${gallery.category?.id}`);
-    } catch (error: unknown) {
-      console.error(
-        '[Gallery Update Failed]',
-        (error instanceof Error ? error.message : null) || error,
-      );
-      req.flash(
-        'error',
-        (error instanceof Error ? error.message : null) ||
-          'Gallery failed to update',
-      );
-
-      res.redirect(`/category/${updateGalleryDto.categoryId ?? ''}`);
+    } else {
+      req.flash('error', result.message);
     }
+
+    res.redirect(result.redirectUrl);
   }
 
   @Roles('super_admin')
@@ -200,12 +153,11 @@ export class GalleryController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
-    try {
-      const gallery = await this.galleryService.findOne(id);
+    const isXhr = req.headers['x-requested-with'] === 'XMLHttpRequest';
+    const result = await this.galleryService.removeWithAssets(id);
 
-      await this.galleryService.remove(id);
-
-      if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    if (result.status === 'ok') {
+      if (isXhr) {
         return res.json({ success: true });
       }
 
@@ -215,23 +167,19 @@ export class GalleryController {
         'The gallery item has been permanently removed.',
       );
 
-      return res.redirect(`/category/${gallery.category?.id}`);
-    } catch (error: unknown) {
-      if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
-        return res.status(400).json({
-          success: false,
-          message: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-
-      req.flash(
-        'error',
-        (error instanceof Error ? error.message : null) ||
-          'Gallery failed to delete',
-      );
-
-      return res.redirect('/category');
+      return res.redirect(result.redirectUrl);
     }
+
+    if (isXhr) {
+      return res.status(400).json({
+        success: false,
+        message: result.message,
+      });
+    }
+
+    req.flash('error', result.flashMessage);
+
+    return res.redirect(result.redirectUrl);
   }
 
   @Roles('super_admin')
